@@ -218,7 +218,13 @@ static ESCX_ProcessStatus StartPendingInvokes(ESCX_StateMachine* m)
 	ESCX_BYTE_T i; ESCX_InvokeDescriptor d; ESCX_InvokeInitializeFunction initialize; ESCX_InvokeToken token; int status; for (i = 0U; i < m->invoke_count; ++i) {
 		if (m->pending_invokes[i] == ESCX_FALSE)continue; m->pending_invokes[i] = ESCX_FALSE; ReadInvokeDescriptor(m, i, &d); if ((d.owner_state == ESCX_NO_STATE) || (IsActive(m, d.owner_state) == ESCX_FALSE))continue; if (m->invoke_instances[i].active != ESCX_FALSE)continue; ++m->invoke_instances[i].generation; if (m->invoke_instances[i].generation == 0U)++m->invoke_instances[i].generation; token.descriptor_index = i; token.generation = m->invoke_instances[i].generation; initialize = ReadInvokeInitialize(&d.initialize); if (initialize != (ESCX_InvokeInitializeFunction)0) {
 			status = initialize(m, d.child_storage, token); if (status != (int)ESCX_STATUS_PROCESSED)return ReportErrorInternal(m, ESCX_ERROR_EXECUTION, (ESCX_ProcessStatus)status);
-		}if (d.start == (ESCX_InvokeStartFunction)0)return ReportErrorInternal(m, ESCX_ERROR_COMMUNICATION, ESCX_STATUS_INVALID_ARGUMENT); status = d.start(m, d.child_storage, token); if (status != (int)ESCX_STATUS_PROCESSED)return ReportErrorInternal(m, ESCX_ERROR_COMMUNICATION, (ESCX_ProcessStatus)status); m->invoke_instances[i].active = ESCX_TRUE;
+		}if (d.start == (ESCX_InvokeStartFunction)0)return ReportErrorInternal(m, ESCX_ERROR_COMMUNICATION, ESCX_STATUS_INVALID_ARGUMENT);
+		m->invoke_instances[i].active = ESCX_TRUE;
+		status = d.start(m, d.child_storage, token);
+		if (status != (int)ESCX_STATUS_PROCESSED) {
+			if ((m->invoke_instances[i].active != ESCX_FALSE) && (m->invoke_instances[i].generation == token.generation))m->invoke_instances[i].active = ESCX_FALSE;
+			return ReportErrorInternal(m, ESCX_ERROR_COMMUNICATION, (ESCX_ProcessStatus)status);
+		}
 	}return ESCX_STATUS_PROCESSED;
 }
 static ESCX_ProcessStatus CancelInvokeInstance(ESCX_StateMachine* m, ESCX_BYTE_T index)

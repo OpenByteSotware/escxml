@@ -1,6 +1,6 @@
 # ESCXML SCXML 1.0 conformance map
 
-Baseline: ESCXML 0.48.0, Stage 44
+Baseline: ESCXML 0.77.0, Stage 73
 Normative reference: W3C SCXML 1.0 Recommendation, 1 September 2015.
 Test model reference: W3C SCXML 1.0 Implementation Report Plan (IRP).
 
@@ -41,7 +41,7 @@ The conformance claim therefore applies to the observable behavior of valid gene
 | `final` and `done.state` | SUPPORTED | completion detection/latch, done payload, interpreter termination; Stages 18/19/25 | Map completion corpus |
 | `donedata` | GENERATED | ESCX_DoneDataFunction for final and invoked completion | Add complete payload W3C mappings |
 | Shallow/deep history | SUPPORTED | generated history ranges, default content, deterministic restoration and validation; Stages 35/42 | Map history corpus |
-| `invoke` lifecycle | SUPPORTED/PROFILE | initialization, deferred start, cancellation, completion, finalize, autoforward, event metadata; Stages 26/27/32/33/36 | External invoke types need adapters |
+| `invoke` lifecycle | SUPPORTED/PROFILE | initialization, deferred start, cancellation, completion, finalize, autoforward, event metadata; Stages 26/27/32/33/36/63/67/68/72/73 | External invoke types need adapters |
 | `finalize` | SUPPORTED | finalize receives normalized child event before parent processing | Map invoke/finalize corpus |
 | `autoforward` | SUPPORTED | external events forwarded to active invokes | Map invoke corpus |
 | `error.execution` / `error.communication` | SUPPORTED | configurable platform error events and stable structured payload; Stages 34/40 | Map error corpus |
