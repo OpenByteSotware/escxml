@@ -1,6 +1,6 @@
 # ESCXML SCXML 1.0 conformance map
 
-Baseline: ESCXML 0.77.0, Stage 73
+Baseline: ESCXML 0.78.0, Stage 74
 Normative reference: W3C SCXML 1.0 Recommendation, 1 September 2015.
 Test model reference: W3C SCXML 1.0 Implementation Report Plan (IRP).
 
