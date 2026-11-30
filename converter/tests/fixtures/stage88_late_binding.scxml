@@ -1,0 +1,10 @@
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" name="stage88_late_binding" datamodel="escxml-c" binding="late" initial="waiting">
+  <datamodel><data id="rootValue" expr="4"/></datamodel>
+  <state id="waiting">
+    <datamodel><data id="localValue" expr="rootValue + 1"/></datamodel>
+    <transition cond="localValue == 5 &amp;&amp; In('waiting')" target="pass"/>
+    <transition target="fail"/>
+  </state>
+  <final id="pass"/>
+  <final id="fail"/>
+</scxml>

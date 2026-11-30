@@ -35,6 +35,8 @@ class Parser:
         self.transition_order = 0
         self.generated = 0
         self.ids = {}
+        self.data = []
+        self.data_ids = {}
         self.diagnostics = []
 
     def location(self, local):
@@ -64,6 +66,21 @@ class Parser:
         self.transition_order += 1
         return Transition(order, words(element.get("event")), element.get("cond"), words(element.get("target")),
                           transition_type, [self.executable(child) for child in list(element)], location)
+
+    def datamodel(self, element, owner_state):
+        self.location("datamodel")
+        for item in list(element):
+            item_ns, item_local = split_tag(item.tag)
+            location = self.location(item_local)
+            self.require_namespace(item_ns, location)
+            data_id = item.get("id")
+            if item_local != "data" or not data_id:
+                self.diagnostics.append(Diagnostic("ESCX1014", "datamodel supports data elements with an id", location))
+            elif data_id in self.data_ids:
+                self.diagnostics.append(Diagnostic("ESCX1015", "duplicate data id '%s'" % data_id, location))
+            else:
+                self.data_ids[data_id] = location
+                self.data.append(DataItem(data_id, item.get("expr"), location, owner_state))
 
     def state(self, element, parent, depth):
         namespace, local = split_tag(element.tag)
@@ -101,7 +118,9 @@ class Parser:
                     self.diagnostics.append(Diagnostic("ESCX1009", "initial must contain exactly one transition", iloc))
                 else:
                     initial_node = Initial(self.transition(nodes[0]), iloc)
-            elif child_local not in ("datamodel", "invoke", "donedata"):
+            elif child_local == "datamodel":
+                self.datamodel(child, state_id)
+            elif child_local not in ("invoke", "donedata"):
                 self.diagnostics.append(Diagnostic("ESCX1004", "unsupported element '%s' in state" % child_local, self.location(child_local)))
             self.require_namespace(child_ns, location)
         initial = words(element.get("initial"))
@@ -123,19 +142,12 @@ class Parser:
             raise DiagnosticError([Diagnostic("ESCX1000", "document root must be scxml", root_location)])
         self.require_namespace(namespace, root_location)
         states = []
-        data = []
         for child in list(root):
             child_local = split_tag(child.tag)[1]
             if child_local in STATE_TAGS:
                 states.append(self.state(child, None, 0))
             elif child_local == "datamodel":
-                self.location("datamodel")
-                for item in list(child):
-                    item_ns,item_local=split_tag(item.tag); location=self.location(item_local); self.require_namespace(item_ns,location)
-                    if item_local != "data" or not item.get("id"):
-                        self.diagnostics.append(Diagnostic("ESCX1014", "datamodel supports data elements with an id", location))
-                    else:
-                        data.append(DataItem(item.get("id"),item.get("expr"),location))
+                self.datamodel(child, None)
             elif child_local not in ("script",):
                 self.diagnostics.append(Diagnostic("ESCX1004", "unsupported root element '%s'" % child_local, self.location(child_local)))
         if self.diagnostics:
@@ -146,7 +158,7 @@ class Parser:
         if not initial:
             initial = [states[0].id]
         machine = Machine(root.get("name"), root.get("version", "1.0"), namespace, root.get("datamodel"),
-                          root.get("binding", "early"), initial, states, self.source, dict(self.ids), data)
+                          root.get("binding", "early"), initial, states, self.source, dict(self.ids), list(self.data))
         return validate(machine)
 
 def parse_text(text, source="<memory>"):

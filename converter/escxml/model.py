@@ -50,6 +50,7 @@ class DataItem:
     id: str
     expression: Optional[str]
     location: SourceLocation
+    owner_state: Optional[str] = None
 
 @dataclass
 class Machine:
