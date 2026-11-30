@@ -9,6 +9,7 @@ def main(argv=None):
     parser.add_argument("input", type=Path)
     parser.add_argument("-o", "--output", type=Path, required=True)
     parser.add_argument("--backend", choices=names(), default="ir-json")
+    parser.add_argument("--name", help="target-safe generated machine name")
     args = parser.parse_args(argv)
     try:
         machine = parse_file(args.input)

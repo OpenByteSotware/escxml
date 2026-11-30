@@ -57,3 +57,12 @@ cmake -S . -B build-vs -G "Visual Studio 18 2026" -DCMAKE_TOOLCHAIN_FILE=C:/vcpk
 # run the converter
 python converter\escxmlc.py converter\tests\fixtures\structural.scxml --backend ir-json --output structural.ir.json
 
+
+python converter\escxmlc.py converter\tests\fixtures\structural.scxml --backend analysis-json --output structural.analysis.json
+
+
+
+
+# generate C code from an SCXML file
+python converter\escxmlc.py converter\tests\fixtures\structural.scxml --backend c --output generated --name structural
+

@@ -27,3 +27,13 @@ python3 -m unittest discover -s converter/tests -p "test_*.py"
 The parser preserves state hierarchy and order, anonymous IDs, transitions, event descriptors, conditions, executable-content trees, initial transitions, shallow/deep history, source locations, namespace, datamodel, and binding. Validation currently covers malformed XML, root/namespace checks, duplicate IDs, unresolved targets, transition types, final-state structure, parallel children, history types, and initial-transition shape.
 
 Stage 82 will add language-neutral semantic analysis products such as transition domains, entry/exit sets, event internment, conflict/preemption relations, and storage requirements, then let the C backend lower those products into ESCXML v0.84 runtime tables.
+
+
+## Stage 82 semantic analysis and initial C lowering
+
+`analysis-json` adds deterministic flattened states, resolved target indexes, effective internal/external transition classification, transition domains, ordered conservative entry/exit sets, conflict/preemption relations, interned events, and target-independent storage requirements. The C backend now emits C90 headers/sources containing stable state/event IDs and exact caller-owned storage dimensions. Full runtime descriptor/table emission is deliberately deferred to Stage 83 after these shared analysis products are exercised against structural W3C fixtures.
+
+```sh
+python3 converter/escxmlc.py machine.scxml --backend analysis-json -o machine.analysis.json
+python3 converter/escxmlc.py machine.scxml --backend c -o generated --name machine
+```
