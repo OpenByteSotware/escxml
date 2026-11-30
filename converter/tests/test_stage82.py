@@ -14,5 +14,5 @@ class Stage82AnalysisTests(unittest.TestCase):
   self.assertEqual(analyze(self.machine).to_dict(),analyze(self.machine).to_dict())
  def test_c_backend_emits_c90_compilable_skeleton(self):
   with tempfile.TemporaryDirectory() as d:
-   out=Path(d);get("c").emit(self.machine,out,Options());self.assertTrue((out/"structural_machine.h").is_file());self.assertIn("ESCX_BYTE_T active_bits",(out/"structural_machine.h").read_text())
+   out=Path(d);get("c").emit(self.machine,out,Options());generated=out/"structural";self.assertTrue((generated/"structural_machine.h").is_file());self.assertTrue((generated/"main.c").is_file());self.assertTrue((generated/"CMakeLists.txt").is_file());self.assertIn("ESCX_BYTE_T active_bits",(generated/"structural_machine.h").read_text());self.assertIn("add_executable(structural main.c)",(generated/"CMakeLists.txt").read_text())
 if __name__=="__main__":unittest.main()

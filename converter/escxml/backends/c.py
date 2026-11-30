@@ -16,8 +16,12 @@ def state_type(kind,history_type=None):
 class CBackend(Backend):
     name="c"
     def emit(self,machine,output,options):
-        a=analyze(machine); output=Path(output); output.mkdir(parents=True,exist_ok=True)
-        safe=ident(getattr(options,"name",None) or machine.name or "machine"); up=safe.upper(); guard=up+"_ESCXML_MACHINE_H"
+        a=analyze(machine); output=Path(output)
+        source_stem=Path(machine.source).stem if machine.source else "machine"
+        safe=ident(getattr(options,"name",None) or machine.name or source_stem or "machine")
+        folder=ident(source_stem or safe)
+        output=output/folder; output.mkdir(parents=True,exist_ok=True)
+        up=safe.upper(); guard=up+"_ESCXML_MACHINE_H"
         flat=[]
         def walk(states):
             for st in states: flat.append(st); walk(st.states)
@@ -127,5 +131,51 @@ class CBackend(Backend):
         configs.append('ESCX_StateMachineConfigureRuntimeProfile(m,ESCX_RUNTIME_PROFILE_STRICT_O1)')
         for cfg in configs: out.append(' r=%s; if(r!=ESCX_STATUS_PROCESSED)return r;\n'%cfg)
         out.append(' return ESCX_STATUS_PROCESSED; }\n')
-        (output/(safe+'_machine.h')).write_text(header,encoding='ascii');(output/(safe+'_machine.c')).write_text(''.join(out),encoding='ascii')
-        (output/'CMakeLists.txt').write_text('cmake_minimum_required(VERSION 3.15)\nadd_library(%s_machine STATIC %s_machine.c)\ntarget_link_libraries(%s_machine PUBLIC ESCXML::Runtime)\ntarget_include_directories(%s_machine PUBLIC ${CMAKE_CURRENT_LIST_DIR})\n'%(safe,safe,safe,safe),encoding='ascii')
+        main_source='''#include "%s_machine.h"
+#include <stdio.h>
+
+int main(void)
+{
+    ESCX_StateMachine machine;
+    %s_Storage storage;
+    ESCX_ProcessStatus status;
+
+    status = %s_initialize(&machine, &storage, (void*)0);
+    if (status != ESCX_STATUS_PROCESSED)
+    {
+        (void)fprintf(stderr, "ESCXML initialization failed: %%d\\n", (int)status);
+        return (int)status;
+    }
+
+    status = ESCX_StateMachineStart(&machine);
+    if (status != ESCX_STATUS_PROCESSED)
+    {
+        (void)fprintf(stderr, "ESCXML start failed: %%d\\n", (int)status);
+        return (int)status;
+    }
+
+    ESCX_StateMachineStop(&machine);
+    return 0;
+}
+'''%(safe,safe,safe)
+        cmake='''cmake_minimum_required(VERSION 3.15)
+project(%s_generated LANGUAGES C)
+
+if(NOT TARGET ESCXML::Runtime)
+    set(ESCXML_RUNTIME_DIR "${CMAKE_CURRENT_LIST_DIR}/../.." CACHE PATH "ESCXML runtime source directory")
+    add_subdirectory(${ESCXML_RUNTIME_DIR} escxml_runtime_build EXCLUDE_FROM_ALL)
+endif()
+
+add_library(%s_machine STATIC %s_machine.c)
+target_link_libraries(%s_machine PUBLIC ESCXML::Runtime)
+target_include_directories(%s_machine PUBLIC ${CMAKE_CURRENT_LIST_DIR})
+set_target_properties(%s_machine PROPERTIES C_STANDARD 90 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
+
+add_executable(%s main.c)
+target_link_libraries(%s PRIVATE %s_machine)
+set_target_properties(%s PROPERTIES C_STANDARD 90 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
+'''%(safe,safe,safe,safe,safe,safe,safe,safe,safe,safe)
+        (output/(safe+'_machine.h')).write_text(header,encoding='ascii')
+        (output/(safe+'_machine.c')).write_text(''.join(out),encoding='ascii')
+        (output/'main.c').write_text(main_source,encoding='ascii')
+        (output/'CMakeLists.txt').write_text(cmake,encoding='ascii')
