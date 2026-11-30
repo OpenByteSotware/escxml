@@ -156,6 +156,16 @@ ESCX_BOOL_T ESCX_StateMachineIsDataInitialized(const ESCX_StateMachine* m, ESCX_
 {
 	if ((m == (const ESCX_StateMachine*)0) || (s == ESCX_NO_STATE) || ((ESCX_UINT16_T)s >= m->definition->state_count))return ESCX_FALSE; return DataIsInitialized(m, s);
 }
+static ESCX_UINT16_T FirstChild(const ESCX_StateMachine*, ESCX_BYTE_T);
+static ESCX_BYTE_T ChildCount(const ESCX_StateMachine*, ESCX_BYTE_T);
+static ESCX_BOOL_T IsCompletionRegionType(const ESCX_StateMachine* m, ESCX_BYTE_T state)
+{ ESCX_BYTE_T type; type=Type(m,state); return((type==ESCX_STATE_HISTORY_SHALLOW)||(type==ESCX_STATE_HISTORY_DEEP))?ESCX_FALSE:ESCX_TRUE; }
+static void InitializeCompletionMetadata(ESCX_StateMachine* m)
+{ ESCX_UINT16_T state,first,i; ESCX_BYTE_T count,child,required; for(state=0U;state<ESCX_MAX_STATES;++state){m->completion_ready[state]=ESCX_FALSE;m->completion_child_count[state]=0U;m->completion_child_required[state]=0U;} for(state=1U;state<m->definition->state_count;++state){if(Type(m,(ESCX_BYTE_T)state)!=ESCX_STATE_PARALLEL)continue;first=FirstChild(m,(ESCX_BYTE_T)state);count=ChildCount(m,(ESCX_BYTE_T)state);required=0U;if((ESCX_UINT16_T)(first+count)<=m->definition->child_count)for(i=0U;i<count;++i){child=ESCX_ROM_READ_U8(&m->definition->children[first+i]);if(IsCompletionRegionType(m,child)!=ESCX_FALSE)++required;}m->completion_child_required[state]=required;} }
+static void ResetCompletionTracking(ESCX_StateMachine* m)
+{ ESCX_UINT16_T state;for(state=0U;state<ESCX_MAX_STATES;++state){m->completion_ready[state]=ESCX_FALSE;m->completion_child_count[state]=0U;} }
+static void ClearCompletionReady(ESCX_StateMachine* m, ESCX_BYTE_T state)
+{ ESCX_BYTE_T parent;if((state==ESCX_NO_STATE)||(m->completion_ready[state]==ESCX_FALSE))return;m->completion_ready[state]=ESCX_FALSE;parent=Parent(m,state);if((parent!=ESCX_NO_STATE)&&(Type(m,parent)==ESCX_STATE_PARALLEL)&&(m->completion_child_count[parent]!=0U)){--m->completion_child_count[parent];ClearCompletionReady(m,parent);} }
 static void ResetAtomicConfiguration(ESCX_StateMachine* m)
 {
 	ESCX_UINT16_T state; ESCX_BYTE_T slot;
@@ -319,7 +329,7 @@ void ESCX_StateMachineInit(ESCX_StateMachine* m, const ESCX_StateMachineDefiniti
 {
 	if ((m == (ESCX_StateMachine*)0) || (d == (const ESCX_StateMachineDefinition*)0) || (b == (ESCX_BYTE_T*)0) || (z < ESCX_ACTIVE_BYTES(d->state_count))) {
 		ESCX_ASSERT_TRUE(0); return;
-	}m->definition = d; m->instance = i; m->history = h; m->history_map = (const ESCX_HistoryMap*)0; m->data_binding = ESCX_DATA_BINDING_EARLY; m->data_initialized_bits = (ESCX_BYTE_T*)0; m->data_initialized_byte_count = 0U; m->invokes = (const ESCX_InvokeDescriptor*)0; m->invoke_instances = (ESCX_InvokeInstance*)0; m->invoke_count = 0U; m->invoke_map = (const ESCX_InvokeMap*)0; m->exit_order = (const ESCX_ExitOrder*)0;
+	}m->definition = d; m->instance = i; InitializeCompletionMetadata(m); m->history = h; m->history_map = (const ESCX_HistoryMap*)0; m->data_binding = ESCX_DATA_BINDING_EARLY; m->data_initialized_bits = (ESCX_BYTE_T*)0; m->data_initialized_byte_count = 0U; m->invokes = (const ESCX_InvokeDescriptor*)0; m->invoke_instances = (ESCX_InvokeInstance*)0; m->invoke_count = 0U; m->invoke_map = (const ESCX_InvokeMap*)0; m->exit_order = (const ESCX_ExitOrder*)0;
 	ResetInvokeWorkLists(m); m->parent_machine = (ESCX_StateMachine*)0; m->parent_invoke_token.descriptor_index = ESCX_NO_INVOKE; m->parent_invoke_token.generation = 0U;
 #if ESCX_ENABLE_DELAYED_SENDS
 	{
@@ -807,38 +817,10 @@ static ESCX_UINT16_T FindMatchingSelector(const ESCX_StateMachine* m, ESCX_BYTE_
 	if ((m->wildcard_event != ESCX_NO_EVENT) && (m->wildcard_event != event))return FindSelector(m, state, m->wildcard_event);
 	return ESCX_NO_SELECTOR;
 }
-static ESCX_BOOL_T HasActiveFinalChild(const ESCX_StateMachine* m, ESCX_BYTE_T parent)
-{
-	ESCX_BYTE_T i, state; for (i = 0U; i < m->active_atomic_count; ++i) {
-		state = m->active_atomic_states[i]; if ((Type(m, state) == ESCX_STATE_FINAL) && (Parent(m, state) == parent))return ESCX_TRUE;
-	}return ESCX_FALSE;
-}
-static ESCX_BOOL_T IsComplete(const ESCX_StateMachine* m, ESCX_BYTE_T state)
-{
-	ESCX_BYTE_T type, count, child; ESCX_UINT16_T first, i; type = Type(m, state); if (type == ESCX_STATE_COMPOUND)return HasActiveFinalChild(m, state); if (type != ESCX_STATE_PARALLEL)return ESCX_FALSE; first = FirstChild(m, state); count = ChildCount(m, state); if (count == 0U)return ESCX_FALSE; if ((ESCX_UINT16_T)(first + count) > m->definition->child_count)return ESCX_FALSE; for (i = 0U; i < count; ++i) {
-		child = ESCX_ROM_READ_U8(&m->definition->children[first + i]); if (IsComplete(m, child) == ESCX_FALSE)return ESCX_FALSE;
-	}return ESCX_TRUE;
-}
+static ESCX_BOOL_T MarkCompletionReady(ESCX_StateMachine* m,ESCX_BYTE_T state)
+{ ESCX_BYTE_T parent,required;if((state==ESCX_NO_STATE)||(m->completion_ready[state]!=ESCX_FALSE))return ESCX_FALSE;m->completion_ready[state]=ESCX_TRUE;parent=Parent(m,state);if((parent!=ESCX_NO_STATE)&&(Type(m,parent)==ESCX_STATE_PARALLEL)){required=m->completion_child_required[parent];if(m->completion_child_count[parent]<required)++m->completion_child_count[parent];}return ESCX_TRUE;}
 static ESCX_ProcessStatus NotifyFinalEntered(ESCX_StateMachine* m, ESCX_BYTE_T final_state)
-{
-	ESCX_BYTE_T state, immediate_parent, event_id; ESCX_DoneDataFunction done_data; void* payload = (void*)0; void* completion_payload; int status; done_data = ReadDoneData(&m->definition->states[final_state].done_data); if (done_data != (ESCX_DoneDataFunction)0) {
-		status = done_data(m, &payload); if (status != (int)ESCX_STATUS_PROCESSED)return ReportErrorInternal(m, ESCX_ERROR_EXECUTION, (ESCX_ProcessStatus)status);
-	}immediate_parent = Parent(m, final_state); state = immediate_parent; while (state != ESCX_NO_STATE) {
-		if (IsComplete(m, state) == ESCX_FALSE)break; if (CompletionWasEmitted(m, state) != ESCX_FALSE) {
-			state = Parent(m, state); continue;
-		}SetCompletionEmitted(m, state, ESCX_TRUE); if (Parent(m, state) == ESCX_NO_STATE) {
-			m->finished = ESCX_TRUE; m->finish_pending = ESCX_TRUE; return ESCX_STATUS_PROCESSED;
-		}event_id = DoneEvent(m, state); if (event_id != ESCX_NO_EVENT) {
-			/* Final-state donedata belongs only to done.state of its immediate compound parent. */
-			completion_payload = (state == immediate_parent) ? payload : (void*)0;
-			if (ESCX_EventQueuePushEx(&m->internal_queue, event_id, ESCX_EVENT_TYPE_INTERNAL, ESCX_EVENT_ORIGIN_SCXML, ESCX_NO_INVOKE, ESCX_NO_SEND_ID, completion_payload) == ESCX_FALSE) {
-				SetCompletionEmitted(m, state, ESCX_FALSE); return ESCX_STATUS_QUEUE_FULL;
-			}
-		}state = Parent(m, state);
-	}if (immediate_parent == ESCX_NO_STATE) {
-		m->finished = ESCX_TRUE; m->finish_pending = ESCX_TRUE;
-	}return ESCX_STATUS_PROCESSED;
-}
+{ ESCX_BYTE_T state,immediate_parent,event_id,parent,required;ESCX_DoneDataFunction done_data;void* payload;void* completion_payload;int status;payload=(void*)0;done_data=ReadDoneData(&m->definition->states[final_state].done_data);if(done_data!=(ESCX_DoneDataFunction)0){status=done_data(m,&payload);if(status!=(int)ESCX_STATUS_PROCESSED)return ReportErrorInternal(m,ESCX_ERROR_EXECUTION,(ESCX_ProcessStatus)status);}immediate_parent=Parent(m,final_state);state=immediate_parent;while(state!=ESCX_NO_STATE){if(MarkCompletionReady(m,state)==ESCX_FALSE)break;if(CompletionWasEmitted(m,state)==ESCX_FALSE){SetCompletionEmitted(m,state,ESCX_TRUE);parent=Parent(m,state);if(parent==ESCX_NO_STATE){m->finished=ESCX_TRUE;m->finish_pending=ESCX_TRUE;return ESCX_STATUS_PROCESSED;}event_id=DoneEvent(m,state);if(event_id!=ESCX_NO_EVENT){completion_payload=(state==immediate_parent)?payload:(void*)0;if(ESCX_EventQueuePushEx(&m->internal_queue,event_id,ESCX_EVENT_TYPE_INTERNAL,ESCX_EVENT_ORIGIN_SCXML,ESCX_NO_INVOKE,ESCX_NO_SEND_ID,completion_payload)==ESCX_FALSE){SetCompletionEmitted(m,state,ESCX_FALSE);ClearCompletionReady(m,state);return ESCX_STATUS_QUEUE_FULL;}}}parent=Parent(m,state);if((parent==ESCX_NO_STATE)||(Type(m,parent)!=ESCX_STATE_PARALLEL))break;required=m->completion_child_required[parent];if((required==0U)||(m->completion_child_count[parent]!=required))break;state=parent;}if(immediate_parent==ESCX_NO_STATE){m->finished=ESCX_TRUE;m->finish_pending=ESCX_TRUE;}return ESCX_STATUS_PROCESSED;}
 static ESCX_BOOL_T IsDescendantOf(const ESCX_StateMachine* m, ESCX_BYTE_T state, ESCX_BYTE_T ancestor)
 {
 	ESCX_BYTE_T depth = 0U; while (state != ESCX_NO_STATE) {
@@ -949,7 +931,7 @@ static ESCX_ProcessStatus RunPlan(ESCX_StateMachine* m, ESCX_UINT16_T pid, void*
 			}
 		}
 		else {
-			ESCX_ProcessStatus sr; sr = CallState(m, s, d, 1); if (sr != ESCX_STATUS_PROCESSED)return sr; SetCompletionEmitted(m, s, ESCX_FALSE); SetActive(m, s, ESCX_FALSE); RemoveAtomic(m, s);
+			ESCX_ProcessStatus sr; sr = CallState(m, s, d, 1); if (sr != ESCX_STATUS_PROCESSED)return sr; ClearCompletionReady(m, s); SetCompletionEmitted(m, s, ESCX_FALSE); SetActive(m, s, ESCX_FALSE); RemoveAtomic(m, s);
 		}
 	}return ESCX_STATUS_PROCESSED;
 }
@@ -1016,7 +998,7 @@ static ESCX_ProcessStatus ExecuteWorkspaceExits(ESCX_StateMachine* m, void* d)
 {
 	ESCX_BYTE_T i, state; ESCX_ProcessStatus r; for (i = 0U; i < m->workspace->exit_count; ++i) {
 		state = m->workspace->exit_states[i]; if (IsActive(m, state) != ESCX_FALSE) {
-			r = CallState(m, state, d, 1); if (r != ESCX_STATUS_PROCESSED)return r; SetCompletionEmitted(m, state, ESCX_FALSE); SetActive(m, state, ESCX_FALSE); RemoveAtomic(m, state);
+			r = CallState(m, state, d, 1); if (r != ESCX_STATUS_PROCESSED)return r; ClearCompletionReady(m, state); SetCompletionEmitted(m, state, ESCX_FALSE); SetActive(m, state, ESCX_FALSE); RemoveAtomic(m, state);
 		}
 	}return ESCX_STATUS_PROCESSED;
 }
@@ -1276,7 +1258,7 @@ static void FinishInterpreter(ESCX_StateMachine* m)
 {
 	if ((m == (ESCX_StateMachine*)0) || (m->finish_pending == ESCX_FALSE))return;
 	ExitCompleteConfiguration(m, (void*)0); ResetInvokeWorkLists(m); CancelDelayedSends(m); ESCX_EventQueueInit(&m->internal_queue); ESCX_EventQueueInit(&m->external_queue);
-	memset(m->active_bits, 0, m->active_byte_count); if (m->completion_bits != (ESCX_BYTE_T*)0)memset(m->completion_bits, 0, m->completion_byte_count); ResetAtomicConfiguration(m); m->running = ESCX_FALSE; m->processing = ESCX_FALSE; m->finished = ESCX_TRUE; m->finish_pending = ESCX_FALSE; m->pending_error_delivery = ESCX_FALSE;
+	memset(m->active_bits, 0, m->active_byte_count); if (m->completion_bits != (ESCX_BYTE_T*)0)memset(m->completion_bits, 0, m->completion_byte_count); ResetCompletionTracking(m); ResetAtomicConfiguration(m); m->running = ESCX_FALSE; m->processing = ESCX_FALSE; m->finished = ESCX_TRUE; m->finish_pending = ESCX_FALSE; m->pending_error_delivery = ESCX_FALSE;
 }
 static void RollbackFailedStart(ESCX_StateMachine* m)
 {
@@ -1295,7 +1277,7 @@ static void RollbackFailedStart(ESCX_StateMachine* m)
 }
 ESCX_ProcessStatus ESCX_StateMachineStart(ESCX_StateMachine* m)
 {
-	ESCX_ProcessStatus r; if ((m == (ESCX_StateMachine*)0) || (m->definition == (const ESCX_StateMachineDefinition*)0))return ESCX_STATUS_INVALID_ARGUMENT; if (m->running != ESCX_FALSE)return ESCX_STATUS_IGNORED; r = ValidateStrictRuntimeMetadata(m); if (r != ESCX_STATUS_PROCESSED)return r; memset(m->active_bits, 0, m->active_byte_count); if (m->completion_bits != (ESCX_BYTE_T*)0)memset(m->completion_bits, 0, m->completion_byte_count); ResetAtomicConfiguration(m);
+	ESCX_ProcessStatus r; if ((m == (ESCX_StateMachine*)0) || (m->definition == (const ESCX_StateMachineDefinition*)0))return ESCX_STATUS_INVALID_ARGUMENT; if (m->running != ESCX_FALSE)return ESCX_STATUS_IGNORED; r = ValidateStrictRuntimeMetadata(m); if (r != ESCX_STATUS_PROCESSED)return r; memset(m->active_bits, 0, m->active_byte_count); if (m->completion_bits != (ESCX_BYTE_T*)0)memset(m->completion_bits, 0, m->completion_byte_count); ResetCompletionTracking(m); ResetAtomicConfiguration(m);
 	ResetInvokeWorkLists(m); ESCX_EventQueueInit(&m->internal_queue); ESCX_EventQueueInit(&m->external_queue); SetNeutralCurrentEvent(m); m->triggering_event_descriptor = m->current_event_descriptor; m->has_triggering_event = ESCX_FALSE; m->last_macrostep_result.event_accepted = ESCX_FALSE; m->last_macrostep_result.transition_taken = ESCX_FALSE; m->last_macrostep_result.microstep_count = 0U; m->finished = ESCX_FALSE; m->finish_pending = ESCX_FALSE; m->reporting_error = ESCX_FALSE; m->pending_error_delivery = ESCX_FALSE; m->running = ESCX_TRUE; if (m->data_initialized_bits != (ESCX_BYTE_T*)0) {
 		memset(m->data_initialized_bits, 0, m->data_initialized_byte_count); if (m->data_binding == ESCX_DATA_BINDING_EARLY) {
 			r = InitializeAllData(m); if (r != ESCX_STATUS_PROCESSED) {
@@ -1342,7 +1324,7 @@ static void ExitCompleteConfiguration(ESCX_StateMachine* m, void* d)
 	if (m->exit_order != (const ESCX_ExitOrder*)0) {
 		for (index = 0U; index < m->exit_order->state_count; ++index) {
 			state = ESCX_ROM_READ_U8(&m->exit_order->states[index]); if (IsActive(m, state) != ESCX_FALSE) {
-				(void)CallState(m, state, d, 1); SetCompletionEmitted(m, state, ESCX_FALSE); SetActive(m, state, ESCX_FALSE); RemoveAtomic(m, state);
+				(void)CallState(m, state, d, 1); ClearCompletionReady(m, state); SetCompletionEmitted(m, state, ESCX_FALSE); SetActive(m, state, ESCX_FALSE); RemoveAtomic(m, state);
 			}
 		}return;
 	}
@@ -1357,7 +1339,7 @@ static void ExitCompleteConfiguration(ESCX_StateMachine* m, void* d)
 				}
 			}
 			if (best == ESCX_NO_STATE)break;
-			(void)CallState(m, best, d, 1); SetCompletionEmitted(m, best, ESCX_FALSE); SetActive(m, best, ESCX_FALSE); RemoveAtomic(m, best);
+			(void)CallState(m, best, d, 1); ClearCompletionReady(m, best); SetCompletionEmitted(m, best, ESCX_FALSE); SetActive(m, best, ESCX_FALSE); RemoveAtomic(m, best);
 		}
 		if (depth == 0U)break;
 	}
@@ -1366,7 +1348,7 @@ void ESCX_StateMachineStop(ESCX_StateMachine* m)
 {
 	if ((m == (ESCX_StateMachine*)0) || (m->running == ESCX_FALSE))return;
 	ExitCompleteConfiguration(m, (void*)0);
-	memset(m->active_bits, 0, m->active_byte_count); if (m->completion_bits != (ESCX_BYTE_T*)0)memset(m->completion_bits, 0, m->completion_byte_count); ResetAtomicConfiguration(m);
+	memset(m->active_bits, 0, m->active_byte_count); if (m->completion_bits != (ESCX_BYTE_T*)0)memset(m->completion_bits, 0, m->completion_byte_count); ResetCompletionTracking(m); ResetAtomicConfiguration(m);
 	m->running = ESCX_FALSE; m->processing = ESCX_FALSE; m->finished = ESCX_FALSE; m->finish_pending = ESCX_FALSE;
 	m->current_event = ESCX_NO_EVENT; m->current_event_descriptor.name_id = ESCX_NO_EVENT;
 	m->current_event_descriptor.type = ESCX_EVENT_TYPE_INTERNAL; m->current_event_descriptor.origin_type = ESCX_EVENT_ORIGIN_NONE;

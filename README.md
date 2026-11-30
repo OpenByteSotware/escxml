@@ -301,3 +301,8 @@ Active atomic iteration order is no longer used as an SCXML semantic ordering me
 #### Stage 77.1: active atomic-position sentinel correction
 
 The Stage 77 reverse position map now uses `ESCX_NO_ATOMIC_POSITION` (`255U`) rather than `ESCX_NO_STATE` (`0U`) to mark an absent state. Position zero is a valid compact-list slot, so sharing the state sentinel caused removal of the first active atomic state to be skipped. The corrected sentinel preserves O(1) duplicate detection and swap removal while maintaining exact list-to-position consistency. Focused Stage 77 tests now use the position sentinel when checking absent reverse-map entries.
+
+
+#### Stage 78: incremental completion detection
+
+Completion propagation now maintains fixed per-state readiness and parallel completed-region counters. Final entry updates only its actual ancestor completion path; parallel completion is a direct count comparison. Exiting a completed subtree invalidates only the affected ancestor path. Hot-path completion work is O(H), bounded by hierarchy depth, rather than rescanning active atomic states and recursively visiting all regions. Startup computes required parallel-region counts once from generated child metadata. The runtime remains ANSI C90, heap-free, and fixed-storage.
