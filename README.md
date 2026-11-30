@@ -306,3 +306,10 @@ The Stage 77 reverse position map now uses `ESCX_NO_ATOMIC_POSITION` (`255U`) ra
 #### Stage 78: incremental completion detection
 
 Completion propagation now maintains fixed per-state readiness and parallel completed-region counters. Final entry updates only its actual ancestor completion path; parallel completion is a direct count comparison. Exiting a completed subtree invalidates only the affected ancestor path. Hot-path completion work is O(H), bounded by hierarchy depth, rather than rescanning active atomic states and recursively visiting all regions. Startup computes required parallel-region counts once from generated child metadata. The runtime remains ANSI C90, heap-free, and fixed-storage.
+
+
+##### Stage 79: compact generated history storage
+
+When an ordered `ESCX_HistoryMap` is configured, each history slot now stores one bit per state in that slot's generated range rather than one bit per state in the entire machine. Capture and restore address the slot-local generated index directly, preserving generated ancestor-before-descendant restoration order while reducing caller-owned history RAM from `slot_count * ESCX_ACTIVE_BYTES(state_count)` to `slot_count * ESCX_ACTIVE_BYTES(max_states_in_slot)` when a uniform slot stride is used.
+
+`ESCX_StateMachineConfigureHistoryMap()` validates that every generated slot range fits `bytes_per_slot`. Compatibility mode without a generated map retains the state-ID bitmap representation and validates full-state bitmap capacity when history is captured or restored. Runtime work remains O(K) for the states relevant to the affected history slot, with no whole-machine clearing or scan on the generated path. The implementation remains ANSI C90, heap-free, and fixed-storage.

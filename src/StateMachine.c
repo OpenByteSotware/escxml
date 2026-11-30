@@ -345,7 +345,7 @@ void ESCX_StateMachineInit(ESCX_StateMachine* m, const ESCX_StateMachineDefiniti
 	(void)st; (void)ct;
 #endif
 	if (h != (ESCX_HistoryStorage*)0) {
-		ESCX_BYTE_T hi; if ((h->valid == (ESCX_BYTE_T*)0) || (h->bits == (ESCX_BYTE_T*)0) || (h->bytes_per_slot < z)) {
+		ESCX_BYTE_T hi; if ((h->valid == (ESCX_BYTE_T*)0) || (h->bits == (ESCX_BYTE_T*)0) || (h->bytes_per_slot == 0U)) {
 			ESCX_ASSERT_TRUE(0); return;
 		}for (hi = 0U; hi < h->slot_count; ++hi)h->valid[hi] = 0U;
 	}m->runtime_profile = (ESCX_BYTE_T)ESCX_RUNTIME_PROFILE_COMPATIBILITY; ESCX_EventQueueInit(&m->internal_queue); ESCX_EventQueueInit(&m->external_queue);
@@ -423,7 +423,7 @@ ESCX_ProcessStatus ESCX_StateMachineConfigureHistoryMap(ESCX_StateMachine* m, co
 		}
 		if (found == ESCX_FALSE)return ESCX_STATUS_INVALID_ARGUMENT;
 		owner = Parent(m, history_state); if (owner == ESCX_NO_STATE)return ESCX_STATUS_INVALID_ARGUMENT;
-		first = ESCX_ROM_READ_U16(&map->slot_first[slot]); count = ESCX_ROM_READ_U8(&map->slot_count[slot]); if ((ESCX_UINT16_T)(first + count) > map->state_count)return ESCX_STATUS_INVALID_ARGUMENT;
+		first = ESCX_ROM_READ_U16(&map->slot_first[slot]); count = ESCX_ROM_READ_U8(&map->slot_count[slot]); if ((ESCX_UINT16_T)(first + count) > map->state_count)return ESCX_STATUS_INVALID_ARGUMENT; if (m->history->bytes_per_slot < (ESCX_BYTE_T)ESCX_ACTIVE_BYTES(count))return ESCX_STATUS_INVALID_ARGUMENT;
 		memset(seen, 0, sizeof(seen)); previous = ESCX_NO_STATE;
 		for (i = 0U; i < count; ++i) {
 			state = ESCX_ROM_READ_U8(&map->states[first + i]); if ((state == ESCX_NO_STATE) || ((ESCX_UINT16_T)state >= m->definition->state_count) || ((seen[state >> 3] & (ESCX_BYTE_T)(1U << (state & 7U))) != 0U))return ESCX_STATUS_INVALID_ARGUMENT; if (IsDescendantOf(m, state, owner) == ESCX_FALSE)return ESCX_STATUS_INVALID_ARGUMENT; if ((Type(m, state) == ESCX_STATE_HISTORY_SHALLOW) || (Type(m, state) == ESCX_STATE_HISTORY_DEEP))return ESCX_STATUS_INVALID_ARGUMENT; if (Type(m, history_state) == ESCX_STATE_HISTORY_SHALLOW) {
@@ -843,9 +843,10 @@ static ESCX_ProcessStatus CaptureHistoryState(ESCX_StateMachine* m, ESCX_BYTE_T 
 {
 	ESCX_BYTE_T slot, type, owner, i, state, count; ESCX_UINT16_T first, index; ESCX_BYTE_T* bits; if (m->history == (ESCX_HistoryStorage*)0)return ESCX_STATUS_INVALID_ARGUMENT; slot = HistorySlot(m, history_state); if (slot >= m->history->slot_count)return ESCX_STATUS_INVALID_ARGUMENT; bits = HistoryBits(m, slot); memset(bits, 0, m->history->bytes_per_slot); type = Type(m, history_state); owner = Parent(m, history_state); if (m->history_map != (const ESCX_HistoryMap*)0) {
 		first = ESCX_ROM_READ_U16(&m->history_map->slot_first[slot]); count = ESCX_ROM_READ_U8(&m->history_map->slot_count[slot]); for (index = 0U; index < count; ++index) {
-			state = ESCX_ROM_READ_U8(&m->history_map->states[first + index]); if (IsActive(m, state) != ESCX_FALSE)HistorySetBit(bits, state);
+			state = ESCX_ROM_READ_U8(&m->history_map->states[first + index]); if (IsActive(m, state) != ESCX_FALSE)HistorySetBit(bits, (ESCX_BYTE_T)index);
 		}
 	}
+	else if (m->history->bytes_per_slot < (ESCX_BYTE_T)ESCX_ACTIVE_BYTES(m->definition->state_count))return ESCX_STATUS_INVALID_ARGUMENT;
 	else if (type == ESCX_STATE_HISTORY_SHALLOW) {
 		for (i = 0U; i < m->active_atomic_count; ++i) {
 			state = m->active_atomic_states[i]; while ((state != ESCX_NO_STATE) && (Parent(m, state) != owner))state = Parent(m, state); if (state != ESCX_NO_STATE)HistorySetBit(bits, state);
@@ -891,11 +892,11 @@ static ESCX_ProcessStatus RestoreHistory(ESCX_StateMachine* m, ESCX_BYTE_T histo
 		ESCX_ProcessStatus ar; ar = ExecuteGeneratedAction(m, &m->definition->states[history_state].history_default_action, d); if (ar != ESCX_STATUS_PROCESSED)return ar; return RunPlan(m, default_plan, d, ESCX_TRUE);
 	}bits = HistoryBits(m, slot); owner = Parent(m, history_state); if (m->history_map != (const ESCX_HistoryMap*)0) {
 		first = ESCX_ROM_READ_U16(&m->history_map->slot_first[slot]); count = ESCX_ROM_READ_U8(&m->history_map->slot_count[slot]); for (index = 0U; index < count; ++index) {
-			state = ESCX_ROM_READ_U8(&m->history_map->states[first + index]); if (HistoryHasBit(bits, state) != ESCX_FALSE) {
+			state = ESCX_ROM_READ_U8(&m->history_map->states[first + index]); if (HistoryHasBit(bits, (ESCX_BYTE_T)index) != ESCX_FALSE) {
 				ESCX_ProcessStatus r; if (Type(m, history_state) == ESCX_STATE_HISTORY_SHALLOW)r = EnterStateTree(m, state, d, 0U); else r = RestoreRecordedState(m, state, d); if (r != ESCX_STATUS_PROCESSED)return r;
 			}
 		}return ESCX_STATUS_PROCESSED;
-	}if (Type(m, history_state) == ESCX_STATE_HISTORY_SHALLOW) {
+	}if (m->history->bytes_per_slot < (ESCX_BYTE_T)ESCX_ACTIVE_BYTES(m->definition->state_count))return ESCX_STATUS_INVALID_ARGUMENT; if (Type(m, history_state) == ESCX_STATE_HISTORY_SHALLOW) {
 		for (state = 1U; (ESCX_UINT16_T)state < m->definition->state_count; ++state)if (HistoryHasBit(bits, state) != ESCX_FALSE) {
 			ESCX_ProcessStatus r; r = EnterStateTree(m, state, d, 0U); if (r != ESCX_STATUS_PROCESSED)return r;
 		}return ESCX_STATUS_PROCESSED;
