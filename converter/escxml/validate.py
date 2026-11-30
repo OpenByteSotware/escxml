@@ -1,0 +1,33 @@
+from .diagnostics import Diagnostic, DiagnosticError
+
+VALID_STATE_KINDS = {"state", "parallel", "final", "history"}
+
+def walk(states):
+    for state in states:
+        yield state
+        yield from walk(state.states)
+
+def validate(machine):
+    diagnostics = []
+    all_states = list(walk(machine.states))
+    ids = {state.id: state for state in all_states}
+    for state in all_states:
+        if state.kind == "parallel" and not state.states:
+            diagnostics.append(Diagnostic("ESCX1005", "parallel state must contain at least one child state", state.location))
+        if state.kind == "final" and (state.states or state.transitions):
+            diagnostics.append(Diagnostic("ESCX1006", "final state cannot contain child states or transitions", state.location))
+        if state.kind == "history" and state.history_type not in ("shallow", "deep"):
+            diagnostics.append(Diagnostic("ESCX1007", "history type must be shallow or deep", state.location))
+        for target in state.initial:
+            if target not in ids:
+                diagnostics.append(Diagnostic("ESCX1010", "unresolved initial target '%s'" % target, state.location))
+        for transition in state.transitions + ([state.initial_transition.transition] if state.initial_transition else []):
+            for target in transition.targets:
+                if target not in ids:
+                    diagnostics.append(Diagnostic("ESCX1011", "unresolved transition target '%s'" % target, transition.location))
+    for target in machine.initial:
+        if target not in ids:
+            diagnostics.append(Diagnostic("ESCX1012", "unresolved root initial target '%s'" % target, machine.ids.get(target, all_states[0].location if all_states else None)))
+    if diagnostics:
+        raise DiagnosticError(diagnostics)
+    return machine

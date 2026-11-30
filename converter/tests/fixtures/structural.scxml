@@ -1,0 +1,16 @@
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" name="structural" initial="root">
+  <state id="root" initial="idle">
+    <onentry><log label="entered" expr="'root'"/></onentry>
+    <state id="idle">
+      <transition event="start begin" cond="ready" target="work" type="internal">
+        <raise event="started"/>
+      </transition>
+    </state>
+    <parallel id="work">
+      <state id="left"><final id="leftDone"/></state>
+      <state id="right"><final id="rightDone"/></state>
+    </parallel>
+    <history id="remember" type="deep"><transition target="idle"/></history>
+  </state>
+  <final id="done"/>
+</scxml>

@@ -1,0 +1,29 @@
+# ESCXML converter
+
+Stage 81 introduces a Python 3, standard-library-only SCXML front end and a language-neutral, versioned IR.
+
+## Architecture
+
+```text
+SCXML XML -> parser -> validation -> normalized IR -> backend
+                                                  |-> C (Stage 82)
+                                                  |-> C++
+                                                  |-> Go
+                                                  |-> Python engine
+                                                  `-> future targets
+```
+
+The parser and semantic model contain no C-specific names, integer widths, macros, or runtime table layouts. Target backends implement `escxml.backends.base.Backend` and receive the same validated `Machine` IR. `ir-json` is the Stage 81 reference backend and deterministic regression format. The `c` backend is registered as the current production direction but intentionally rejects emission until Stage 82.
+
+## Run
+
+```sh
+python3 converter/escxmlc.py input.scxml --backend ir-json -o machine.ir.json
+python3 -m unittest discover -s converter/tests -p "test_*.py"
+```
+
+## Stage 81 coverage
+
+The parser preserves state hierarchy and order, anonymous IDs, transitions, event descriptors, conditions, executable-content trees, initial transitions, shallow/deep history, source locations, namespace, datamodel, and binding. Validation currently covers malformed XML, root/namespace checks, duplicate IDs, unresolved targets, transition types, final-state structure, parallel children, history types, and initial-transition shape.
+
+Stage 82 will add language-neutral semantic analysis products such as transition domains, entry/exit sets, event internment, conflict/preemption relations, and storage requirements, then let the C backend lower those products into ESCXML v0.84 runtime tables.

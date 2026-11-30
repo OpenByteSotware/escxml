@@ -1,0 +1,148 @@
+import re
+import xml.etree.ElementTree as ET
+from pathlib import Path
+from .diagnostics import Diagnostic, DiagnosticError, SourceLocation
+from .model import Executable, Initial, Machine, State, Transition
+from .validate import validate
+
+SCXML_NS = "http://www.w3.org/2005/07/scxml"
+ALLOWED_NS = {"", SCXML_NS, "http://www.w3.org/TR/scxml"}
+STATE_TAGS = {"state", "parallel", "final", "history"}
+EXEC_TAGS = {"raise", "send", "cancel", "log", "assign", "script", "if", "elseif", "else", "foreach"}
+
+def split_tag(tag):
+    if tag.startswith("{"):
+        namespace, local = tag[1:].split("}", 1)
+        return namespace, local
+    return "", tag
+
+def words(value):
+    return value.split() if value and value.strip() else []
+
+def line_map(text):
+    result = []
+    for match in re.finditer(r"<\s*(?:[A-Za-z_][\w.-]*:)?([A-Za-z_][\w.-]*)\b", text):
+        result.append((match.group(1), text.count("\n", 0, match.start()) + 1))
+    return result
+
+class Parser:
+    def __init__(self, text, source):
+        self.text = text
+        self.source = source
+        self.lines = line_map(text)
+        self.line_index = 0
+        self.state_order = 0
+        self.transition_order = 0
+        self.generated = 0
+        self.ids = {}
+        self.diagnostics = []
+
+    def location(self, local):
+        for index in range(self.line_index, len(self.lines)):
+            if self.lines[index][0] == local:
+                self.line_index = index + 1
+                return SourceLocation(self.source, self.lines[index][1], 1)
+        return SourceLocation(self.source)
+
+    def require_namespace(self, namespace, location):
+        if namespace not in ALLOWED_NS:
+            self.diagnostics.append(Diagnostic("ESCX1002", "unsupported SCXML namespace '%s'" % namespace, location))
+
+    def executable(self, element):
+        namespace, local = split_tag(element.tag)
+        location = self.location(local)
+        self.require_namespace(namespace, location)
+        return Executable(local, dict(sorted(element.attrib.items())), (element.text or "").strip(),
+                          [self.executable(child) for child in list(element)], location)
+
+    def transition(self, element):
+        location = self.location("transition")
+        transition_type = element.get("type", "external")
+        if transition_type not in ("external", "internal"):
+            self.diagnostics.append(Diagnostic("ESCX1008", "transition type must be external or internal", location))
+        order = self.transition_order
+        self.transition_order += 1
+        return Transition(order, words(element.get("event")), element.get("cond"), words(element.get("target")),
+                          transition_type, [self.executable(child) for child in list(element)], location)
+
+    def state(self, element, parent, depth):
+        namespace, local = split_tag(element.tag)
+        location = self.location(local)
+        self.require_namespace(namespace, location)
+        state_id = element.get("id")
+        generated = not bool(state_id)
+        if generated:
+            self.generated += 1
+            state_id = "__escxml_generated_%04d" % self.generated
+        if state_id in self.ids:
+            self.diagnostics.append(Diagnostic("ESCX1003", "duplicate state id '%s'" % state_id, location))
+        else:
+            self.ids[state_id] = location
+        order = self.state_order
+        self.state_order += 1
+        children = []
+        transitions = []
+        onentry, onexit = [], []
+        initial_node = None
+        for child in list(element):
+            child_ns, child_local = split_tag(child.tag)
+            if child_local in STATE_TAGS:
+                children.append(self.state(child, state_id, depth + 1))
+            elif child_local == "transition":
+                transitions.append(self.transition(child))
+            elif child_local in ("onentry", "onexit"):
+                self.location(child_local)
+                content = [self.executable(node) for node in list(child)]
+                (onentry if child_local == "onentry" else onexit).extend(content)
+            elif child_local == "initial":
+                iloc = self.location("initial")
+                nodes = [node for node in list(child) if split_tag(node.tag)[1] == "transition"]
+                if len(nodes) != 1:
+                    self.diagnostics.append(Diagnostic("ESCX1009", "initial must contain exactly one transition", iloc))
+                else:
+                    initial_node = Initial(self.transition(nodes[0]), iloc)
+            elif child_local not in ("datamodel", "invoke", "donedata"):
+                self.diagnostics.append(Diagnostic("ESCX1004", "unsupported element '%s' in state" % child_local, self.location(child_local)))
+            self.require_namespace(child_ns, location)
+        initial = words(element.get("initial"))
+        if not initial and initial_node:
+            initial = list(initial_node.transition.targets)
+        history_type = element.get("type", "shallow") if local == "history" else None
+        return State(state_id, generated, local, order, depth, parent, initial, history_type, children, transitions,
+                     onentry, onexit, initial_node, location)
+
+    def parse(self):
+        try:
+            root = ET.fromstring(self.text)
+        except ET.ParseError as error:
+            line, column = getattr(error, "position", (None, None))
+            raise DiagnosticError([Diagnostic("ESCX1001", str(error), SourceLocation(self.source, line, column))])
+        namespace, local = split_tag(root.tag)
+        root_location = self.location(local)
+        if local != "scxml":
+            raise DiagnosticError([Diagnostic("ESCX1000", "document root must be scxml", root_location)])
+        self.require_namespace(namespace, root_location)
+        states = []
+        for child in list(root):
+            child_local = split_tag(child.tag)[1]
+            if child_local in STATE_TAGS:
+                states.append(self.state(child, None, 0))
+            elif child_local not in ("datamodel", "script"):
+                self.diagnostics.append(Diagnostic("ESCX1004", "unsupported root element '%s'" % child_local, self.location(child_local)))
+        if self.diagnostics:
+            raise DiagnosticError(self.diagnostics)
+        if not states:
+            raise DiagnosticError([Diagnostic("ESCX1013", "scxml document must contain a state", root_location)])
+        initial = words(root.get("initial"))
+        if not initial:
+            initial = [states[0].id]
+        machine = Machine(root.get("name"), root.get("version", "1.0"), namespace, root.get("datamodel"),
+                          root.get("binding", "early"), initial, states, self.source, dict(self.ids))
+        return validate(machine)
+
+def parse_text(text, source="<memory>"):
+    return Parser(text, source).parse()
+
+def parse_file(path):
+    path = Path(path)
+    return parse_text(path.read_text(encoding="utf-8"), str(path))

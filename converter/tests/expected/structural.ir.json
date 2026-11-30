@@ -1,0 +1,312 @@
+{
+  "binding": "early",
+  "datamodel": null,
+  "ids": {
+    "done": {
+      "column": 1,
+      "line": 15,
+      "source": "converter/tests/fixtures/structural.scxml"
+    },
+    "idle": {
+      "column": 1,
+      "line": 4,
+      "source": "converter/tests/fixtures/structural.scxml"
+    },
+    "left": {
+      "column": 1,
+      "line": 10,
+      "source": "converter/tests/fixtures/structural.scxml"
+    },
+    "leftDone": {
+      "column": 1,
+      "line": 10,
+      "source": "converter/tests/fixtures/structural.scxml"
+    },
+    "remember": {
+      "column": 1,
+      "line": 13,
+      "source": "converter/tests/fixtures/structural.scxml"
+    },
+    "right": {
+      "column": 1,
+      "line": 11,
+      "source": "converter/tests/fixtures/structural.scxml"
+    },
+    "rightDone": {
+      "column": 1,
+      "line": 11,
+      "source": "converter/tests/fixtures/structural.scxml"
+    },
+    "root": {
+      "column": 1,
+      "line": 2,
+      "source": "converter/tests/fixtures/structural.scxml"
+    },
+    "work": {
+      "column": 1,
+      "line": 9,
+      "source": "converter/tests/fixtures/structural.scxml"
+    }
+  },
+  "initial": [
+    "root"
+  ],
+  "ir_version": 1,
+  "name": "structural",
+  "namespace": "http://www.w3.org/2005/07/scxml",
+  "schema": "escxml.scxml-ir",
+  "source": "converter/tests/fixtures/structural.scxml",
+  "states": [
+    {
+      "depth": 0,
+      "generated_id": false,
+      "history_type": null,
+      "id": "root",
+      "initial": [
+        "idle"
+      ],
+      "initial_transition": null,
+      "kind": "state",
+      "location": {
+        "column": 1,
+        "line": 2,
+        "source": "converter/tests/fixtures/structural.scxml"
+      },
+      "onentry": [
+        {
+          "attributes": {
+            "expr": "'root'",
+            "label": "entered"
+          },
+          "children": [],
+          "kind": "log",
+          "location": {
+            "column": 1,
+            "line": 3,
+            "source": "converter/tests/fixtures/structural.scxml"
+          },
+          "text": ""
+        }
+      ],
+      "onexit": [],
+      "order": 0,
+      "parent": null,
+      "states": [
+        {
+          "depth": 1,
+          "generated_id": false,
+          "history_type": null,
+          "id": "idle",
+          "initial": [],
+          "initial_transition": null,
+          "kind": "state",
+          "location": {
+            "column": 1,
+            "line": 4,
+            "source": "converter/tests/fixtures/structural.scxml"
+          },
+          "onentry": [],
+          "onexit": [],
+          "order": 1,
+          "parent": "root",
+          "states": [],
+          "transitions": [
+            {
+              "condition": "ready",
+              "events": [
+                "start",
+                "begin"
+              ],
+              "executable": [
+                {
+                  "attributes": {
+                    "event": "started"
+                  },
+                  "children": [],
+                  "kind": "raise",
+                  "location": {
+                    "column": 1,
+                    "line": 6,
+                    "source": "converter/tests/fixtures/structural.scxml"
+                  },
+                  "text": ""
+                }
+              ],
+              "location": {
+                "column": 1,
+                "line": 5,
+                "source": "converter/tests/fixtures/structural.scxml"
+              },
+              "order": 0,
+              "targets": [
+                "work"
+              ],
+              "transition_type": "internal"
+            }
+          ]
+        },
+        {
+          "depth": 1,
+          "generated_id": false,
+          "history_type": null,
+          "id": "work",
+          "initial": [],
+          "initial_transition": null,
+          "kind": "parallel",
+          "location": {
+            "column": 1,
+            "line": 9,
+            "source": "converter/tests/fixtures/structural.scxml"
+          },
+          "onentry": [],
+          "onexit": [],
+          "order": 2,
+          "parent": "root",
+          "states": [
+            {
+              "depth": 2,
+              "generated_id": false,
+              "history_type": null,
+              "id": "left",
+              "initial": [],
+              "initial_transition": null,
+              "kind": "state",
+              "location": {
+                "column": 1,
+                "line": 10,
+                "source": "converter/tests/fixtures/structural.scxml"
+              },
+              "onentry": [],
+              "onexit": [],
+              "order": 3,
+              "parent": "work",
+              "states": [
+                {
+                  "depth": 3,
+                  "generated_id": false,
+                  "history_type": null,
+                  "id": "leftDone",
+                  "initial": [],
+                  "initial_transition": null,
+                  "kind": "final",
+                  "location": {
+                    "column": 1,
+                    "line": 10,
+                    "source": "converter/tests/fixtures/structural.scxml"
+                  },
+                  "onentry": [],
+                  "onexit": [],
+                  "order": 4,
+                  "parent": "left",
+                  "states": [],
+                  "transitions": []
+                }
+              ],
+              "transitions": []
+            },
+            {
+              "depth": 2,
+              "generated_id": false,
+              "history_type": null,
+              "id": "right",
+              "initial": [],
+              "initial_transition": null,
+              "kind": "state",
+              "location": {
+                "column": 1,
+                "line": 11,
+                "source": "converter/tests/fixtures/structural.scxml"
+              },
+              "onentry": [],
+              "onexit": [],
+              "order": 5,
+              "parent": "work",
+              "states": [
+                {
+                  "depth": 3,
+                  "generated_id": false,
+                  "history_type": null,
+                  "id": "rightDone",
+                  "initial": [],
+                  "initial_transition": null,
+                  "kind": "final",
+                  "location": {
+                    "column": 1,
+                    "line": 11,
+                    "source": "converter/tests/fixtures/structural.scxml"
+                  },
+                  "onentry": [],
+                  "onexit": [],
+                  "order": 6,
+                  "parent": "right",
+                  "states": [],
+                  "transitions": []
+                }
+              ],
+              "transitions": []
+            }
+          ],
+          "transitions": []
+        },
+        {
+          "depth": 1,
+          "generated_id": false,
+          "history_type": "deep",
+          "id": "remember",
+          "initial": [],
+          "initial_transition": null,
+          "kind": "history",
+          "location": {
+            "column": 1,
+            "line": 13,
+            "source": "converter/tests/fixtures/structural.scxml"
+          },
+          "onentry": [],
+          "onexit": [],
+          "order": 7,
+          "parent": "root",
+          "states": [],
+          "transitions": [
+            {
+              "condition": null,
+              "events": [],
+              "executable": [],
+              "location": {
+                "column": 1,
+                "line": 13,
+                "source": "converter/tests/fixtures/structural.scxml"
+              },
+              "order": 1,
+              "targets": [
+                "idle"
+              ],
+              "transition_type": "external"
+            }
+          ]
+        }
+      ],
+      "transitions": []
+    },
+    {
+      "depth": 0,
+      "generated_id": false,
+      "history_type": null,
+      "id": "done",
+      "initial": [],
+      "initial_transition": null,
+      "kind": "final",
+      "location": {
+        "column": 1,
+        "line": 15,
+        "source": "converter/tests/fixtures/structural.scxml"
+      },
+      "onentry": [],
+      "onexit": [],
+      "order": 8,
+      "parent": null,
+      "states": [],
+      "transitions": []
+    }
+  ],
+  "version": "1.0"
+}
