@@ -152,3 +152,128 @@ SCXML internal-queue sends are now accepted only with zero delay. Both generated
 ############## Stage 54: done.state payload scope
 
 A final state's generated `donedata` payload is now attached only to the `done.state.*` event for that final state's immediate compound parent. If the completion also causes an enclosing parallel state to complete, the parallel state's separate `done.state.*` event carries no payload instead of incorrectly reusing the payload from whichever region completed last. Completion latches and generated done-event IDs remain unchanged. The runtime adds only one parent comparison per emitted completion event and does not scan additional states.
+
+
+############### Stage 55: invoke finalize event-scope cleanup
+
+Invoke `finalize` callbacks still execute synchronously with the child event installed as the current `_event`, and a queued child or `done.invoke.*` transition still observes the complete normalized invoke descriptor. When no done event is generated, when queueing fails, when finalize fails, or when an invoke event is accepted while another macrostep is already processing, the temporary finalize event scope is now cleared before the API returns. This prevents a child event from leaking into unrelated host code or later eventless execution. The successful standalone delivery path is unchanged and ends neutral after stabilization. The change is O(1): it performs only fixed descriptor resets and adds no searches.
+
+
+################ Stage 56: internal I/O event normalization
+
+Events sent through the SCXML internal I/O processor are normalized before enqueueing: `_event.type` is `internal`, `_event.origintype` identifies the SCXML processor origin, and `_event.invokeid` is absent, while send ID and payload are preserved. Normalization copies one fixed-size event descriptor and changes three fields, adding O(1) runtime work independent of diagram size.
+
+
+################# Stage 57: done.invoke deferred-scope cleanup
+
+When an invoked child completes while the parent is already executing a macrostep, `finalize` still runs synchronously with the normalized `done.invoke.*` descriptor installed as `_event`, and the completion event remains queued for later internal processing. The temporary finalize scope is now cleared before `ESCX_StateMachineCompleteInvokeEvent()` returns, matching the ordinary child-event path corrected in Stage 55. The queued completion retains its name, type, invoke ID, send ID and payload and becomes `_event` again only when stabilization consumes it. This adds one fixed descriptor reset, O(1) independent of machine size.
+
+
+################## Stage 58: delayed-send event-origin conformance
+
+Timer expiry is an implementation mechanism, not the SCXML event origin. Delayed sends now preserve SCXML send semantics when delivered: generated targeted sends and legacy delayed sends use `ESCX_EVENT_ORIGIN_SCXML`, while retaining the generated event type, invoke ID, send ID, target and payload. The timer ID remains private delayed-send bookkeeping. This corrects `_event.origintype` for delayed deliveries without adding state-machine searches, allocations or hierarchy traversal. Runtime cost remains O(1) apart from the existing fixed-capacity delayed-send slot lookup.
+
+
+################### Stage 59: delayed-send sender-scope isolation
+
+`ESCX_StateMachineTimerExpired()` no longer installs the released outgoing delayed event as the sending machine's current or triggering `_event` before routing it. The destination path owns event scope: current-session delivery binds the event during its macrostep, parent delivery binds only the parent, and custom, remote-session, or invoked-child forwarding leaves the sender's current event unchanged. This removes one fixed descriptor write from timer expiry and adds no searches, allocations, or hierarchy traversal. Delayed-send lookup remains bounded by the fixed `ESCX_MAX_DELAYED_SENDS` capacity.
+
+
+#################### Stage 60: exact transition target-entry validation
+
+`ESCX_StateMachineConfigureTransitionDomainMap()` now proves that each generated non-targetless entry plan contains every explicit target and every proper ancestor from the validated transition domain down to that target. It also rejects entry-plan states equal to or outside the transition domain. This closes a generated-metadata gap where a correct LCCA/domain could be paired with an incomplete entry plan that skipped a required target ancestor. Validation runs only during configuration/startup; the macrostep loop continues to execute the generated entry plan directly with no target or ancestry search.
+
+
+##################### Stage 61: W3C `_event` lifetime correction
+
+The current `_event` descriptor now remains bound to the most recently dequeued internal or external event until another event is processed, or until a new session, stop, rollback, or termination resets the interpreter. Eventless selection and executable content reached during stabilization therefore observe the event that initiated the current processing sequence. Startup eventless execution remains neutral because no event has yet been processed. Invoke `finalize` uses a temporary child-event scope and restores the previously bound event before returning; a queued invoke event replaces `_event` only when it is later dequeued. The hot path removes the prior neutral-descriptor reset from every eventless probe and adds no diagram-size-dependent work.
+
+
+###################### Stage 62: complete generated entry-configuration validation
+
+Transition-domain configuration now proves that generated entry plans form complete SCXML configurations. Every entered parallel state must contain every non-history child region and recursively provide each region's compound initial descendants. Every entered compound state must select exactly one child branch; when no explicit descendant branch is represented, its generated initial plan or legacy initial-child path must be present. Invalid plans that omit a parallel region, omit a compound initial state, select incompatible compound siblings, or stop at a non-atomic branch are rejected before startup. Runtime microsteps remain unchanged and continue to execute the generated plan directly.
+
+
+#### Stage 62 regression correction: legacy compound entry closure
+
+Complete entry-configuration validation now accepts generated compound-state metadata that uses the existing `initial_child` representation without a generated child range. Parallel states still require complete child-region metadata. This preserves Stage 62 rejection of incomplete configurations while avoiding false rejection of valid Stage 51 and Stage 60 fixtures. Runtime microstep processing is unchanged.
+
+
+#### Stage 63: exact invocation-instance identity
+
+Invocation startup now issues an `ESCX_InvokeToken` containing the generated descriptor index and a nonzero generation. Initialize, start, cancel, child-event delivery, completion, and parent linkage use the exact token. Events and completions whose token does not match the currently active generation are rejected before finalize or queue delivery, preventing a canceled invocation's late asynchronous result from being routed to a later invocation that reuses the same descriptor. The API change is intentionally breaking. ESCXML remains single-threaded internally; client code owns any threads, processes, interrupt handoff, or other concurrency and must serialize calls into a state-machine instance. The runtime remains strict ANSI C90, heap-free, and library-independent.
+
+
+##### Stage 63 compile correction
+
+The Stage 63 breaking invocation-token migration is now applied consistently to all invocation callbacks, completion calls, parent linkage, standalone C tests, and GoogleTest fixtures. Transition selector callbacks retain their original two-argument `ESCX_SelectorFunction` signature. The standalone ANSI C test constructs tokens with ordinary C90 assignments rather than C99 compound literals.
+
+
+####### Stage 64: exact generated invoke-map partition validation
+
+`ESCX_StateMachineConfigureInvokeMap()` now proves that generated per-state invoke ranges form an exact partition of every configured invoke descriptor. Configuration rejects overlapping ranges, duplicate descriptor coverage, omitted descriptors, invalid descriptor owners, and ranges whose descriptor owner differs from the mapped state. Validation uses fixed stack storage bounded by `ESCX_MAX_INVOKES` and runs only before startup. Invocation scheduling and cancellation keep their generated contiguous-range lookup and gain no runtime scans or allocations.
+
+
+######## Stage 65: checked selector evaluation
+
+`ESCX_SelectorFunction` now returns an `ESCX_ProcessStatus` and writes the selected transition through an output parameter. A successful false guard writes `ESCX_NO_TRANSITION`; an expression or external predicate failure returns its status. The runtime records and queues `error.execution`, treats the failed condition as false, and continues the SCXML selection algorithm. Generated row-displacement dispatch remains one indexed selector lookup per active atomic state, followed by one selector call and fixed status checks. No state, transition, or event collection scan was added to the generated fast-dispatch path. The API change is intentionally breaking and all project fixtures have been migrated.
+
+
+######### Stage 65 selector-fixture control-flow correction
+
+The Stage 65 automated selector-signature migration had flattened two conditional early returns in the Stage 37 and Stage 61 regression fixtures. Both eventless selectors therefore returned before capturing or selecting their eventless transition. Their explicit block structure is restored. This is a unit-test fixture correction; the checked-selector engine behavior and O(1) dispatch path are unchanged.
+
+
+########## Stage 66: checked invocation cancellation
+
+`ESCX_InvokeCancelFunction` now returns an `ESCX_ProcessStatus`. State exit invalidates the local invocation token before calling the client cancellation callback, so any concurrent or late child event is rejected even when cancellation fails. A failed callback records and queues `error.communication`, preserves the first cancellation failure, and propagates it from normal microstep exit. Generated invoke ranges remain contiguous and cancellation visits only invokes owned by the exited state; no scan proportional to total machine states, events, or transitions was added. The API change is intentionally breaking and project fixtures were migrated.
+
+
+########### Stage 67: transactional invocation completion
+
+`ESCX_StateMachineCompleteInvokeEvent()` now keeps the exact invocation instance active until completion has been fully accepted. It validates the done event and queue capacity, evaluates generated donedata, executes finalize, and publishes the normalized `done.invoke.*` event before invalidating the invocation token. Donedata failure, finalize failure, invalid event metadata, or queue exhaustion leaves the invocation active so the client can correct the condition and retry completion with the same token. Completion without a done event commits immediately after successful finalize. The path adds only fixed checks and one queue-capacity query; it performs no state, transition, event, or hierarchy scan.
+
+
+############ Stage 67 queue-preflight correction
+
+Invocation completion now validates the done-event ID and confirms internal queue capacity before evaluating generated donedata or executing finalize. A full queue therefore has no callback side effects, leaves the invocation active, and permits an exact-token retry after capacity becomes available. The correction is a fixed O(1) preflight check and does not change event-loop dispatch complexity.
+
+
+############# Stage 68: precise invocation-startup error classification
+
+Deferred invocation startup now classifies generated input and initialization evaluation failures as `error.execution`, while a missing start callback or a client service-start failure is reported as `error.communication`. `StartPendingInvokes()` performs the classification at the failing phase, and stabilization no longer rewrites every startup failure as execution error. The invocation remains inactive on either failure and startup rollback remains restartable. The event-loop path adds no search or diagram-size-dependent work; classification is a fixed branch on the already selected callback phase.
+
+
+############## Stage 69: delayed-send generation identity
+
+Delayed timers now carry an `ESCX_DelayedSendToken` containing the fixed delayed-send slot and a nonzero generation. Timer-start callbacks receive the token and expiry must return both the token and the client timer ID. Expiry validates the slot, generation, active flag, and timer ID in O(1), so a late callback from a canceled send cannot release a newer send that reused either the slot or timer ID. Timer creation, cancellation, and synchronization remain client-owned; the runtime adds no library, thread, process, heap, or platform dependency. The API change is intentionally breaking.
+
+
+############### Stage 70: lossless platform-error delivery under queue pressure
+
+When the fixed internal queue is full, `ReportErrorInternal()` now retains the first structured platform error in the existing fixed pending payload and marks it for delivery instead of silently losing the SCXML `error.execution` or `error.communication` event. Stabilization retries publication after eventless priority and whenever queue capacity becomes available. Later errors update host diagnostics but do not overwrite the retained pending event. The mechanism uses no heap and adds only fixed flag checks to the stabilization loop; queue operations remain O(1). Session start, stop, rollback, completion, and explicit clear reset the pending state.
+
+
+################ Stage 70 pending-error retry correction
+
+`ESCX_StateMachineClearError()` now clears `pending_error_delivery` as documented. A later host report made while the interpreter is idle now first retries the retained queue-full error, stabilizes it when publication succeeds, and then returns the caller's diagnostic status without overwriting the first structured payload. Reports made during an active macrostep remain suppressed while a retained error is pending. The retry adds only fixed flag and queue operations and remains O(1).
+
+
+################# Stage 71: transactional delayed-send expiry under queue pressure
+
+Timer expiry no longer consumes a delayed-send slot before delivery acceptance is known. If a current-session delivery encounters a full fixed external queue, `ESCX_StateMachineTimerExpired()` returns `ESCX_STATUS_QUEUE_FULL` and retains the exact slot, generation, timer ID, event descriptor, target, send ID, and payload. The client can retry the same expiry token and timer ID after queue capacity becomes available. Successful delivery and non-retryable failures still release the slot exactly once. Expiry validation remains O(1) with direct slot, generation, and timer-ID checks.
+
+
+################## Stage 72: transactional invoked-child event acceptance
+
+`ESCX_StateMachineReceiveInvokeEventDescriptor()` now preflights the fixed internal queue before executing invoke finalize content. If the queue is full, the API returns `ESCX_STATUS_QUEUE_FULL` with no finalize callback side effect and leaves the exact invocation token active, allowing the client to retry the same child event after capacity becomes available. Event validation still precedes the queue check. A successful retry normalizes the event origin and invocation ID, executes finalize once, and publishes the event once. The change adds one O(1) queue-capacity check and no state, transition, event, or hierarchy scan.
+
+
+################### Stage 73: reentrant invocation startup publication
+
+Deferred invocation startup publishes the exact token as active before the client start callback. The invoked processor may synchronously deliver an event or complete from start. Synchronous completion is not reactivated afterward. A failed start invalidates the exact still-active generation and remains classified as error.communication. Initialization still precedes publication and remains error.execution on failure. Runtime work is O(1).
+
+
+#################### Stage 74: exact transition-domain gap reconciliation
+
+The W3C IRP manifest no longer reports assertions 504, 506, and 533 as runtime gaps. Stage 51 already added exact generated target/domain metadata and validates the external least common compound ancestor. It also normalizes an internal declaration to effective external semantics when the source is not compound or any target is not a proper descendant. Stages 60 and 62 additionally prove exact target paths and complete entry configurations. Stage 74 adds focused normalization regressions and changes those manifest rows from GAP to MAPPED, not PASS: official W3C machines still require import and end-to-end success verdicts. The manifest gate now permits zero known GAP rows while continuing to require an explicit next action for every future GAP. No event-loop code changed and runtime complexity remains unchanged.
