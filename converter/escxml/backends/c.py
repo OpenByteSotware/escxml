@@ -27,7 +27,16 @@ class CBackend(Backend):
             for st in states: flat.append(st); walk(st.states)
         walk(machine.states)
         sid={s.id:i+1 for i,s in enumerate(flat)}; state_count=len(flat)+1
-        events={e:i+1 for i,e in enumerate(a.events)}; event_count=len(events)+1
+        event_names=list(a.events)
+        def collect_events(nodes):
+            for node in nodes:
+                if node.kind == "raise" and node.attributes.get("event") and node.attributes["event"] not in event_names: event_names.append(node.attributes["event"])
+                collect_events(node.children)
+        for state in flat:
+            collect_events(state.onentry); collect_events(state.onexit)
+            if state.initial_transition: collect_events(state.initial_transition.transition.executable)
+            for transition in state.transitions: collect_events(transition.executable)
+        events={e:i+1 for i,e in enumerate(event_names)}; event_count=len(events)+1
         states_enum=enum_lines(["    %s_STATE_%s = %d"%(up,ident(s.id).upper(),i+1) for i,s in enumerate(flat)])
         event_lines=enum_lines(["    %s_EVENT_%s = %d"%(up,ident(e).upper(),i) for e,i in events.items()] or ["    %s_EVENT_NONE = 0"%up])
         # Children and state child ranges.
@@ -83,26 +92,46 @@ class CBackend(Backend):
         initial=sid[machine.initial[0]]
         active=max(1,(state_count+7)//8); completion=active; exits=max(1,a.storage.max_microstep_exits); entries=max(1,a.storage.max_microstep_entries)
         history_bytes=max(1,a.storage.history_bytes_per_slot); history_slots=max(1,len(histories)); history_total=history_bytes*history_slots; states=states_enum; events=event_lines
-        header='''#ifndef {guard}\n#define {guard}\n#include "StateMachine.h"\n#ifdef __cplusplus\nextern "C" {{\n#endif\ntypedef enum {safe}_StateId {{\n{states}\n}} {safe}_StateId;\ntypedef enum {safe}_EventId {{\n{events}\n}} {safe}_EventId;\ntypedef struct {safe}_Storage {{\n ESCX_BYTE_T active_bits[{active}]; ESCX_BYTE_T completion_bits[{completion}];\n ESCX_BYTE_T exit_buffer[{exits}]; ESCX_BYTE_T entry_buffer[{entries}];\n ESCX_BYTE_T exit_seen[{active}]; ESCX_BYTE_T entry_seen[{active}];\n ESCX_BYTE_T history_valid[{history_slots}]; ESCX_BYTE_T history_bits[{history_total}];\n ESCX_HistoryStorage history; ESCX_MicrostepWorkspace workspace;\n}} {safe}_Storage;\nextern const ESCX_StateMachineDefinition {safe}_definition;\nESCX_ProcessStatus {safe}_initialize(ESCX_StateMachine*, {safe}_Storage*, void*);\n#ifdef __cplusplus\n}}\n#endif\n#endif\n'''.format(**locals())
+        header='''#ifndef {guard}\n#define {guard}\n#include "StateMachine.h"\n#ifdef __cplusplus\nextern "C" {{\n#endif\ntypedef enum {safe}_StateId {{\n{states}\n}} {safe}_StateId;\ntypedef enum {safe}_EventId {{\n{events}\n}} {safe}_EventId;\ntypedef int (*{safe}_ConditionCallback)(ESCX_StateMachine*, ESCX_UINT16_T, void*);\ntypedef int (*{safe}_ExecutableCallback)(ESCX_StateMachine*, ESCX_UINT16_T, void*);\ntypedef struct {safe}_Context {{ void* user_context; {safe}_ConditionCallback condition; {safe}_ExecutableCallback execute; }} {safe}_Context;\ntypedef struct {safe}_Storage {{\n ESCX_BYTE_T active_bits[{active}]; ESCX_BYTE_T completion_bits[{completion}];\n ESCX_BYTE_T exit_buffer[{exits}]; ESCX_BYTE_T entry_buffer[{entries}];\n ESCX_BYTE_T exit_seen[{active}]; ESCX_BYTE_T entry_seen[{active}];\n ESCX_BYTE_T history_valid[{history_slots}]; ESCX_BYTE_T history_bits[{history_total}];\n ESCX_HistoryStorage history; ESCX_MicrostepWorkspace workspace;\n}} {safe}_Storage;\nextern const ESCX_StateMachineDefinition {safe}_definition;\nESCX_ProcessStatus {safe}_initialize(ESCX_StateMachine*, {safe}_Storage*, {safe}_Context*);\n#ifdef __cplusplus\n}}\n#endif\n#endif\n'''.format(**locals())
         out=['#include "%s_machine.h"\n'%safe]
         out.append(c_array('ESCX_BYTE_T',safe+'_children',[str(v) for v in children]))
         out.append(c_array('ESCX_BYTE_T',safe+'_plan_states',[str(v) for v in plan_states]))
         out.append('static const ESCX_StatePlan %s_plans[%d] = { %s };\n'%(safe,len(plan_desc),', '.join('{ %dU, %dU }'%x for x in plan_desc)))
-        # Selectors unconditionally select their transition; condition/action hooks come in later datamodel stage.
-        for i in range(len(trans)):
-            out.append('static int %s_selector_%d(ESCX_StateMachine* m, void* d, ESCX_UINT16_T* t) { (void)m; (void)d; *t=%dU; return (int)ESCX_STATUS_PROCESSED; }\n'%(safe,i,i))
+        operation_ids={}
+        def operation_id(kind,attributes,text):
+            key=(kind,tuple(sorted(attributes.items())),text)
+            if key not in operation_ids: operation_ids[key]=len(operation_ids)
+            return operation_ids[key]
+        def emit_content_function(name,nodes):
+            if not nodes: return '0'
+            lines=['static int %s(ESCX_StateMachine* m, void* d) { int r; (void)d;\n'%name]
+            for node in nodes:
+                if node.kind == 'raise' and node.attributes.get('event') in events:
+                    lines.append(' r=(int)ESCX_StateMachineRaiseInternal(m,(ESCX_BYTE_T)%dU,(void*)0); if(r!=(int)ESCX_STATUS_PROCESSED)return r;\n'%events[node.attributes['event']])
+                else:
+                    oid=operation_id(node.kind,node.attributes,node.text)
+                    lines.append(' if((m->instance==(void*)0)||(((%s_Context*)m->instance)->execute==(%s_ExecutableCallback)0)){return (int)ESCX_STATUS_CALLBACK_FAILED;} r=((%s_Context*)m->instance)->execute(m,(ESCX_UINT16_T)%dU,((%s_Context*)m->instance)->user_context); if(r!=(int)ESCX_STATUS_PROCESSED)return r;\n'%(safe,safe,safe,oid,safe))
+            lines.append(' return (int)ESCX_STATUS_PROCESSED; }\n'); out.extend(lines); return name
+        transition_actions=[emit_content_function('%s_transition_action_%d'%(safe,i),t.executable) for i,t in enumerate(trans_model)]
+        state_entry_actions=[emit_content_function('%s_state_entry_%d'%(safe,i),st.onentry) for i,st in enumerate(flat)]
+        state_exit_actions=[emit_content_function('%s_state_exit_%d'%(safe,i),st.onexit) for i,st in enumerate(flat)]
+        for i,t in enumerate(trans):
+            if t.condition:
+                oid=operation_id('cond',{'expr':t.condition},t.condition)
+                out.append('static int %s_selector_%d(ESCX_StateMachine* m, void* d, ESCX_UINT16_T* id) { int enabled; (void)d; if((m->instance==(void*)0)||(((%s_Context*)m->instance)->condition==(%s_ConditionCallback)0))return (int)ESCX_STATUS_CALLBACK_FAILED; enabled=((%s_Context*)m->instance)->condition(m,(ESCX_UINT16_T)%dU,((%s_Context*)m->instance)->user_context); if(enabled<0)return (int)ESCX_STATUS_CALLBACK_FAILED; *id=enabled?%dU:ESCX_NO_TRANSITION; return (int)ESCX_STATUS_PROCESSED; }\n'%(safe,i,safe,safe,safe,oid,safe,i))
+            else: out.append('static int %s_selector_%d(ESCX_StateMachine* m, void* d, ESCX_UINT16_T* id) { (void)m; (void)d; *id=%dU; return (int)ESCX_STATUS_PROCESSED; }\n'%(safe,i,i))
         out.append('static const ESCX_SelectorFunction %s_selectors[%d] = { %s };\n'%(safe,max(1,len(trans)),', '.join(safe+'_selector_%d'%i for i in range(len(trans))) if trans else '0'))
         transition_rows=[]
         for i,t in enumerate(trans):
             typ='ESCX_TRANSITION_TARGETLESS' if not t.target_indices else ('ESCX_TRANSITION_INTERNAL' if t.declared_type=='internal' else 'ESCX_TRANSITION_EXTERNAL')
-            ex,en=transition_plan_ids[i]; transition_rows.append('{ %dU, %dU, 0, %s, %dU, %dU, %dU, 0 }'%(ex,en,typ,t.source_index+1,flat[t.source_index].depth,t.document_order))
+            ex,en=transition_plan_ids[i]; transition_rows.append('{ %dU, %dU, 0, %s, %dU, %dU, %dU, %s }'%(ex,en,typ,t.source_index+1,flat[t.source_index].depth,t.document_order,transition_actions[i]))
         out.append('static const ESCX_Transition %s_transitions[%d] = { %s };\n'%(safe,max(1,len(trans)),', '.join(transition_rows) if transition_rows else '{ ESCX_NO_PLAN, ESCX_NO_PLAN, 0, ESCX_TRANSITION_TARGETLESS, ESCX_NO_STATE, 0U, 0U, 0 }'))
         # State rows, including reserved state zero.
         rows=['{ 0,0,0, ESCX_NO_STATE,0U,0U,ESCX_NO_STATE,0U,0U,ESCX_STATE_ATOMIC,ESCX_NO_SELECTOR,ESCX_NO_EVENT,ESCX_NO_HISTORY_SLOT,ESCX_NO_PLAN,0,0,0,0,0,0,0,ESCX_NO_PLAN }']
         for i,st in enumerate(flat):
             kind=('ESCX_STATE_COMPOUND' if st.kind=='state' and st.states else state_type(st.kind,st.history_type)); initial_child=sid[st.initial[0]] if st.initial else (sid[st.states[0].id] if st.states and st.kind!='parallel' else 0)
             hslot=history_slot.get(i,'ESCX_NO_HISTORY_SLOT'); hplan=str(history_default_plans[i]) if i in history_default_plans else 'ESCX_NO_PLAN'
-            rows.append('{ 0,0,0, %dU,%dU,%dU,%dU,%dU,%dU,%s,%s,ESCX_NO_EVENT,%s,%s,0,0,0,0,0,0,0,ESCX_NO_PLAN }'%(sid.get(st.parent,0),child_first[i],child_count[i],initial_child,st.depth,st.order,kind,eventless[i+1],str(hslot),hplan))
+            rows.append('{ 0,0,0, %dU,%dU,%dU,%dU,%dU,%dU,%s,%s,ESCX_NO_EVENT,%s,%s,%s,%s,0,0,0,0,0,ESCX_NO_PLAN }'%(sid.get(st.parent,0),child_first[i],child_count[i],initial_child,st.depth,st.order,kind,eventless[i+1],str(hslot),hplan,state_entry_actions[i],state_exit_actions[i]))
         out.append('static const ESCX_StateDescriptor %s_states[%d] = {\n %s\n};\n'%(safe,state_count,',\n '.join(rows)))
         out.append(c_array('ESCX_UINT16_T',safe+'_state_base',[str(x) for x in bases]))
         out.append(c_array('ESCX_BYTE_T',safe+'_slot_owner',[str(x) for x in owners]))
@@ -122,7 +151,7 @@ class CBackend(Backend):
             out.append(c_array('ESCX_UINT16_T',safe+'_history_first',[str(x) for x in history_first]));out.append(c_array('ESCX_BYTE_T',safe+'_history_count',[str(x) for x in history_counts]));out.append(c_array('ESCX_BYTE_T',safe+'_history_states',[str(x) for x in history_states]));out.append('static const ESCX_HistoryMap %s_history_map = { %s_history_first, %s_history_count, %s_history_states, %dU, %dU };\n'%(safe,safe,safe,safe,len(history_states),len(histories)))
         definition='const ESCX_StateMachineDefinition %s_definition = { %s_states, %s_children, %s_transitions, %s_plans, %s_plan_states, %s_selectors, %s_state_base, %s_slot_owner, %s_slot_selector, %dU,%dU,%dU,%dU,%dU,%dU,%dU,%dU,%dU };\n'%(safe,safe,safe,safe,safe,safe,safe,safe,safe,safe,state_count,len(children),len(trans),len(plan_desc),len(plan_states),max(1,len(trans)),slot_count,initial,event_count)
         out.append(definition)
-        out.append('ESCX_ProcessStatus %s_initialize(ESCX_StateMachine* m, %s_Storage* s, void* instance) { ESCX_ProcessStatus r;\n'%(safe,safe))
+        out.append('ESCX_ProcessStatus %s_initialize(ESCX_StateMachine* m, %s_Storage* s, %s_Context* instance) { ESCX_ProcessStatus r;\n'%(safe,safe,safe))
         out.append(' s->history.valid=s->history_valid; s->history.bits=s->history_bits; s->history.slot_count=%dU; s->history.bytes_per_slot=%dU;\n'%(len(histories),history_bytes))
         out.append(' s->workspace.exit_states=s->exit_buffer; s->workspace.exit_capacity=%dU; s->workspace.exit_count=0U; s->workspace.entry_states=s->entry_buffer; s->workspace.entry_capacity=%dU; s->workspace.entry_count=0U; s->workspace.exit_seen=s->exit_seen; s->workspace.entry_seen=s->entry_seen; s->workspace.seen_byte_count=%dU;\n'%(exits,entries,active))
         out.append(' ESCX_StateMachineInit(m,&%s_definition,instance,s->active_bits,%dU,%s,0,0);\n'%(safe,active,'&s->history' if histories else '(ESCX_HistoryStorage*)0'))
@@ -138,9 +167,11 @@ int main(void)
 {
     ESCX_StateMachine machine;
     %s_Storage storage;
+    %s_Context context;
     ESCX_ProcessStatus status;
 
-    status = %s_initialize(&machine, &storage, (void*)0);
+    context.user_context=(void*)0; context.condition=(%s_ConditionCallback)0; context.execute=(%s_ExecutableCallback)0;  
+    status = %s_initialize(&machine, &storage, &context);
     if (status != ESCX_STATUS_PROCESSED)
     {
         (void)fprintf(stderr, "ESCXML initialization failed: %%d\\n", (int)status);
@@ -157,7 +188,7 @@ int main(void)
     ESCX_StateMachineStop(&machine);
     return 0;
 }
-'''%(safe,safe,safe)
+'''%(safe,safe,safe,safe,safe,safe)
         cmake='''cmake_minimum_required(VERSION 3.15)
 project(%s_generated LANGUAGES C)
 
@@ -177,6 +208,12 @@ set_target_properties(%s PROPERTIES C_STANDARD 90 C_STANDARD_REQUIRED YES C_EXTE
 '''%(safe,safe,safe,safe,safe,safe,safe,safe,safe,safe)
         (output/(safe+'_machine.h')).write_text(header,encoding='ascii')
         (output/(safe+'_machine.c')).write_text(''.join(out),encoding='ascii')
+        import json
+        operations=[]
+        for key,index in sorted(operation_ids.items(),key=lambda item:item[1]):
+            kind,attributes,text=key; operations.append({'id':index,'kind':kind,'attributes':dict(attributes),'text':text})
+        lowered={'schema':'escxml.generated-ir','ir_version':1,'machine':safe,'events':[{'id':index+1,'name':name} for index,name in enumerate(event_names)],'operations':operations}
+        (output/(safe+'_generated.ir.json')).write_text(json.dumps(lowered,indent=2,sort_keys=True)+'\n',encoding='utf-8')
         (output/'main.c').write_text(main_source,encoding='ascii')
         (output/'CMakeLists.txt').write_text(cmake,encoding='ascii')
         generated_root = output.parent

@@ -37,3 +37,7 @@ Stage 82 will add language-neutral semantic analysis products such as transition
 python3 converter/escxmlc.py machine.scxml --backend analysis-json -o machine.analysis.json
 python3 converter/escxmlc.py machine.scxml --backend c -o generated --name machine
 ```
+
+### Stage 83 executable lowering
+
+C generation now produces a target-facing `escxml.generated-ir` JSON file. Literal raise operations become direct runtime calls. Conditions and datamodel-dependent executable nodes receive stable operation IDs and use generated condition/execute callbacks in the machine context. Generated files remain ANSI C90 and contain no expression-language interpreter.
