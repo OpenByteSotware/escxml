@@ -313,3 +313,10 @@ Completion propagation now maintains fixed per-state readiness and parallel comp
 When an ordered `ESCX_HistoryMap` is configured, each history slot now stores one bit per state in that slot's generated range rather than one bit per state in the entire machine. Capture and restore address the slot-local generated index directly, preserving generated ancestor-before-descendant restoration order while reducing caller-owned history RAM from `slot_count * ESCX_ACTIVE_BYTES(state_count)` to `slot_count * ESCX_ACTIVE_BYTES(max_states_in_slot)` when a uniform slot stride is used.
 
 `ESCX_StateMachineConfigureHistoryMap()` validates that every generated slot range fits `bytes_per_slot`. Compatibility mode without a generated map retains the state-ID bitmap representation and validates full-state bitmap capacity when history is captured or restored. Runtime work remains O(K) for the states relevant to the affected history slot, with no whole-machine clearing or scan on the generated path. The implementation remains ANSI C90, heap-free, and fixed-storage.
+
+
+#### Stage 80: W3C generated-test conformance harness
+
+The repository now includes a portable command-line harness for executing generated native adapters for official W3C SCXML tests. A CSV registry identifies each test executable, expected success exit status, profile, and responsibility. The runner supports individual-test and profile filters, bounded timeouts, deterministic PASS/FAIL/SKIP/ERROR classification, machine-readable JSON, and JUnit XML for CTest and CI. Missing generated adapters are reported as SKIP rather than claimed as PASS.
+
+Stage 80 deliberately does not parse SCXML or synthesize official test results. The future SCXML-to-C generator owns import and adapter generation; the harness provides the stable execution and evidence boundary. It uses only Python standard-library facilities and does not change the ANSI C90 engine or its event-loop complexity.
