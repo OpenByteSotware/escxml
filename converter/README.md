@@ -41,3 +41,8 @@ python3 converter/escxmlc.py machine.scxml --backend c -o generated --name machi
 ### Stage 83 executable lowering
 
 C generation now produces a target-facing `escxml.generated-ir` JSON file. Literal raise operations become direct runtime calls. Conditions and datamodel-dependent executable nodes receive stable operation IDs and use generated condition/execute callbacks in the machine context. Generated files remain ANSI C90 and contain no expression-language interpreter.
+
+
+### Stage 85 executable content
+
+Supported lowering now includes `assign`, `log`, `if`/`elseif`/`else`, literal `send`, and literal `cancel`. Assignments and logs are datamodel operations in generated IR. Conditional branches preserve document order and short-circuit after the first enabled branch. Literal send requests support `#_internal`, `#_parent`, and the current SCXML session, numeric send IDs, and integer `ms`/`s` delays. Dynamic expressions are retained as typed callback operations.

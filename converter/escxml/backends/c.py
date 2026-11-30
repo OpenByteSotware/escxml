@@ -30,7 +30,7 @@ class CBackend(Backend):
         event_names=list(a.events)
         def collect_events(nodes):
             for node in nodes:
-                if node.kind == "raise" and node.attributes.get("event") and node.attributes["event"] not in event_names: event_names.append(node.attributes["event"])
+                if node.kind in ("raise", "send") and node.attributes.get("event") and node.attributes["event"] not in event_names: event_names.append(node.attributes["event"])
                 collect_events(node.children)
         for state in flat:
             collect_events(state.onentry); collect_events(state.onexit)
@@ -101,27 +101,85 @@ class CBackend(Backend):
         exit_order=[i+1 for i in sorted(range(len(flat)),key=lambda i:(-flat[i].depth,-flat[i].order))]
         initial=sid[machine.initial[0]]
         active=max(1,(state_count+7)//8); completion=active; exits=max(1,a.storage.max_microstep_exits); entries=max(1,a.storage.max_microstep_entries)
-        history_bytes=max(1,a.storage.history_bytes_per_slot); history_slots=max(1,len(histories)); history_total=history_bytes*history_slots; states=states_enum; events=event_lines
-        header='''#ifndef {guard}\n#define {guard}\n#include "StateMachine.h"\n#ifdef __cplusplus\nextern "C" {{\n#endif\ntypedef enum {safe}_StateId {{\n{states}\n}} {safe}_StateId;\ntypedef enum {safe}_EventId {{\n{events}\n}} {safe}_EventId;\ntypedef int (*{safe}_ConditionCallback)(ESCX_StateMachine*, ESCX_UINT16_T, void*);\ntypedef int (*{safe}_ExecutableCallback)(ESCX_StateMachine*, ESCX_UINT16_T, void*);\ntypedef struct {safe}_Context {{ void* user_context; {safe}_ConditionCallback condition; {safe}_ExecutableCallback execute; }} {safe}_Context;\ntypedef struct {safe}_Storage {{\n ESCX_BYTE_T active_bits[{active}]; ESCX_BYTE_T completion_bits[{completion}];\n ESCX_BYTE_T exit_buffer[{exits}]; ESCX_BYTE_T entry_buffer[{entries}];\n ESCX_BYTE_T exit_seen[{active}]; ESCX_BYTE_T entry_seen[{active}];\n ESCX_BYTE_T history_valid[{history_slots}]; ESCX_BYTE_T history_bits[{history_total}];\n ESCX_HistoryStorage history; ESCX_MicrostepWorkspace workspace;\n}} {safe}_Storage;\nextern const ESCX_StateMachineDefinition {safe}_definition;\nESCX_ProcessStatus {safe}_initialize(ESCX_StateMachine*, {safe}_Storage*, {safe}_Context*);\n#ifdef __cplusplus\n}}\n#endif\n#endif\n'''.format(**locals())
+        history_bytes=max(1,a.storage.history_bytes_per_slot); history_slots=max(1,len(histories)); history_total=history_bytes*history_slots; states=states_enum
+        header='''#ifndef {guard}\n#define {guard}\n#include "StateMachine.h"\n#ifdef __cplusplus\nextern "C" {{\n#endif\ntypedef enum {safe}_StateId {{\n{states}\n}} {safe}_StateId;\ntypedef enum {safe}_EventId {{\n{event_lines}\n}} {safe}_EventId;\ntypedef int (*{safe}_ConditionCallback)(ESCX_StateMachine*, ESCX_UINT16_T, void*);\ntypedef int (*{safe}_ExecutableCallback)(ESCX_StateMachine*, ESCX_UINT16_T, void*);\ntypedef struct {safe}_Context {{ void* user_context; {safe}_ConditionCallback condition; {safe}_ExecutableCallback execute; }} {safe}_Context;\ntypedef struct {safe}_Storage {{\n ESCX_BYTE_T active_bits[{active}]; ESCX_BYTE_T completion_bits[{completion}];\n ESCX_BYTE_T exit_buffer[{exits}]; ESCX_BYTE_T entry_buffer[{entries}];\n ESCX_BYTE_T exit_seen[{active}]; ESCX_BYTE_T entry_seen[{active}];\n ESCX_BYTE_T history_valid[{history_slots}]; ESCX_BYTE_T history_bits[{history_total}];\n ESCX_HistoryStorage history; ESCX_MicrostepWorkspace workspace;\n}} {safe}_Storage;\nextern const ESCX_StateMachineDefinition {safe}_definition;\nESCX_ProcessStatus {safe}_initialize(ESCX_StateMachine*, {safe}_Storage*, {safe}_Context*);\n#ifdef __cplusplus\n}}\n#endif\n#endif\n'''.format(**locals())
         out=['#include "%s_machine.h"\n'%safe]
         out.append(c_array('ESCX_BYTE_T',safe+'_children',[str(v) for v in children]))
         out.append(c_array('ESCX_BYTE_T',safe+'_plan_states',[str(v) for v in plan_states]))
         out.append('static const ESCX_StatePlan %s_plans[%d] = { %s };\n'%(safe,len(plan_desc),', '.join('{ %dU, %dU }'%x for x in plan_desc)))
-        operation_ids={}
+        operation_ids={}; send_counter=[0]
         def operation_id(kind,attributes,text):
             key=(kind,tuple(sorted(attributes.items())),text)
             if key not in operation_ids: operation_ids[key]=len(operation_ids)
             return operation_ids[key]
-        def emit_content_function(name,nodes):
-            if not nodes: return '0'
-            lines=['static int %s(ESCX_StateMachine* m, void* d) { int r; (void)d;\n'%name]
+        def parse_unsigned(value):
+            if value is None: return None
+            try:
+                number=int(value,10)
+                return number if 0 <= number <= 65535 else None
+            except ValueError: return None
+        def parse_delay(value):
+            if not value: return 0
+            text=value.strip().lower()
+            multiplier=1
+            if text.endswith('ms'): text=text[:-2]
+            elif text.endswith('s'): text=text[:-1]; multiplier=1000
+            try:
+                number=int(text,10)*multiplier
+                return number if number >= 0 else None
+            except ValueError: return None
+        def callback_line(node,indent):
+            oid=operation_id(node.kind,node.attributes,node.text)
+            return indent+'if((m->instance==(void*)0)||(((%s_Context*)m->instance)->execute==(%s_ExecutableCallback)0))return (int)ESCX_STATUS_CALLBACK_FAILED; r=((%s_Context*)m->instance)->execute(m,(ESCX_UINT16_T)%dU,((%s_Context*)m->instance)->user_context); if(r!=(int)ESCX_STATUS_PROCESSED)return r;\n'%(safe,safe,safe,oid,safe)
+        def condition_code(expr,indent,body):
+            oid=operation_id('cond',{'expr':expr},expr)
+            lines=[indent+'if((m->instance==(void*)0)||(((%s_Context*)m->instance)->condition==(%s_ConditionCallback)0))return (int)ESCX_STATUS_CALLBACK_FAILED;\n'%(safe,safe)]
+            lines.append(indent+'enabled=((%s_Context*)m->instance)->condition(m,(ESCX_UINT16_T)%dU,((%s_Context*)m->instance)->user_context); if(enabled<0)return (int)ESCX_STATUS_CALLBACK_FAILED;\n'%(safe,oid,safe))
+            lines.append(indent+'if(enabled){\n'); lines.extend(emit_nodes(body,indent+' ')); lines.append(indent+'}\n')
+            return lines
+        def emit_if(node,indent):
+            branches=[]; current=[]; expr=node.attributes.get('cond','')
+            for child in node.children:
+                if child.kind in ('elseif','else'):
+                    branches.append((expr,current)); current=list(child.children); expr=child.attributes.get('cond') if child.kind=='elseif' else None
+                else: current.append(child)
+            branches.append((expr,current)); lines=[]
+            for index,(branch_expr,body) in enumerate(branches):
+                if branch_expr is None:
+                    lines.append(indent+'if(!matched){\n'); lines.extend(emit_nodes(body,indent+' ')); lines.append(indent+'}\n')
+                else:
+                    oid=operation_id('cond',{'expr':branch_expr},branch_expr)
+                    lines.append(indent+'if(!matched){ if((m->instance==(void*)0)||(((%s_Context*)m->instance)->condition==(%s_ConditionCallback)0))return (int)ESCX_STATUS_CALLBACK_FAILED; enabled=((%s_Context*)m->instance)->condition(m,(ESCX_UINT16_T)%dU,((%s_Context*)m->instance)->user_context); if(enabled<0)return (int)ESCX_STATUS_CALLBACK_FAILED; if(enabled){ matched=1;\n'%(safe,safe,safe,oid,safe))
+                    lines.extend(emit_nodes(body,indent+' ')); lines.append(indent+'} }\n')
+            return lines
+        def emit_nodes(nodes,indent=' '):
+            lines=[]
             for node in nodes:
                 if node.kind == 'raise' and node.attributes.get('event') in events:
-                    lines.append(' r=(int)ESCX_StateMachineRaiseInternal(m,(ESCX_BYTE_T)%dU,(void*)0); if(r!=(int)ESCX_STATUS_PROCESSED)return r;\n'%events[node.attributes['event']])
-                else:
-                    oid=operation_id(node.kind,node.attributes,node.text)
-                    lines.append(' if((m->instance==(void*)0)||(((%s_Context*)m->instance)->execute==(%s_ExecutableCallback)0)){return (int)ESCX_STATUS_CALLBACK_FAILED;} r=((%s_Context*)m->instance)->execute(m,(ESCX_UINT16_T)%dU,((%s_Context*)m->instance)->user_context); if(r!=(int)ESCX_STATUS_PROCESSED)return r;\n'%(safe,safe,safe,oid,safe))
-            lines.append(' return (int)ESCX_STATUS_PROCESSED; }\n'); out.extend(lines); return name
+                    lines.append(indent+'r=(int)ESCX_StateMachineRaiseInternal(m,(ESCX_BYTE_T)%dU,(void*)0); if(r!=(int)ESCX_STATUS_PROCESSED)return r;\n'%events[node.attributes['event']])
+                elif node.kind in ('assign','log'):
+                    lines.append(callback_line(node,indent))
+                elif node.kind == 'if': lines.extend(emit_if(node,indent))
+                elif node.kind == 'send':
+                    event=node.attributes.get('event'); delay=parse_delay(node.attributes.get('delay')); send_id=parse_unsigned(node.attributes.get('id') or node.attributes.get('sendid'))
+                    target=node.attributes.get('target','#_scxml_session')
+                    target_code={'#_internal':'ESCX_SEND_TARGET_INTERNAL','#_parent':'ESCX_SEND_TARGET_PARENT','#_scxml_session':'ESCX_SEND_TARGET_SELF'}.get(target)
+                    if event in events and delay is not None and target_code is not None:
+                        request='%s_send_request_%d'%(safe,send_counter[0]); send_counter[0]+=1
+                        out.append('static const ESCX_SendRequest %s = { (ESCX_BYTE_T)%dU, %s, 0U, (ESCX_UINT16_T)%dU, %dUL, (void*)0 };\n'%(request,events[event],target_code,send_id or 0,delay))
+                        lines.append(indent+'r=(int)ESCX_StateMachineSendRequest(m,&%s); if(r!=(int)ESCX_STATUS_PROCESSED)return r;\n'%request)
+                    else: lines.append(callback_line(node,indent))
+                elif node.kind == 'cancel':
+                    send_id=parse_unsigned(node.attributes.get('sendid'))
+                    if send_id not in (None,0):
+                        lines.append(indent+'r=(int)ESCX_StateMachineCancelSend(m,(ESCX_UINT16_T)%dU); if((r!=(int)ESCX_STATUS_PROCESSED)&&(r!=(int)ESCX_STATUS_SEND_NOT_FOUND))return r;\n'%send_id)
+                    else: lines.append(callback_line(node,indent))
+                elif node.kind not in ('elseif','else'): lines.append(callback_line(node,indent))
+            return lines
+        def emit_content_function(name,nodes):
+            if not nodes: return '0'
+            lines=['static int %s(ESCX_StateMachine* m, void* d) { int r; int enabled; int matched; (void)d; enabled=0; matched=0;\n'%name]
+            lines.extend(emit_nodes(nodes)); lines.append(' return (int)ESCX_STATUS_PROCESSED; }\n'); out.extend(lines); return name
         transition_actions=[emit_content_function('%s_transition_action_%d'%(safe,i),t.executable) for i,t in enumerate(trans_model)]
         state_entry_actions=[emit_content_function('%s_state_entry_%d'%(safe,i),st.onentry) for i,st in enumerate(flat)]
         state_exit_actions=[emit_content_function('%s_state_exit_%d'%(safe,i),st.onexit) for i,st in enumerate(flat)]
