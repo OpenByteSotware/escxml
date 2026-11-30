@@ -263,7 +263,10 @@ extern "C" {
 		ESCX_BYTE_T last_error; ESCX_ProcessStatus last_error_status; ESCX_MacrostepResult last_macrostep_result; ESCX_ErrorEventData error_event_data; ESCX_ErrorEventData pending_error_event_data; ESCX_BOOL_T reporting_error; ESCX_BOOL_T pending_error_delivery; ESCX_BOOL_T running; ESCX_BOOL_T processing; ESCX_BOOL_T finished; ESCX_BOOL_T finish_pending;
 		ESCX_HistoryStorage* history; const ESCX_HistoryMap* history_map;
 		ESCX_BYTE_T data_binding; ESCX_BYTE_T* data_initialized_bits; ESCX_BYTE_T data_initialized_byte_count;
-		const ESCX_InvokeDescriptor* invokes; ESCX_InvokeInstance* invoke_instances; ESCX_BYTE_T invoke_count; const ESCX_InvokeMap* invoke_map; const ESCX_ExitOrder* exit_order; ESCX_BOOL_T pending_invokes[ESCX_MAX_INVOKES];
+		const ESCX_InvokeDescriptor* invokes; ESCX_InvokeInstance* invoke_instances; ESCX_BYTE_T invoke_count; const ESCX_InvokeMap* invoke_map; const ESCX_ExitOrder* exit_order;
+		ESCX_BOOL_T pending_invokes[ESCX_MAX_INVOKES]; ESCX_BYTE_T pending_invoke_next[ESCX_MAX_INVOKES]; ESCX_BYTE_T pending_invoke_previous[ESCX_MAX_INVOKES];
+		ESCX_BYTE_T pending_invoke_head; ESCX_BYTE_T pending_invoke_tail; ESCX_BYTE_T pending_invoke_count;
+		ESCX_BYTE_T active_autoforward_invokes[ESCX_MAX_INVOKES]; ESCX_BYTE_T active_autoforward_position[ESCX_MAX_INVOKES]; ESCX_BYTE_T active_autoforward_count;
 		struct ESCX_StateMachine* parent_machine; ESCX_InvokeToken parent_invoke_token;
 #if ESCX_ENABLE_DELAYED_SENDS
 		ESCX_DelayedSend delayed_sends[ESCX_MAX_DELAYED_SENDS];
