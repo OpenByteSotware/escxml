@@ -41,10 +41,10 @@ TEST(Stage77ActiveAtomicUpdates, RemovalSwapsLastLeafAndMaintainsDirectPositions
 	ASSERT_EQ(3, m.active_atomic_count); ExpectPositionMap(m);
 	ASSERT_EQ(ESCX_STATUS_PROCESSED, ESCX_StateMachineSend(&m, 1, 0));
 	ASSERT_EQ(3, m.active_atomic_count);
-	EXPECT_EQ(ESCX_NO_STATE, m.active_atomic_position[2]);
-	EXPECT_NE(ESCX_NO_STATE, m.active_atomic_position[3]);
-	EXPECT_NE(ESCX_NO_STATE, m.active_atomic_position[4]);
-	EXPECT_NE(ESCX_NO_STATE, m.active_atomic_position[5]);
+	EXPECT_EQ(ESCX_NO_ATOMIC_POSITION, m.active_atomic_position[2]);
+	EXPECT_NE(ESCX_NO_ATOMIC_POSITION, m.active_atomic_position[3]);
+	EXPECT_NE(ESCX_NO_ATOMIC_POSITION, m.active_atomic_position[4]);
+	EXPECT_NE(ESCX_NO_ATOMIC_POSITION, m.active_atomic_position[5]);
 	ExpectPositionMap(m);
 }
 TEST(Stage77ActiveAtomicUpdates, StopAndRestartResetListAndPositionMap)
@@ -54,7 +54,7 @@ TEST(Stage77ActiveAtomicUpdates, StopAndRestartResetListAndPositionMap)
 	ASSERT_EQ(ESCX_STATUS_PROCESSED, ESCX_StateMachineStart(&m));
 	ESCX_StateMachineStop(&m);
 	EXPECT_EQ(0, m.active_atomic_count);
-	for (ESCX_UINT16_T state = 0U; state < ESCX_MAX_STATES; ++state) EXPECT_EQ(ESCX_NO_STATE, m.active_atomic_position[state]);
+	for (ESCX_UINT16_T state = 0U; state < ESCX_MAX_STATES; ++state) EXPECT_EQ(ESCX_NO_ATOMIC_POSITION, m.active_atomic_position[state]);
 	ASSERT_EQ(ESCX_STATUS_PROCESSED, ESCX_StateMachineStart(&m));
 	ASSERT_EQ(3, m.active_atomic_count); ExpectPositionMap(m);
 }

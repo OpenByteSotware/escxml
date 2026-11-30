@@ -160,14 +160,14 @@ static void ResetAtomicConfiguration(ESCX_StateMachine* m)
 {
 	ESCX_UINT16_T state; ESCX_BYTE_T slot;
 	for (slot = 0U; slot < ESCX_MAX_ACTIVE_ATOMIC_STATES; ++slot)m->active_atomic_states[slot] = ESCX_NO_STATE;
-	for (state = 0U; state < ESCX_MAX_STATES; ++state)m->active_atomic_position[state] = ESCX_NO_STATE;
+	for (state = 0U; state < ESCX_MAX_STATES; ++state)m->active_atomic_position[state] = ESCX_NO_ATOMIC_POSITION;
 	m->active_atomic_count = 0U;
 }
 static ESCX_BOOL_T AddAtomic(ESCX_StateMachine* m, ESCX_BYTE_T s)
 {
 	ESCX_BYTE_T position;
 	if ((s == ESCX_NO_STATE) || ((ESCX_UINT16_T)s >= m->definition->state_count))return ESCX_FALSE;
-	if (m->active_atomic_position[s] != ESCX_NO_STATE)return ESCX_TRUE;
+	if (m->active_atomic_position[s] != ESCX_NO_ATOMIC_POSITION)return ESCX_TRUE;
 	if (m->active_atomic_count >= ESCX_MAX_ACTIVE_ATOMIC_STATES)return ESCX_FALSE;
 	position = m->active_atomic_count; m->active_atomic_states[position] = s; m->active_atomic_position[s] = position; ++m->active_atomic_count; return ESCX_TRUE;
 }
@@ -175,10 +175,10 @@ static void RemoveAtomic(ESCX_StateMachine* m, ESCX_BYTE_T s)
 {
 	ESCX_BYTE_T position, last_position, moved;
 	if ((s == ESCX_NO_STATE) || ((ESCX_UINT16_T)s >= m->definition->state_count))return;
-	position = m->active_atomic_position[s]; if (position == ESCX_NO_STATE)return;
+	position = m->active_atomic_position[s]; if (position == ESCX_NO_ATOMIC_POSITION)return;
 	last_position = (ESCX_BYTE_T)(m->active_atomic_count - 1U); moved = m->active_atomic_states[last_position];
 	m->active_atomic_states[position] = moved; m->active_atomic_position[moved] = position;
-	m->active_atomic_states[last_position] = ESCX_NO_STATE; m->active_atomic_position[s] = ESCX_NO_STATE; --m->active_atomic_count;
+	m->active_atomic_states[last_position] = ESCX_NO_STATE; m->active_atomic_position[s] = ESCX_NO_ATOMIC_POSITION; --m->active_atomic_count;
 }
 ESCX_BOOL_T ESCX_StateMachineIsInState(const ESCX_StateMachine* m, ESCX_BYTE_T s)
 {

@@ -296,3 +296,8 @@ Active autoforward invocations are maintained in a compact fixed list with an O(
 The active atomic configuration now maintains a direct state-to-slot position map. Duplicate detection, insertion, membership maintenance, and removal are O(1), independent of the number of active parallel regions. Removal swaps the final active slot into the removed slot and updates its reverse position, eliminating linear searches and array shifts.
 
 Active atomic iteration order is no longer used as an SCXML semantic ordering mechanism. Transition conflict resolution and executable ordering remain governed by generated source ancestry, document order, conflict/preemption metadata, and generated exit/entry plans. Session initialization, restart, rollback, stop, and interpreter completion reset both the compact active list and its direct position map. The implementation remains ANSI C90, fixed-storage, heap-free, and portable across the existing targets.
+
+
+#### Stage 77.1: active atomic-position sentinel correction
+
+The Stage 77 reverse position map now uses `ESCX_NO_ATOMIC_POSITION` (`255U`) rather than `ESCX_NO_STATE` (`0U`) to mark an absent state. Position zero is a valid compact-list slot, so sharing the state sentinel caused removal of the first active atomic state to be skipped. The corrected sentinel preserves O(1) duplicate detection and swap removal while maintaining exact list-to-position consistency. Focused Stage 77 tests now use the position sentinel when checking absent reverse-map entries.
