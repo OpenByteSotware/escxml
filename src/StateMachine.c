@@ -341,7 +341,7 @@ void ESCX_StateMachineInit(ESCX_StateMachine* m, const ESCX_StateMachineDefiniti
 		ESCX_BYTE_T hi; if ((h->valid == (ESCX_BYTE_T*)0) || (h->bits == (ESCX_BYTE_T*)0) || (h->bytes_per_slot < z)) {
 			ESCX_ASSERT_TRUE(0); return;
 		}for (hi = 0U; hi < h->slot_count; ++hi)h->valid[hi] = 0U;
-	}ESCX_EventQueueInit(&m->internal_queue); ESCX_EventQueueInit(&m->external_queue);
+	}m->runtime_profile = (ESCX_BYTE_T)ESCX_RUNTIME_PROFILE_COMPATIBILITY; ESCX_EventQueueInit(&m->internal_queue); ESCX_EventQueueInit(&m->external_queue);
 #if ESCX_ENABLE_DELAYED_SENDS
 	{
 		ESCX_BYTE_T di; for (di = 0U; di < ESCX_MAX_DELAYED_SENDS; ++di) {
@@ -350,6 +350,52 @@ void ESCX_StateMachineInit(ESCX_StateMachine* m, const ESCX_StateMachineDefiniti
 	}
 #endif
 }
+
+static ESCX_BOOL_T DefinitionUsesHistory(const ESCX_StateMachine* m)
+{
+    ESCX_UINT16_T state;
+    ESCX_BYTE_T type;
+    for (state = 1U; state < m->definition->state_count; ++state)
+    {
+        type = Type(m, (ESCX_BYTE_T)state);
+        if ((type == ESCX_STATE_HISTORY_SHALLOW) || (type == ESCX_STATE_HISTORY_DEEP))return ESCX_TRUE;
+    }
+    return ESCX_FALSE;
+}
+static ESCX_ProcessStatus ValidateStrictRuntimeMetadata(const ESCX_StateMachine* m)
+{
+    ESCX_BYTE_T required_seen;
+    if (m->runtime_profile != (ESCX_BYTE_T)ESCX_RUNTIME_PROFILE_STRICT_O1)return ESCX_STATUS_PROCESSED;
+    if ((m->fast_dispatch == (const ESCX_FastDispatch*)0) ||
+        (m->fast_dispatch->eventless_selector == (const ESCX_UINT16_T*)0) ||
+        (m->fast_dispatch->eventless_count < m->definition->state_count) ||
+        (m->conflict_map == (const ESCX_ConflictMap*)0) ||
+        (m->preemption_map == (const ESCX_PreemptionMap*)0) ||
+        (m->transition_domain_map == (const ESCX_TransitionDomainMap*)0) ||
+        (m->workspace == (ESCX_MicrostepWorkspace*)0) ||
+        (m->exit_order == (const ESCX_ExitOrder*)0))
+        return ESCX_STATUS_STRICT_METADATA_REQUIRED;
+    required_seen = (ESCX_BYTE_T)ESCX_ACTIVE_BYTES(m->definition->state_count);
+    if ((m->workspace->seen_byte_count < required_seen) ||
+        (m->workspace->exit_capacity == 0U) ||
+        (m->workspace->entry_capacity == 0U))
+        return ESCX_STATUS_STRICT_METADATA_REQUIRED;
+    if ((m->invoke_count != 0U) && (m->invoke_map == (const ESCX_InvokeMap*)0))
+        return ESCX_STATUS_STRICT_METADATA_REQUIRED;
+    if ((DefinitionUsesHistory(m) != ESCX_FALSE) &&
+        ((m->history == (ESCX_HistoryStorage*)0) || (m->history_map == (const ESCX_HistoryMap*)0)))
+        return ESCX_STATUS_STRICT_METADATA_REQUIRED;
+    return ESCX_STATUS_PROCESSED;
+}
+ESCX_ProcessStatus ESCX_StateMachineConfigureRuntimeProfile(ESCX_StateMachine* m, ESCX_RuntimeProfile profile)
+{
+    if ((m == (ESCX_StateMachine*)0) ||
+        ((profile != ESCX_RUNTIME_PROFILE_COMPATIBILITY) && (profile != ESCX_RUNTIME_PROFILE_STRICT_O1)) ||
+        (m->running != ESCX_FALSE))return ESCX_STATUS_INVALID_ARGUMENT;
+    m->runtime_profile = (ESCX_BYTE_T)profile;
+    return ESCX_STATUS_PROCESSED;
+}
+
 static ESCX_ProcessStatus Stabilize(ESCX_StateMachine* m);
 static void ExitCompleteConfiguration(ESCX_StateMachine* m, void* d);
 static void FinishInterpreter(ESCX_StateMachine* m);
@@ -1263,7 +1309,7 @@ static void RollbackFailedStart(ESCX_StateMachine* m)
 }
 ESCX_ProcessStatus ESCX_StateMachineStart(ESCX_StateMachine* m)
 {
-	ESCX_ProcessStatus r; if ((m == (ESCX_StateMachine*)0) || (m->definition == (const ESCX_StateMachineDefinition*)0))return ESCX_STATUS_INVALID_ARGUMENT; if (m->running != ESCX_FALSE)return ESCX_STATUS_IGNORED; memset(m->active_bits, 0, m->active_byte_count); if (m->completion_bits != (ESCX_BYTE_T*)0)memset(m->completion_bits, 0, m->completion_byte_count); m->active_atomic_count = 0U;
+	ESCX_ProcessStatus r; if ((m == (ESCX_StateMachine*)0) || (m->definition == (const ESCX_StateMachineDefinition*)0))return ESCX_STATUS_INVALID_ARGUMENT; if (m->running != ESCX_FALSE)return ESCX_STATUS_IGNORED; r = ValidateStrictRuntimeMetadata(m); if (r != ESCX_STATUS_PROCESSED)return r; memset(m->active_bits, 0, m->active_byte_count); if (m->completion_bits != (ESCX_BYTE_T*)0)memset(m->completion_bits, 0, m->completion_byte_count); m->active_atomic_count = 0U;
 	{
 		ESCX_BYTE_T pi; for (pi = 0U; pi < ESCX_MAX_INVOKES; ++pi)m->pending_invokes[pi] = ESCX_FALSE;
 	}ESCX_EventQueueInit(&m->internal_queue); ESCX_EventQueueInit(&m->external_queue); SetNeutralCurrentEvent(m); m->triggering_event_descriptor = m->current_event_descriptor; m->has_triggering_event = ESCX_FALSE; m->last_macrostep_result.event_accepted = ESCX_FALSE; m->last_macrostep_result.transition_taken = ESCX_FALSE; m->last_macrostep_result.microstep_count = 0U; m->finished = ESCX_FALSE; m->finish_pending = ESCX_FALSE; m->reporting_error = ESCX_FALSE; m->pending_error_delivery = ESCX_FALSE; m->running = ESCX_TRUE; if (m->data_initialized_bits != (ESCX_BYTE_T*)0) {

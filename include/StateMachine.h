@@ -174,8 +174,14 @@ extern "C" {
 		ESCX_STATUS_NO_PARENT = 8, ESCX_STATUS_INVALID_TARGET = 9, ESCX_STATUS_SEND_NOT_FOUND = 10,
 		ESCX_STATUS_EXECUTION_ERROR = 11, ESCX_STATUS_COMMUNICATION_ERROR = 12,
 		ESCX_STATUS_TIMER_START_FAILED = 13, ESCX_STATUS_TIMER_CANCEL_FAILED = 14,
-		ESCX_STATUS_CALLBACK_FAILED = 15
+		ESCX_STATUS_CALLBACK_FAILED = 15, ESCX_STATUS_STRICT_METADATA_REQUIRED = 16
 	} ESCX_ProcessStatus;
+
+	typedef enum ESCX_RuntimeProfile
+	{
+		ESCX_RUNTIME_PROFILE_COMPATIBILITY = 0,
+		ESCX_RUNTIME_PROFILE_STRICT_O1 = 1
+	} ESCX_RuntimeProfile;
 	typedef struct ESCX_MacrostepResult
 	{
 		ESCX_BOOL_T event_accepted; ESCX_BOOL_T transition_taken; ESCX_UINT16_T microstep_count;
@@ -267,10 +273,12 @@ extern "C" {
 #endif
 		ESCX_EventQueue internal_queue;
 		ESCX_EventQueue external_queue;
+		ESCX_BYTE_T runtime_profile;
 	} ESCX_StateMachine;
 
 	void ESCX_StateMachineInit(ESCX_StateMachine*, const ESCX_StateMachineDefinition*, void*, ESCX_BYTE_T*, ESCX_BYTE_T, ESCX_HistoryStorage*, ESCX_StartTimerFunction, ESCX_CancelTimerFunction);
 	ESCX_ProcessStatus ESCX_StateMachineStart(ESCX_StateMachine*);
+	ESCX_ProcessStatus ESCX_StateMachineConfigureRuntimeProfile(ESCX_StateMachine*, ESCX_RuntimeProfile);
 	void ESCX_StateMachineStop(ESCX_StateMachine*);
 	ESCX_ProcessStatus ESCX_StateMachineSend(ESCX_StateMachine*, ESCX_BYTE_T, void*);
 	ESCX_ProcessStatus ESCX_StateMachineSendEvent(ESCX_StateMachine*, const ESCX_Event*);
