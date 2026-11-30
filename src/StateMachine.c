@@ -522,7 +522,8 @@ static ESCX_BYTE_T LeastCommonCompoundAncestor(const ESCX_StateMachine* m, ESCX_
 static ESCX_BOOL_T ExitPlanMatchesDomain(const ESCX_StateMachine* m, ESCX_UINT16_T pid, ESCX_BYTE_T domain)
 {
 	const ESCX_StatePlan* p; ESCX_UINT16_T first, i; ESCX_BYTE_T count, state; if (pid == ESCX_NO_PLAN)return ESCX_FALSE; p = &m->definition->plans[pid]; first = ESCX_ROM_READ_U16(&p->first_state); count = ESCX_ROM_READ_U8(&p->state_count); for (i = 0U; i < count; ++i) {
-		state = ESCX_ROM_READ_U8(&m->definition->plan_states[first + i]); if ((state == domain) || (IsDescendantOf(m, state, domain) == ESCX_FALSE))return ESCX_FALSE;
+		state = ESCX_ROM_READ_U8(&m->definition->plan_states[first + i]);
+		if (domain != ESCX_NO_STATE) { if ((state == domain) || (IsDescendantOf(m, state, domain) == ESCX_FALSE))return ESCX_FALSE; }
 	}return ESCX_TRUE;
 }
 static ESCX_BOOL_T EntryPlanContainsState(const ESCX_StateMachine* m, ESCX_UINT16_T pid, ESCX_BYTE_T required)
@@ -570,7 +571,8 @@ static ESCX_BOOL_T EntryPlanHasCompleteConfiguration(const ESCX_StateMachine* m,
 static ESCX_BOOL_T EntryPlanMatchesTargets(const ESCX_StateMachine* m, ESCX_UINT16_T pid, ESCX_BYTE_T domain, const ESCX_TransitionDomainMap* map, const ESCX_TransitionDomainDescriptor* d)
 {
 	const ESCX_StatePlan* p; ESCX_UINT16_T first, i, j; ESCX_BYTE_T count, state, target, depth; if (pid == ESCX_NO_PLAN)return ESCX_FALSE; p = &m->definition->plans[pid]; first = ESCX_ROM_READ_U16(&p->first_state); count = ESCX_ROM_READ_U8(&p->state_count); for (i = 0U; i < count; ++i) {
-		state = ESCX_ROM_READ_U8(&m->definition->plan_states[first + i]); if ((state == domain) || (IsDescendantOf(m, state, domain) == ESCX_FALSE))return ESCX_FALSE;
+		state = ESCX_ROM_READ_U8(&m->definition->plan_states[first + i]);
+		if (domain != ESCX_NO_STATE) { if ((state == domain) || (IsDescendantOf(m, state, domain) == ESCX_FALSE))return ESCX_FALSE; }
 	}
 	for (j = 0U; j < d->target_count; ++j) {
 		target = ESCX_ROM_READ_U8(&map->targets[d->first_target + j]); state = target; depth = 0U; while (state != domain) {
@@ -592,7 +594,7 @@ ESCX_ProcessStatus ESCX_StateMachineConfigureTransitionDomainMap(ESCX_StateMachi
 					expected_type = ESCX_TRANSITION_EXTERNAL; break;
 				}
 			}
-		}expected_domain = (expected_type == ESCX_TRANSITION_INTERNAL) ? source : LeastCommonCompoundAncestor(m, source, map, &d); if ((d.effective_type != expected_type) || (d.domain_state != expected_domain) || (expected_domain == ESCX_NO_STATE))return ESCX_STATUS_INVALID_ARGUMENT; if (ExitPlanMatchesDomain(m, ESCX_ROM_READ_U16(&m->definition->transitions[i].exit_plan), expected_domain) == ESCX_FALSE)return ESCX_STATUS_INVALID_ARGUMENT; if (EntryPlanMatchesTargets(m, ESCX_ROM_READ_U16(&m->definition->transitions[i].entry_plan), expected_domain, map, &d) == ESCX_FALSE)return ESCX_STATUS_INVALID_ARGUMENT; if (EntryPlanHasCompleteConfiguration(m, ESCX_ROM_READ_U16(&m->definition->transitions[i].entry_plan)) == ESCX_FALSE)return ESCX_STATUS_INVALID_ARGUMENT;
+		}expected_domain = (expected_type == ESCX_TRANSITION_INTERNAL) ? source : LeastCommonCompoundAncestor(m, source, map, &d); if ((d.effective_type != expected_type) || (d.domain_state != expected_domain))return ESCX_STATUS_INVALID_ARGUMENT; if (ExitPlanMatchesDomain(m, ESCX_ROM_READ_U16(&m->definition->transitions[i].exit_plan), expected_domain) == ESCX_FALSE)return ESCX_STATUS_INVALID_ARGUMENT; if (EntryPlanMatchesTargets(m, ESCX_ROM_READ_U16(&m->definition->transitions[i].entry_plan), expected_domain, map, &d) == ESCX_FALSE)return ESCX_STATUS_INVALID_ARGUMENT; if (EntryPlanHasCompleteConfiguration(m, ESCX_ROM_READ_U16(&m->definition->transitions[i].entry_plan)) == ESCX_FALSE)return ESCX_STATUS_INVALID_ARGUMENT;
 	}m->transition_domain_map = map; return ESCX_STATUS_PROCESSED;
 }
 ESCX_ProcessStatus ESCX_StateMachineValidateTransitionDomains(const ESCX_StateMachine* m)

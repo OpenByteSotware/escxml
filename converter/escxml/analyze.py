@@ -56,7 +56,9 @@ def analyze(machine):
                 if effective == "internal" and (state.kind != "state" or not all(_is_descendant(t,source,parents) for t in targets)):
                     effective="external"
                 domain=source if effective == "internal" else _lcca(source,targets,parents)
-                domain_desc=set(_descendants(domain,parents)) if domain is not None else set()
+                # None represents the implicit SCXML document root. Its descendants
+                # are every explicit state in the generated machine.
+                domain_desc=set(_descendants(domain,parents)) if domain is not None else set(range(len(flat)))
                 exits=sorted(domain_desc,key=lambda i:(-flat[i].depth,-flat[i].order))
                 seen=set()
                 for target in targets:
