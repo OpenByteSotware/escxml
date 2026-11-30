@@ -1,0 +1,13 @@
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" name="stage87_datamodel_in" datamodel="escxml-c" binding="early" initial="idle">
+  <datamodel>
+    <data id="count" expr="1"/>
+    <data id="limit" expr="3"/>
+  </datamodel>
+  <state id="idle">
+    <onentry><assign location="count" expr="count + 1"/></onentry>
+    <transition cond="count &lt; limit &amp;&amp; In('idle')" target="pass"/>
+    <transition target="fail"/>
+  </state>
+  <final id="pass"/>
+  <final id="fail"/>
+</scxml>

@@ -46,3 +46,8 @@ C generation now produces a target-facing `escxml.generated-ir` JSON file. Liter
 ### Stage 85 executable content
 
 Supported lowering now includes `assign`, `log`, `if`/`elseif`/`else`, literal `send`, and literal `cancel`. Assignments and logs are datamodel operations in generated IR. Conditional branches preserve document order and short-circuit after the first enabled branch. Literal send requests support `#_internal`, `#_parent`, and the current SCXML session, numeric send IDs, and integer `ms`/`s` delays. Dynamic expressions are retained as typed callback operations.
+
+
+### Stage 86 W3C event matching
+
+Dotted event descriptors are closed over their prefix hierarchy. For example, `error.platform.network` generates `error`, `error.platform`, and `error.platform.network` with fixed parent IDs. The strict fast-dispatch table is generated from effective SCXML lookup, including state ancestry, event prefix ancestry, wildcard fallback, and inherited eventless selectors. No runtime string matching is introduced.

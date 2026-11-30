@@ -2,7 +2,7 @@ import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from .diagnostics import Diagnostic, DiagnosticError, SourceLocation
-from .model import Executable, Initial, Machine, State, Transition
+from .model import DataItem, Executable, Initial, Machine, State, Transition
 from .validate import validate
 
 SCXML_NS = "http://www.w3.org/2005/07/scxml"
@@ -123,11 +123,20 @@ class Parser:
             raise DiagnosticError([Diagnostic("ESCX1000", "document root must be scxml", root_location)])
         self.require_namespace(namespace, root_location)
         states = []
+        data = []
         for child in list(root):
             child_local = split_tag(child.tag)[1]
             if child_local in STATE_TAGS:
                 states.append(self.state(child, None, 0))
-            elif child_local not in ("datamodel", "script"):
+            elif child_local == "datamodel":
+                self.location("datamodel")
+                for item in list(child):
+                    item_ns,item_local=split_tag(item.tag); location=self.location(item_local); self.require_namespace(item_ns,location)
+                    if item_local != "data" or not item.get("id"):
+                        self.diagnostics.append(Diagnostic("ESCX1014", "datamodel supports data elements with an id", location))
+                    else:
+                        data.append(DataItem(item.get("id"),item.get("expr"),location))
+            elif child_local not in ("script",):
                 self.diagnostics.append(Diagnostic("ESCX1004", "unsupported root element '%s'" % child_local, self.location(child_local)))
         if self.diagnostics:
             raise DiagnosticError(self.diagnostics)
@@ -137,7 +146,7 @@ class Parser:
         if not initial:
             initial = [states[0].id]
         machine = Machine(root.get("name"), root.get("version", "1.0"), namespace, root.get("datamodel"),
-                          root.get("binding", "early"), initial, states, self.source, dict(self.ids))
+                          root.get("binding", "early"), initial, states, self.source, dict(self.ids), data)
         return validate(machine)
 
 def parse_text(text, source="<memory>"):

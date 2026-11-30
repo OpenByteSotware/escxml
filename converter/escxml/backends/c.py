@@ -1,6 +1,7 @@
 from pathlib import Path
 from .base import Backend
 from ..analyze import analyze
+from ..expressions import parse_expression
 
 def ident(value): return "".join(c if c.isalnum() else "_" for c in value)
 def enum_lines(items): return ",\n".join(items)
@@ -27,6 +28,39 @@ class CBackend(Backend):
             for st in states: flat.append(st); walk(st.states)
         walk(machine.states)
         sid={s.id:i+1 for i,s in enumerate(flat)}; state_count=len(flat)+1
+        data_names=[item.id for item in machine.data]
+        data_index={name:index for index,name in enumerate(data_names)}
+        def expression_c(text):
+            import ast
+            expression=parse_expression(text)
+            def emit(node):
+                if isinstance(node,ast.Constant):
+                    if isinstance(node.value,bool): return '1L' if node.value else '0L'
+                    if isinstance(node.value,int): return '%dL'%node.value
+                    raise ValueError('string literals are only valid in In()')
+                if isinstance(node,ast.Name):
+                    if node.id not in data_index: raise ValueError("unknown datamodel variable '%s'"%node.id)
+                    return 'ctx->data[%dU]'%data_index[node.id]
+                if isinstance(node,ast.Call):
+                    state=node.args[0].value
+                    if state not in sid: raise ValueError("unknown state in In(): '%s'"%state)
+                    return '(ESCX_StateMachineIsInState(m,(ESCX_BYTE_T)%dU)!=ESCX_FALSE)'%sid[state]
+                if isinstance(node,ast.UnaryOp):
+                    op='!' if isinstance(node.op,ast.Not) else ('-' if isinstance(node.op,ast.USub) else '+')
+                    return '(%s%s)'%(op,emit(node.operand))
+                if isinstance(node,ast.BoolOp):
+                    op='&&' if isinstance(node.op,ast.And) else '||'; return '('+(' %s '%op).join(emit(v) for v in node.values)+')'
+                if isinstance(node,ast.BinOp):
+                    ops={ast.Add:'+',ast.Sub:'-',ast.Mult:'*',ast.FloorDiv:'/',ast.Mod:'%'}; return '(%s %s %s)'%(emit(node.left),ops[type(node.op)],emit(node.right))
+                if isinstance(node,ast.Compare):
+                    ops={ast.Eq:'==',ast.NotEq:'!=',ast.Lt:'<',ast.LtE:'<=',ast.Gt:'>',ast.GtE:'>='}; parts=[];left=node.left
+                    for op,right in zip(node.ops,node.comparators): parts.append('(%s %s %s)'%(emit(left),ops[type(op)],emit(right)));left=right
+                    return '('+' && '.join(parts)+')'
+                raise ValueError('unsupported expression')
+            return emit(expression.tree)
+        def try_expression_c(text):
+            try: return expression_c(text)
+            except ValueError: return None
         event_names=list(a.events)
         def collect_events(nodes):
             for node in nodes:
@@ -36,7 +70,25 @@ class CBackend(Backend):
             collect_events(state.onentry); collect_events(state.onexit)
             if state.initial_transition: collect_events(state.initial_transition.transition.executable)
             for transition in state.transitions: collect_events(transition.executable)
+        # Complete every dotted event descriptor with its ancestor prefixes.
+        # This lets the runtime use direct generated parent links for W3C prefix matching.
+        completed_events=[]
+        for name in event_names:
+            if name == "*":
+                continue
+            parts=name.split('.')
+            for length in range(1,len(parts)+1):
+                prefix='.'.join(parts[:length])
+                if prefix not in completed_events: completed_events.append(prefix)
+        wildcard_present="*" in event_names
+        event_names=completed_events+(["*"] if wildcard_present else [])
         events={e:i+1 for i,e in enumerate(event_names)}; event_count=len(events)+1
+        wildcard_event=events.get("*")
+        event_parent=["ESCX_NO_EVENT"]*event_count
+        for name,event_id in events.items():
+            if name == "*": continue
+            if '.' in name:
+                event_parent[event_id]=str(events[name.rsplit('.',1)[0]])
         states_enum=enum_lines(["    %s_STATE_%s = %d"%(up,ident(s.id).upper(),i+1) for i,s in enumerate(flat)])
         event_lines=enum_lines(["    %s_EVENT_%s = %d"%(up,ident(e).upper(),i) for e,i in events.items()] or ["    %s_EVENT_NONE = 0"%up])
         # Children and state child ranges.
@@ -85,6 +137,32 @@ class CBackend(Backend):
             source=key[0]+1; descriptor=key[1]
             if descriptor is None: eventless[source]=str(selector_id)
             else: slots[bases[source]+events[descriptor]]=str(selector_id)
+        parent_state=[0]+[sid.get(state.parent,0) for state in flat]
+        fast_owners=[]; fast_slots=[]; fast_eventless=["ESCX_NO_SELECTOR"]*state_count
+        def effective_selector(state_id,event_id):
+            state=state_id
+            while state:
+                current=event_id
+                while current:
+                    value=slots[bases[state]+current]
+                    if value != "ESCX_NO_SELECTOR": return value
+                    parent=event_parent[current]
+                    current=0 if parent == "ESCX_NO_EVENT" else int(parent)
+                if wildcard_event is not None:
+                    value=slots[bases[state]+wildcard_event]
+                    if value != "ESCX_NO_SELECTOR": return value
+                state=parent_state[state]
+            return "ESCX_NO_SELECTOR"
+        def effective_eventless(state_id):
+            state=state_id
+            while state:
+                if eventless[state] != "ESCX_NO_SELECTOR": return eventless[state]
+                state=parent_state[state]
+            return "ESCX_NO_SELECTOR"
+        for state in range(state_count):
+            for event in range(event_count):
+                fast_owners.append(state); fast_slots.append(effective_selector(state,event))
+            fast_eventless[state]=effective_eventless(state)
         # Conflict/preemption bit rows; include diagonal as required by generated semantic map.
         row_bytes=max(1,(len(trans)+7)//8); conflict=[]; preempt=[]
         for i in range(len(trans)):
@@ -101,8 +179,8 @@ class CBackend(Backend):
         exit_order=[i+1 for i in sorted(range(len(flat)),key=lambda i:(-flat[i].depth,-flat[i].order))]
         initial=sid[machine.initial[0]]
         active=max(1,(state_count+7)//8); completion=active; exits=max(1,a.storage.max_microstep_exits); entries=max(1,a.storage.max_microstep_entries)
-        history_bytes=max(1,a.storage.history_bytes_per_slot); history_slots=max(1,len(histories)); history_total=history_bytes*history_slots; states=states_enum
-        header='''#ifndef {guard}\n#define {guard}\n#include "StateMachine.h"\n#ifdef __cplusplus\nextern "C" {{\n#endif\ntypedef enum {safe}_StateId {{\n{states}\n}} {safe}_StateId;\ntypedef enum {safe}_EventId {{\n{event_lines}\n}} {safe}_EventId;\ntypedef int (*{safe}_ConditionCallback)(ESCX_StateMachine*, ESCX_UINT16_T, void*);\ntypedef int (*{safe}_ExecutableCallback)(ESCX_StateMachine*, ESCX_UINT16_T, void*);\ntypedef struct {safe}_Context {{ void* user_context; {safe}_ConditionCallback condition; {safe}_ExecutableCallback execute; }} {safe}_Context;\ntypedef struct {safe}_Storage {{\n ESCX_BYTE_T active_bits[{active}]; ESCX_BYTE_T completion_bits[{completion}];\n ESCX_BYTE_T exit_buffer[{exits}]; ESCX_BYTE_T entry_buffer[{entries}];\n ESCX_BYTE_T exit_seen[{active}]; ESCX_BYTE_T entry_seen[{active}];\n ESCX_BYTE_T history_valid[{history_slots}]; ESCX_BYTE_T history_bits[{history_total}];\n ESCX_HistoryStorage history; ESCX_MicrostepWorkspace workspace;\n}} {safe}_Storage;\nextern const ESCX_StateMachineDefinition {safe}_definition;\nESCX_ProcessStatus {safe}_initialize(ESCX_StateMachine*, {safe}_Storage*, {safe}_Context*);\n#ifdef __cplusplus\n}}\n#endif\n#endif\n'''.format(**locals())
+        history_bytes=max(1,a.storage.history_bytes_per_slot); history_slots=max(1,len(histories)); history_total=history_bytes*history_slots; states=states_enum; data_count=len(data_names); data_storage=max(1,data_count); data_enum=enum_lines(['    %s_DATA_%s = %d'%(up,ident(name).upper(),index) for index,name in enumerate(data_names)] or ['    %s_DATA_NONE = 0'%up])
+        header='''#ifndef {guard}\n#define {guard}\n#include "StateMachine.h"\n#ifdef __cplusplus\nextern "C" {{\n#endif\ntypedef enum {safe}_StateId {{\n{states}\n}} {safe}_StateId;\ntypedef enum {safe}_EventId {{\n{event_lines}\n}} {safe}_EventId;\n#define {up}_VARIABLE_COUNT {data_count}U\ntypedef enum {safe}_DataId {{\n{data_enum}\n}} {safe}_DataId;\ntypedef int (*{safe}_ConditionCallback)(ESCX_StateMachine*, ESCX_UINT16_T, void*);\ntypedef int (*{safe}_ExecutableCallback)(ESCX_StateMachine*, ESCX_UINT16_T, void*);\ntypedef struct {safe}_Context {{ void* user_context; long data[{data_storage}]; {safe}_ConditionCallback condition; {safe}_ExecutableCallback execute; }} {safe}_Context;\ntypedef struct {safe}_Storage {{\n ESCX_BYTE_T active_bits[{active}]; ESCX_BYTE_T completion_bits[{completion}];\n ESCX_BYTE_T exit_buffer[{exits}]; ESCX_BYTE_T entry_buffer[{entries}];\n ESCX_BYTE_T exit_seen[{active}]; ESCX_BYTE_T entry_seen[{active}];\n ESCX_BYTE_T history_valid[{history_slots}]; ESCX_BYTE_T history_bits[{history_total}];\n ESCX_HistoryStorage history; ESCX_MicrostepWorkspace workspace;\n}} {safe}_Storage;\nextern const ESCX_StateMachineDefinition {safe}_definition;\nESCX_ProcessStatus {safe}_initialize(ESCX_StateMachine*, {safe}_Storage*, {safe}_Context*);\n#ifdef __cplusplus\n}}\n#endif\n#endif\n'''.format(**locals())
         out=['#include "%s_machine.h"\n'%safe]
         out.append(c_array('ESCX_BYTE_T',safe+'_children',[str(v) for v in children]))
         out.append(c_array('ESCX_BYTE_T',safe+'_plan_states',[str(v) for v in plan_states]))
@@ -130,7 +208,7 @@ class CBackend(Backend):
             except ValueError: return None
         def callback_line(node,indent):
             oid=operation_id(node.kind,node.attributes,node.text)
-            return indent+'if((m->instance==(void*)0)||(((%s_Context*)m->instance)->execute==(%s_ExecutableCallback)0))return (int)ESCX_STATUS_CALLBACK_FAILED; r=((%s_Context*)m->instance)->execute(m,(ESCX_UINT16_T)%dU,((%s_Context*)m->instance)->user_context); if(r!=(int)ESCX_STATUS_PROCESSED)return r;\n'%(safe,safe,safe,oid,safe)
+            return indent+'r=%s_builtin_execute(m,(ESCX_UINT16_T)%dU,(void*)0); if(r!=(int)ESCX_STATUS_PROCESSED)return r;\n'%(safe,oid)
         def condition_code(expr,indent,body):
             oid=operation_id('cond',{'expr':expr},expr)
             lines=[indent+'if((m->instance==(void*)0)||(((%s_Context*)m->instance)->condition==(%s_ConditionCallback)0))return (int)ESCX_STATUS_CALLBACK_FAILED;\n'%(safe,safe)]
@@ -149,7 +227,11 @@ class CBackend(Backend):
                     lines.append(indent+'if(!matched){\n'); lines.extend(emit_nodes(body,indent+' ')); lines.append(indent+'}\n')
                 else:
                     oid=operation_id('cond',{'expr':branch_expr},branch_expr)
-                    lines.append(indent+'if(!matched){ if((m->instance==(void*)0)||(((%s_Context*)m->instance)->condition==(%s_ConditionCallback)0))return (int)ESCX_STATUS_CALLBACK_FAILED; enabled=((%s_Context*)m->instance)->condition(m,(ESCX_UINT16_T)%dU,((%s_Context*)m->instance)->user_context); if(enabled<0)return (int)ESCX_STATUS_CALLBACK_FAILED; if(enabled){ matched=1;\n'%(safe,safe,safe,oid,safe))
+                    compiled=try_expression_c(branch_expr)
+                    if compiled is not None:
+                        lines.append(indent+'if(!matched){ if(m->instance==(void*)0)return (int)ESCX_STATUS_CALLBACK_FAILED; ctx=(%s_Context*)m->instance; enabled=(%s)?1:0; if(enabled){ matched=1;\n'%(safe,compiled))
+                    else:
+                        lines.append(indent+'if(!matched){ if((m->instance==(void*)0)||(((%s_Context*)m->instance)->condition==(%s_ConditionCallback)0))return (int)ESCX_STATUS_CALLBACK_FAILED; enabled=((%s_Context*)m->instance)->condition(m,(ESCX_UINT16_T)%dU,((%s_Context*)m->instance)->user_context); if(enabled<0)return (int)ESCX_STATUS_CALLBACK_FAILED; if(enabled){ matched=1;\n'%(safe,safe,safe,oid,safe))
                     lines.extend(emit_nodes(body,indent+' ')); lines.append(indent+'} }\n')
             return lines
         def emit_nodes(nodes,indent=' '):
@@ -178,18 +260,30 @@ class CBackend(Backend):
             return lines
         def emit_content_function(name,nodes):
             if not nodes: return '0'
-            lines=['static int %s(ESCX_StateMachine* m, void* d) { int r; int enabled; int matched; (void)d; enabled=0; matched=0;\n'%name]
+            lines=['static int %s(ESCX_StateMachine* m, void* d) { int r; int enabled; int matched; %s_Context* ctx; (void)d; enabled=0; matched=0; ctx=(%s_Context*)0;\n'%(name,safe,safe)]
             lines.extend(emit_nodes(nodes)); lines.append(' return (int)ESCX_STATUS_PROCESSED; }\n'); out.extend(lines); return name
+        out.append('static int %s_builtin_execute(ESCX_StateMachine*, ESCX_UINT16_T, void*);\n'%safe)
         transition_actions=[emit_content_function('%s_transition_action_%d'%(safe,i),t.executable) for i,t in enumerate(trans_model)]
         state_entry_actions=[emit_content_function('%s_state_entry_%d'%(safe,i),st.onentry) for i,st in enumerate(flat)]
         state_exit_actions=[emit_content_function('%s_state_exit_%d'%(safe,i),st.onexit) for i,st in enumerate(flat)]
+        builtin_lines=['static int %s_builtin_execute(ESCX_StateMachine* m, ESCX_UINT16_T operation, void* user) { %s_Context* ctx; (void)user; if((m==(ESCX_StateMachine*)0)||(m->instance==(void*)0))return (int)ESCX_STATUS_CALLBACK_FAILED; ctx=(%s_Context*)m->instance; switch(operation){\n'%(safe,safe,safe)]
+        for key,oid in sorted(operation_ids.items(),key=lambda item:item[1]):
+            kind,attrs,text=key; attrs=dict(attrs)
+            if kind=='assign' and attrs.get('location') in data_index and attrs.get('expr'):
+                builtin_lines.append(' case %dU: ctx->data[%dU]=%s; return (int)ESCX_STATUS_PROCESSED;\n'%(oid,data_index[attrs['location']],expression_c(attrs['expr'])))
+        builtin_lines.append(' default: if(ctx->execute!=(%s_ExecutableCallback)0)return ctx->execute(m,operation,ctx->user_context); return (int)ESCX_STATUS_CALLBACK_FAILED; } }\n'%safe)
+        out.extend(builtin_lines)
         for selector_id,candidates in enumerate(selector_groups):
-            lines=['static int %s_selector_%d(ESCX_StateMachine* m, void* d, ESCX_UINT16_T* id) { int enabled; (void)d;\n'%(safe,selector_id)]
+            lines=['static int %s_selector_%d(ESCX_StateMachine* m, void* d, ESCX_UINT16_T* id) { int enabled; %s_Context* ctx; (void)d; ctx=(%s_Context*)0;\n'%(safe,selector_id,safe,safe)]
             for transition_id in candidates:
                 t=trans[transition_id]
                 if t.condition:
                     oid=operation_id('cond',{'expr':t.condition},t.condition)
-                    lines.append(' if((m->instance==(void*)0)||(((%s_Context*)m->instance)->condition==(%s_ConditionCallback)0))return (int)ESCX_STATUS_CALLBACK_FAILED; enabled=((%s_Context*)m->instance)->condition(m,(ESCX_UINT16_T)%dU,((%s_Context*)m->instance)->user_context); if(enabled<0)return (int)ESCX_STATUS_CALLBACK_FAILED; if(enabled){*id=%dU;return (int)ESCX_STATUS_PROCESSED;}\n'%(safe,safe,safe,oid,safe,transition_id))
+                    compiled=try_expression_c(t.condition)
+                    if compiled is not None:
+                        lines.append(' if(m->instance==(void*)0)return (int)ESCX_STATUS_CALLBACK_FAILED; ctx=(%s_Context*)m->instance; enabled=(%s)?1:0; if(enabled){*id=%dU;return (int)ESCX_STATUS_PROCESSED;}\n'%(safe,compiled,transition_id))
+                    else:
+                        lines.append(' if((m->instance==(void*)0)||(((%s_Context*)m->instance)->condition==(%s_ConditionCallback)0))return (int)ESCX_STATUS_CALLBACK_FAILED; enabled=((%s_Context*)m->instance)->condition(m,(ESCX_UINT16_T)%dU,((%s_Context*)m->instance)->user_context); if(enabled<0)return (int)ESCX_STATUS_CALLBACK_FAILED; if(enabled){*id=%dU;return (int)ESCX_STATUS_PROCESSED;}\n'%(safe,safe,safe,oid,safe,transition_id))
                 else:
                     lines.append(' *id=%dU; return (int)ESCX_STATUS_PROCESSED;\n'%transition_id)
                     break
@@ -212,7 +306,11 @@ class CBackend(Backend):
         out.append(c_array('ESCX_BYTE_T',safe+'_slot_owner',[str(x) for x in owners]))
         out.append(c_array('ESCX_UINT16_T',safe+'_slot_selector',slots))
         out.append(c_array('ESCX_UINT16_T',safe+'_eventless',eventless))
-        out.append('static const ESCX_FastDispatch %s_fast = { %s_state_base, %s_slot_owner, %s_slot_selector, %dU, %s_eventless, %dU };\n'%(safe,safe,safe,safe,slot_count,safe,state_count))
+        out.append(c_array('ESCX_BYTE_T',safe+'_event_parent',event_parent))
+        out.append(c_array('ESCX_BYTE_T',safe+'_fast_slot_owner',[str(x) for x in fast_owners]))
+        out.append(c_array('ESCX_UINT16_T',safe+'_fast_slot_selector',fast_slots))
+        out.append(c_array('ESCX_UINT16_T',safe+'_fast_eventless',fast_eventless))
+        out.append('static const ESCX_FastDispatch %s_fast = { %s_state_base, %s_fast_slot_owner, %s_fast_slot_selector, %dU, %s_fast_eventless, %dU };\n'%(safe,safe,safe,safe,slot_count,safe,state_count))
         out.append(c_array('ESCX_BYTE_T',safe+'_conflict_bits',[str(x)+'U' for x in conflict]))
         out.append(c_array('ESCX_BYTE_T',safe+'_preemption_bits',[str(x)+'U' for x in preempt]))
         out.append('static const ESCX_ConflictMap %s_conflicts = { %s_conflict_bits, %dU, %dU };\n'%(safe,safe,len(trans),row_bytes))
@@ -229,8 +327,12 @@ class CBackend(Backend):
         out.append('ESCX_ProcessStatus %s_initialize(ESCX_StateMachine* m, %s_Storage* s, %s_Context* instance) { ESCX_ProcessStatus r;\n'%(safe,safe,safe))
         out.append(' s->history.valid=s->history_valid; s->history.bits=s->history_bits; s->history.slot_count=%dU; s->history.bytes_per_slot=%dU;\n'%(len(histories),history_bytes))
         out.append(' s->workspace.exit_states=s->exit_buffer; s->workspace.exit_capacity=%dU; s->workspace.exit_count=0U; s->workspace.entry_states=s->entry_buffer; s->workspace.entry_capacity=%dU; s->workspace.entry_count=0U; s->workspace.exit_seen=s->exit_seen; s->workspace.entry_seen=s->entry_seen; s->workspace.seen_byte_count=%dU;\n'%(exits,entries,active))
+        out.append(' if((m==(ESCX_StateMachine*)0)||(s==(%s_Storage*)0)||(instance==(%s_Context*)0))return ESCX_STATUS_INVALID_ARGUMENT;\n'%(safe,safe))
         out.append(' ESCX_StateMachineInit(m,&%s_definition,instance,s->active_bits,%dU,%s,0,0);\n'%(safe,active,'&s->history' if histories else '(ESCX_HistoryStorage*)0'))
-        configs=['ESCX_StateMachineConfigureCompletionStorage(m,s->completion_bits,%dU)'%completion,'ESCX_StateMachineConfigureFastDispatch(m,&%s_fast)'%safe,'ESCX_StateMachineConfigureConflictMap(m,&%s_conflicts)'%safe,'ESCX_StateMachineConfigurePreemptionMap(m,&%s_preemption)'%safe,'ESCX_StateMachineConfigureWorkspace(m,&s->workspace)','ESCX_StateMachineConfigureTransitionDomainMap(m,&%s_domain_map)'%safe,'ESCX_StateMachineConfigureExitOrder(m,&%s_exit_order_map)'%safe]
+        for index,item in enumerate(machine.data):
+            value=expression_c(item.expression) if item.expression else '0L'
+            out.append(' instance->data[%dU]=%s;\n'%(index,value))
+        configs=['ESCX_StateMachineConfigureCompletionStorage(m,s->completion_bits,%dU)'%completion,'ESCX_StateMachineConfigureEventMatching(m,%s_event_parent,%dU,%s)'%(safe,event_count,'ESCX_NO_EVENT' if wildcard_event is None else '(ESCX_BYTE_T)%dU'%wildcard_event),'ESCX_StateMachineConfigureFastDispatch(m,&%s_fast)'%safe,'ESCX_StateMachineConfigureConflictMap(m,&%s_conflicts)'%safe,'ESCX_StateMachineConfigurePreemptionMap(m,&%s_preemption)'%safe,'ESCX_StateMachineConfigureWorkspace(m,&s->workspace)','ESCX_StateMachineConfigureTransitionDomainMap(m,&%s_domain_map)'%safe,'ESCX_StateMachineConfigureExitOrder(m,&%s_exit_order_map)'%safe]
         if histories: configs.append('ESCX_StateMachineConfigureHistoryMap(m,&%s_history_map)'%safe)
         configs.append('ESCX_StateMachineConfigureRuntimeProfile(m,ESCX_RUNTIME_PROFILE_STRICT_O1)')
         for cfg in configs: out.append(' r=%s; if(r!=ESCX_STATUS_PROCESSED)return r;\n'%cfg)
@@ -287,7 +389,7 @@ set_target_properties(%s PROPERTIES C_STANDARD 90 C_STANDARD_REQUIRED YES C_EXTE
         operations=[]
         for key,index in sorted(operation_ids.items(),key=lambda item:item[1]):
             kind,attributes,text=key; operations.append({'id':index,'kind':kind,'attributes':dict(attributes),'text':text})
-        lowered={'schema':'escxml.generated-ir','ir_version':1,'machine':safe,'events':[{'id':index+1,'name':name} for index,name in enumerate(event_names)],'operations':operations}
+        lowered={'schema':'escxml.generated-ir','ir_version':2,'machine':safe,'datamodel':{'binding':machine.binding,'variables':[{'id':item.id,'expression':item.expression} for item in machine.data]},'events':[{'id':index+1,'name':name,'parent_id':None if event_parent[index+1]=='ESCX_NO_EVENT' else int(event_parent[index+1]),'wildcard':name=='*'} for index,name in enumerate(event_names)],'operations':operations}
         (output/(safe+'_generated.ir.json')).write_text(json.dumps(lowered,indent=2,sort_keys=True)+'\n',encoding='utf-8')
         (output/'main.c').write_text(main_source,encoding='ascii')
         (output/'CMakeLists.txt').write_text(cmake,encoding='ascii')

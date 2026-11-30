@@ -46,6 +46,12 @@ class State:
     location: SourceLocation
 
 @dataclass
+class DataItem:
+    id: str
+    expression: Optional[str]
+    location: SourceLocation
+
+@dataclass
 class Machine:
     name: Optional[str]
     version: str
@@ -56,6 +62,7 @@ class Machine:
     states: List[State]
     source: str
     ids: Dict[str, SourceLocation]
+    data: List[DataItem] = field(default_factory=list)
     schema: str = IR_SCHEMA
     ir_version: int = IR_VERSION
 
