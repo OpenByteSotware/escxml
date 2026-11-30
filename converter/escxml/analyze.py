@@ -48,6 +48,7 @@ def analyze(machine):
                 if event not in events: events.append(event)
     transitions=[]
     for source,state in enumerate(flat):
+        if state.kind == "history": continue
         for transition in state.transitions:
             targets=[index_by_id[t] for t in transition.targets]
             effective=transition.transition_type; domain=None; exits=[]; entries=[]

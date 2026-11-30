@@ -2,16 +2,130 @@ from pathlib import Path
 from .base import Backend
 from ..analyze import analyze
 
+def ident(value): return "".join(c if c.isalnum() else "_" for c in value)
+def enum_lines(items): return ",\n".join(items)
+def c_array(ctype,name,values,zero="0U"):
+    body=", ".join(str(v) for v in values) if values else zero
+    return "static const %s %s[%d] = { %s };\n"%(ctype,name,max(1,len(values)),body)
+def state_type(kind,history_type=None):
+    if kind=="parallel": return "ESCX_STATE_PARALLEL"
+    if kind=="final": return "ESCX_STATE_FINAL"
+    if kind=="history": return "ESCX_STATE_HISTORY_DEEP" if history_type=="deep" else "ESCX_STATE_HISTORY_SHALLOW"
+    return "ESCX_STATE_ATOMIC"
+
 class CBackend(Backend):
     name="c"
     def emit(self,machine,output,options):
-        analysis=analyze(machine); output=Path(output); output.mkdir(parents=True,exist_ok=True)
-        stem=getattr(options,"name",None) or machine.name or "machine"
-        safe="".join(c if c.isalnum() else "_" for c in stem)
-        guard=(safe+"_ESCXML_MACHINE_H").upper()
-        states="\n".join("    %s_STATE_%s = %d,"%(safe.upper(),"".join(c if c.isalnum() else "_" for c in s.id).upper(),s.index+1) for s in analysis.states)
-        events="\n".join("    %s_EVENT_%d = %d, /* %s */"%(safe.upper(),i+1,i+1,e) for i,e in enumerate(analysis.events)) or "    %s_EVENT_NONE = 0,"%safe.upper()
-        header='''#ifndef {guard}\n#define {guard}\n#include "StateMachine.h"\n#ifdef __cplusplus\nextern "C" {{\n#endif\ntypedef enum {safe}_StateId {{\n{states}\n}} {safe}_StateId;\ntypedef enum {safe}_EventId {{\n{events}\n}} {safe}_EventId;\ntypedef struct {safe}_Storage {{\n    ESCX_BYTE_T active_bits[{active}];\n    ESCX_BYTE_T completion_bits[{completion}];\n    ESCX_BYTE_T exit_buffer[{exits}];\n    ESCX_BYTE_T entry_buffer[{entries}];\n    ESCX_BYTE_T exit_seen[{active}];\n    ESCX_BYTE_T entry_seen[{active}];\n}} {safe}_Storage;\n/* Stage 82 emits analyzed IDs and exact storage sizing. Runtime table emission follows in Stage 83. */\n#ifdef __cplusplus\n}}\n#endif\n#endif\n'''.format(guard=guard,safe=safe,states=states,events=events,active=max(1,analysis.storage.active_bytes),completion=max(1,analysis.storage.completion_bytes),exits=max(1,analysis.storage.max_microstep_exits),entries=max(1,analysis.storage.max_microstep_entries))
-        source='''#include "{safe}_machine.h"\n/* Generated from language-neutral ESCXML analysis IR. */\nconst ESCX_UINT16_T {safe}_state_count = {states}U;\nconst ESCX_UINT16_T {safe}_transition_count = {transitions}U;\n'''.format(safe=safe,states=analysis.storage.state_count,transitions=analysis.storage.transition_count)
-        (output/(safe+"_machine.h")).write_text(header,encoding="ascii")
-        (output/(safe+"_machine.c")).write_text(source,encoding="ascii")
+        a=analyze(machine); output=Path(output); output.mkdir(parents=True,exist_ok=True)
+        safe=ident(getattr(options,"name",None) or machine.name or "machine"); up=safe.upper(); guard=up+"_ESCXML_MACHINE_H"
+        flat=[]
+        def walk(states):
+            for st in states: flat.append(st); walk(st.states)
+        walk(machine.states)
+        sid={s.id:i+1 for i,s in enumerate(flat)}; state_count=len(flat)+1
+        events={e:i+1 for i,e in enumerate(a.events)}; event_count=len(events)+1
+        states_enum=enum_lines(["    %s_STATE_%s = %d"%(up,ident(s.id).upper(),i+1) for i,s in enumerate(flat)])
+        event_lines=enum_lines(["    %s_EVENT_%s = %d"%(up,ident(e).upper(),i) for e,i in events.items()] or ["    %s_EVENT_NONE = 0"%up])
+        # Children and state child ranges.
+        children=[]; child_first=[]; child_count=[]
+        for st in flat:
+            child_first.append(len(children)); child_count.append(len(st.states)); children.extend(sid[x.id] for x in st.states)
+        # One selector and one transition per parsed transition.
+        trans=[]; trans_model=[]
+        for ast in a.transitions:
+            trans.append(ast); trans_model.append(next(t for s in flat if sid[s.id]-1==ast.source_index for t in s.transitions if t.order==ast.document_order))
+        # Plans: plan 0 empty, then exit/entry per transition, and initial closure per state/root.
+        plans=[[]]
+        history_default_plans={}
+        for hi,hst in [(i,s) for i,s in enumerate(flat) if s.kind=='history']:
+            if hst.transitions and hst.transitions[0].targets:
+                history_default_plans[hi]=len(plans); plans.append([sid[x] for x in hst.transitions[0].targets])
+        transition_plan_ids=[]
+        for t in trans:
+            exit_states=[i+1 for i in t.exit_indices]; entry_states=[i+1 for i in t.entry_indices]
+            ex=len(plans); plans.append(exit_states); en=len(plans); plans.append(entry_states); transition_plan_ids.append((ex,en))
+        plan_states=[]; plan_desc=[]
+        for p in plans: plan_desc.append((len(plan_states),len(p))); plan_states.extend(p)
+        # History slots/maps.
+        histories=[(i,s) for i,s in enumerate(flat) if s.kind=="history"]
+        history_slot={i:n for n,(i,_) in enumerate(histories)}; history_states=[]; history_first=[]; history_counts=[]
+        for i,st in histories:
+            owner=sid.get(st.parent,0)-1; owner_id=flat[owner].id if owner>=0 else None; relevant=[j+1 for j,x in enumerate(flat) if owner>=0 and j!=owner and (x.parent==owner_id or any(y.id==x.parent and (y.id==owner_id or y.parent==owner_id) for y in flat))]
+            history_first.append(len(history_states)); history_counts.append(len(relevant)); history_states.extend(relevant)
+        # Dispatch table laid out densely by state and event.
+        slot_count=state_count*event_count; bases=[i*event_count for i in range(state_count)]; owners=[]; slots=[]
+        for st in range(state_count):
+            for ev in range(event_count): owners.append(st); slots.append("ESCX_NO_SELECTOR")
+        eventless=["ESCX_NO_SELECTOR"]*state_count
+        for i,t in enumerate(trans):
+            source=t.source_index+1
+            if t.events:
+                for e in t.events: slots[bases[source]+events[e]]=str(i)
+            else: eventless[source]=str(i)
+        # Conflict/preemption bit rows; include diagonal as required by generated semantic map.
+        row_bytes=max(1,(len(trans)+7)//8); conflict=[]; preempt=[]
+        for i in range(len(trans)):
+            cb=[0]*row_bytes; pb=[0]*row_bytes
+            cb[i//8]|=1<<(i&7)
+            for j in a.conflict_rows[i]: cb[j//8]|=1<<(j&7)
+            for j in a.preemption_rows[i]: pb[j//8]|=1<<(j&7)
+            conflict.extend(cb); preempt.extend(pb)
+        targets=[]; domains=[]
+        for t in trans:
+            first=len(targets); targets.extend(i+1 for i in t.target_indices)
+            typ="ESCX_TRANSITION_TARGETLESS" if not t.target_indices else ("ESCX_TRANSITION_INTERNAL" if t.effective_type=="internal" else "ESCX_TRANSITION_EXTERNAL")
+            domains.append(("ESCX_NO_STATE" if t.domain_index is None else str(t.domain_index+1),typ,first,len(t.target_indices)))
+        exit_order=[i+1 for i in sorted(range(len(flat)),key=lambda i:(-flat[i].depth,-flat[i].order))]
+        initial=sid[machine.initial[0]]
+        active=max(1,(state_count+7)//8); completion=active; exits=max(1,a.storage.max_microstep_exits); entries=max(1,a.storage.max_microstep_entries)
+        history_bytes=max(1,a.storage.history_bytes_per_slot); history_slots=max(1,len(histories)); history_total=history_bytes*history_slots; states=states_enum; events=event_lines
+        header='''#ifndef {guard}\n#define {guard}\n#include "StateMachine.h"\n#ifdef __cplusplus\nextern "C" {{\n#endif\ntypedef enum {safe}_StateId {{\n{states}\n}} {safe}_StateId;\ntypedef enum {safe}_EventId {{\n{events}\n}} {safe}_EventId;\ntypedef struct {safe}_Storage {{\n ESCX_BYTE_T active_bits[{active}]; ESCX_BYTE_T completion_bits[{completion}];\n ESCX_BYTE_T exit_buffer[{exits}]; ESCX_BYTE_T entry_buffer[{entries}];\n ESCX_BYTE_T exit_seen[{active}]; ESCX_BYTE_T entry_seen[{active}];\n ESCX_BYTE_T history_valid[{history_slots}]; ESCX_BYTE_T history_bits[{history_total}];\n ESCX_HistoryStorage history; ESCX_MicrostepWorkspace workspace;\n}} {safe}_Storage;\nextern const ESCX_StateMachineDefinition {safe}_definition;\nESCX_ProcessStatus {safe}_initialize(ESCX_StateMachine*, {safe}_Storage*, void*);\n#ifdef __cplusplus\n}}\n#endif\n#endif\n'''.format(**locals())
+        out=['#include "%s_machine.h"\n'%safe]
+        out.append(c_array('ESCX_BYTE_T',safe+'_children',[str(v) for v in children]))
+        out.append(c_array('ESCX_BYTE_T',safe+'_plan_states',[str(v) for v in plan_states]))
+        out.append('static const ESCX_StatePlan %s_plans[%d] = { %s };\n'%(safe,len(plan_desc),', '.join('{ %dU, %dU }'%x for x in plan_desc)))
+        # Selectors unconditionally select their transition; condition/action hooks come in later datamodel stage.
+        for i in range(len(trans)):
+            out.append('static int %s_selector_%d(ESCX_StateMachine* m, void* d, ESCX_UINT16_T* t) { (void)m; (void)d; *t=%dU; return (int)ESCX_STATUS_PROCESSED; }\n'%(safe,i,i))
+        out.append('static const ESCX_SelectorFunction %s_selectors[%d] = { %s };\n'%(safe,max(1,len(trans)),', '.join(safe+'_selector_%d'%i for i in range(len(trans))) if trans else '0'))
+        transition_rows=[]
+        for i,t in enumerate(trans):
+            typ='ESCX_TRANSITION_TARGETLESS' if not t.target_indices else ('ESCX_TRANSITION_INTERNAL' if t.declared_type=='internal' else 'ESCX_TRANSITION_EXTERNAL')
+            ex,en=transition_plan_ids[i]; transition_rows.append('{ %dU, %dU, 0, %s, %dU, %dU, %dU, 0 }'%(ex,en,typ,t.source_index+1,flat[t.source_index].depth,t.document_order))
+        out.append('static const ESCX_Transition %s_transitions[%d] = { %s };\n'%(safe,max(1,len(trans)),', '.join(transition_rows) if transition_rows else '{ ESCX_NO_PLAN, ESCX_NO_PLAN, 0, ESCX_TRANSITION_TARGETLESS, ESCX_NO_STATE, 0U, 0U, 0 }'))
+        # State rows, including reserved state zero.
+        rows=['{ 0,0,0, ESCX_NO_STATE,0U,0U,ESCX_NO_STATE,0U,0U,ESCX_STATE_ATOMIC,ESCX_NO_SELECTOR,ESCX_NO_EVENT,ESCX_NO_HISTORY_SLOT,ESCX_NO_PLAN,0,0,0,0,0,0,0,ESCX_NO_PLAN }']
+        for i,st in enumerate(flat):
+            kind=('ESCX_STATE_COMPOUND' if st.kind=='state' and st.states else state_type(st.kind,st.history_type)); initial_child=sid[st.initial[0]] if st.initial else (sid[st.states[0].id] if st.states and st.kind!='parallel' else 0)
+            hslot=history_slot.get(i,'ESCX_NO_HISTORY_SLOT'); hplan=str(history_default_plans[i]) if i in history_default_plans else 'ESCX_NO_PLAN'
+            rows.append('{ 0,0,0, %dU,%dU,%dU,%dU,%dU,%dU,%s,%s,ESCX_NO_EVENT,%s,%s,0,0,0,0,0,0,0,ESCX_NO_PLAN }'%(sid.get(st.parent,0),child_first[i],child_count[i],initial_child,st.depth,st.order,kind,eventless[i+1],str(hslot),hplan))
+        out.append('static const ESCX_StateDescriptor %s_states[%d] = {\n %s\n};\n'%(safe,state_count,',\n '.join(rows)))
+        out.append(c_array('ESCX_UINT16_T',safe+'_state_base',[str(x) for x in bases]))
+        out.append(c_array('ESCX_BYTE_T',safe+'_slot_owner',[str(x) for x in owners]))
+        out.append(c_array('ESCX_UINT16_T',safe+'_slot_selector',slots))
+        out.append(c_array('ESCX_UINT16_T',safe+'_eventless',eventless))
+        out.append('static const ESCX_FastDispatch %s_fast = { %s_state_base, %s_slot_owner, %s_slot_selector, %dU, %s_eventless, %dU };\n'%(safe,safe,safe,safe,slot_count,safe,state_count))
+        out.append(c_array('ESCX_BYTE_T',safe+'_conflict_bits',[str(x)+'U' for x in conflict]))
+        out.append(c_array('ESCX_BYTE_T',safe+'_preemption_bits',[str(x)+'U' for x in preempt]))
+        out.append('static const ESCX_ConflictMap %s_conflicts = { %s_conflict_bits, %dU, %dU };\n'%(safe,safe,len(trans),row_bytes))
+        out.append('static const ESCX_PreemptionMap %s_preemption = { %s_preemption_bits, %dU, %dU };\n'%(safe,safe,len(trans),row_bytes))
+        out.append(c_array('ESCX_BYTE_T',safe+'_targets',[str(x) for x in targets]))
+        out.append('static const ESCX_TransitionDomainDescriptor %s_domains[%d] = { %s };\n'%(safe,max(1,len(domains)),', '.join('{ %s, %s, %dU, %dU }'%x for x in domains) if domains else '{ ESCX_NO_STATE, ESCX_TRANSITION_TARGETLESS, 0U, 0U }'))
+        out.append('static const ESCX_TransitionDomainMap %s_domain_map = { %s_domains, %s_targets, %dU, %dU };\n'%(safe,safe,safe,len(trans),len(targets)))
+        out.append(c_array('ESCX_BYTE_T',safe+'_exit_order',[str(x) for x in exit_order]))
+        out.append('static const ESCX_ExitOrder %s_exit_order_map = { %s_exit_order, %dU };\n'%(safe,safe,len(exit_order)))
+        if histories:
+            out.append(c_array('ESCX_UINT16_T',safe+'_history_first',[str(x) for x in history_first]));out.append(c_array('ESCX_BYTE_T',safe+'_history_count',[str(x) for x in history_counts]));out.append(c_array('ESCX_BYTE_T',safe+'_history_states',[str(x) for x in history_states]));out.append('static const ESCX_HistoryMap %s_history_map = { %s_history_first, %s_history_count, %s_history_states, %dU, %dU };\n'%(safe,safe,safe,safe,len(history_states),len(histories)))
+        definition='const ESCX_StateMachineDefinition %s_definition = { %s_states, %s_children, %s_transitions, %s_plans, %s_plan_states, %s_selectors, %s_state_base, %s_slot_owner, %s_slot_selector, %dU,%dU,%dU,%dU,%dU,%dU,%dU,%dU,%dU };\n'%(safe,safe,safe,safe,safe,safe,safe,safe,safe,safe,state_count,len(children),len(trans),len(plan_desc),len(plan_states),max(1,len(trans)),slot_count,initial,event_count)
+        out.append(definition)
+        out.append('ESCX_ProcessStatus %s_initialize(ESCX_StateMachine* m, %s_Storage* s, void* instance) { ESCX_ProcessStatus r;\n'%(safe,safe))
+        out.append(' s->history.valid=s->history_valid; s->history.bits=s->history_bits; s->history.slot_count=%dU; s->history.bytes_per_slot=%dU;\n'%(len(histories),history_bytes))
+        out.append(' s->workspace.exit_states=s->exit_buffer; s->workspace.exit_capacity=%dU; s->workspace.exit_count=0U; s->workspace.entry_states=s->entry_buffer; s->workspace.entry_capacity=%dU; s->workspace.entry_count=0U; s->workspace.exit_seen=s->exit_seen; s->workspace.entry_seen=s->entry_seen; s->workspace.seen_byte_count=%dU;\n'%(exits,entries,active))
+        out.append(' ESCX_StateMachineInit(m,&%s_definition,instance,s->active_bits,%dU,%s,0,0);\n'%(safe,active,'&s->history' if histories else '(ESCX_HistoryStorage*)0'))
+        configs=['ESCX_StateMachineConfigureCompletionStorage(m,s->completion_bits,%dU)'%completion,'ESCX_StateMachineConfigureFastDispatch(m,&%s_fast)'%safe,'ESCX_StateMachineConfigureConflictMap(m,&%s_conflicts)'%safe,'ESCX_StateMachineConfigurePreemptionMap(m,&%s_preemption)'%safe,'ESCX_StateMachineConfigureWorkspace(m,&s->workspace)','ESCX_StateMachineConfigureTransitionDomainMap(m,&%s_domain_map)'%safe,'ESCX_StateMachineConfigureExitOrder(m,&%s_exit_order_map)'%safe]
+        if histories: configs.append('ESCX_StateMachineConfigureHistoryMap(m,&%s_history_map)'%safe)
+        configs.append('ESCX_StateMachineConfigureRuntimeProfile(m,ESCX_RUNTIME_PROFILE_STRICT_O1)')
+        for cfg in configs: out.append(' r=%s; if(r!=ESCX_STATUS_PROCESSED)return r;\n'%cfg)
+        out.append(' return ESCX_STATUS_PROCESSED; }\n')
+        (output/(safe+'_machine.h')).write_text(header,encoding='ascii');(output/(safe+'_machine.c')).write_text(''.join(out),encoding='ascii')
+        (output/'CMakeLists.txt').write_text('cmake_minimum_required(VERSION 3.15)\nadd_library(%s_machine STATIC %s_machine.c)\ntarget_link_libraries(%s_machine PUBLIC ESCXML::Runtime)\ntarget_include_directories(%s_machine PUBLIC ${CMAKE_CURRENT_LIST_DIR})\n'%(safe,safe,safe,safe),encoding='ascii')
