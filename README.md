@@ -289,3 +289,10 @@ The W3C IRP manifest no longer reports assertions 504, 506, and 533 as runtime g
 Pending invocation startup now uses a fixed intrusive FIFO indexed by invoke descriptor. Scheduling, duplicate suppression, cancellation, and dequeue are O(1); stabilization visits only descriptors that are actually pending rather than scanning every configured invoke. Generated per-state invoke ranges preserve document order.
 
 Active autoforward invocations are maintained in a compact fixed list with an O(1) descriptor-to-position map. External-event forwarding visits only active invokes whose descriptors request autoforward. Activation, synchronous completion, ordinary completion, cancellation, failed start, rollback, stop, and restart maintain the list without heap allocation. Autoforward cost is O(F), where F is the number of active autoforward destinations that must observably receive the event, independent of total configured invokes.
+
+
+##### Stage 77: O(1) active atomic-state updates
+
+The active atomic configuration now maintains a direct state-to-slot position map. Duplicate detection, insertion, membership maintenance, and removal are O(1), independent of the number of active parallel regions. Removal swaps the final active slot into the removed slot and updates its reverse position, eliminating linear searches and array shifts.
+
+Active atomic iteration order is no longer used as an SCXML semantic ordering mechanism. Transition conflict resolution and executable ordering remain governed by generated source ancestry, document order, conflict/preemption metadata, and generated exit/entry plans. Session initialization, restart, rollback, stop, and interpreter completion reset both the compact active list and its direct position map. The implementation remains ANSI C90, fixed-storage, heap-free, and portable across the existing targets.
