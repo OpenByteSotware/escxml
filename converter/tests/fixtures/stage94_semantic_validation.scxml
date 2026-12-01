@@ -1,0 +1,7 @@
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" name="stage94_semantic_validation" datamodel="escxml-c" binding="early" initial="root">
+  <datamodel><data id="counter" expr="0"/></datamodel>
+  <state id="root" initial="waiting">
+    <onentry><assign location="counter" expr="counter + 1"/></onentry>
+    <state id="waiting"/>
+  </state>
+</scxml>

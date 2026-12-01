@@ -120,7 +120,9 @@ class Parser:
                     initial_node = Initial(self.transition(nodes[0]), iloc)
             elif child_local == "datamodel":
                 self.datamodel(child, state_id)
-            elif child_local not in ("invoke", "donedata"):
+            elif child_local in ("invoke", "donedata"):
+                self.diagnostics.append(Diagnostic("ESCX1094", "unsupported SCXML element '%s': semantics would be discarded" % child_local, self.location(child_local)))
+            else:
                 self.diagnostics.append(Diagnostic("ESCX1004", "unsupported element '%s' in state" % child_local, self.location(child_local)))
             self.require_namespace(child_ns, location)
         initial = words(element.get("initial"))
@@ -141,6 +143,8 @@ class Parser:
         if local != "scxml":
             raise DiagnosticError([Diagnostic("ESCX1000", "document root must be scxml", root_location)])
         self.require_namespace(namespace, root_location)
+        if root.get("version", "1.0") != "1.0":
+            self.diagnostics.append(Diagnostic("ESCX1095", "SCXML version must be 1.0", root_location))
         states = []
         for child in list(root):
             child_local = split_tag(child.tag)[1]
@@ -148,7 +152,9 @@ class Parser:
                 states.append(self.state(child, None, 0))
             elif child_local == "datamodel":
                 self.datamodel(child, None)
-            elif child_local not in ("script",):
+            elif child_local == "script":
+                self.diagnostics.append(Diagnostic("ESCX1094", "unsupported root script: semantics would be discarded", self.location(child_local)))
+            else:
                 self.diagnostics.append(Diagnostic("ESCX1004", "unsupported root element '%s'" % child_local, self.location(child_local)))
         if self.diagnostics:
             raise DiagnosticError(self.diagnostics)

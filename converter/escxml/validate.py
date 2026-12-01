@@ -11,7 +11,33 @@ def validate(machine):
     diagnostics = []
     all_states = list(walk(machine.states))
     ids = {state.id: state for state in all_states}
+    def check_initial(targets, owner, location):
+        if len(targets) != 1:
+            diagnostics.append(Diagnostic("ESCX1096", "initial configuration requires exactly one target in the current C backend", location))
+        for target in targets:
+            selected = ids.get(target)
+            if selected is not None and (selected.parent != owner or selected.kind == "history"):
+                diagnostics.append(Diagnostic("ESCX1097", "initial target '%s' must be a direct non-history child" % target, location))
+    check_initial(machine.initial, None, all_states[0].location if all_states else None)
     for state in all_states:
+        if state.initial:
+            check_initial(state.initial, state.id, state.location)
+        if state.initial_transition and state.initial and len(state.initial_transition.transition.targets) != 1:
+            diagnostics.append(Diagnostic("ESCX1096", "initial transition requires exactly one target in the current C backend", state.initial_transition.location))
+        if state.kind == "history":
+            if state.parent is None or len(state.transitions) != 1 or not state.transitions[0].targets:
+                diagnostics.append(Diagnostic("ESCX1098", "history requires one default transition with a target", state.location))
+            if state.states or state.onentry or state.onexit:
+                diagnostics.append(Diagnostic("ESCX1098", "history cannot contain active state content", state.location))
+        if state.kind == "parallel" and state.initial:
+            diagnostics.append(Diagnostic("ESCX1099", "parallel cannot specify initial", state.location))
+        for block in [state.onentry, state.onexit] + [t.executable for t in state.transitions] + ([state.initial_transition.transition.executable] if state.initial_transition else []):
+            def check_nodes(nodes):
+                for node in nodes:
+                    if node.kind in ("foreach", "script"):
+                        diagnostics.append(Diagnostic("ESCX1094", "unsupported executable '%s': semantics would be discarded" % node.kind, node.location))
+                    check_nodes(node.children)
+            check_nodes(block)
         if state.kind == "parallel" and not state.states:
             diagnostics.append(Diagnostic("ESCX1005", "parallel state must contain at least one child state", state.location))
         if state.kind == "final" and (state.states or state.transitions):

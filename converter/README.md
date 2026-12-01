@@ -76,3 +76,8 @@ Precomputed C90 selectors try document-ordered candidates on each state, then an
 #### Stage 93 prefix wildcard matching
 
 `event="alarm.*"` is compiled to the `alarm` prefix descriptor and matches `alarm.network` and deeper descendants. This is a generator-time rewrite; the runtime still uses fixed indexed lookup. Test with `python3 -m unittest -v converter.tests.test_stage93`.
+
+
+#### Stage 94 fail-closed semantic validation
+
+Unsupported invoke/donedata/foreach/script constructs, non-1.0 versions, unsupported initial configurations, and malformed history defaults now report ESCX1094-ESCX1099 diagnostics. The positive `tests/fixtures/stage94_semantic_validation.scxml` generates ANSI C90, main.c and CMakeLists.txt.
