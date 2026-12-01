@@ -51,3 +51,8 @@ Supported lowering now includes `assign`, `log`, `if`/`elseif`/`else`, literal `
 ### Stage 86 W3C event matching
 
 Dotted event descriptors are closed over their prefix hierarchy. For example, `error.platform.network` generates `error`, `error.platform`, and `error.platform.network` with fixed parent IDs. The strict fast-dispatch table is generated from effective SCXML lookup, including state ancestry, event prefix ancestry, wildcard fallback, and inherited eventless selectors. No runtime string matching is introduced.
+
+
+#### Stage 89 initial transition executable content
+
+Explicit `<initial><transition>` executable content is lowered through the generated C90 action path and wired to the runtime state descriptor.

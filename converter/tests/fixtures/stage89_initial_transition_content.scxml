@@ -1,0 +1,9 @@
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" name="stage89_initial_transition_content" datamodel="escxml-c" binding="early" initial="root">
+  <datamodel><data id="value" expr="0"/></datamodel>
+  <state id="root">
+    <initial><transition target="child"><assign location="value" expr="value + 1"/></transition></initial>
+    <state id="child"/>
+  </state>
+  <state id="unused"><transition event="go" target="done"/></state>
+  <final id="done"/>
+</scxml>

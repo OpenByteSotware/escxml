@@ -25,6 +25,6 @@ class Stage84GuardChainTests(unittest.TestCase):
   try:
    code=(out/'guard_chain_machine.c').read_text(encoding='ascii')
    self.assertEqual(1,code.count('static int guard_chain_selector_'))
-   self.assertIn('guard_chain_eventless',code)
+   self.assertIn('guard_chain_fast_eventless',code)
   finally: d.cleanup()
 if __name__=='__main__': unittest.main()

@@ -278,10 +278,11 @@ class CBackend(Backend):
         def emit_content_function(name,nodes):
             if not nodes: return '0'
             lines=['static int %s(ESCX_StateMachine* m, void* d) { int r; int enabled; int matched; %s_Context* ctx; (void)d; enabled=0; matched=0; ctx=(%s_Context*)0;\n'%(name,safe,safe)]
-            lines.extend(emit_nodes(nodes)); lines.append(' return (int)ESCX_STATUS_PROCESSED; }\n'); out.extend(lines); return name
+            lines.extend(emit_nodes(nodes)); lines.append(' (void)r; (void)enabled; (void)matched; (void)ctx; return (int)ESCX_STATUS_PROCESSED; }\n'); out.extend(lines); return name
         out.append('static int %s_builtin_execute(ESCX_StateMachine*, ESCX_UINT16_T, void*);\n'%safe)
         transition_actions=[emit_content_function('%s_transition_action_%d'%(safe,i),t.executable) for i,t in enumerate(trans_model)]
         state_entry_actions=[emit_content_function('%s_state_entry_%d'%(safe,i),st.onentry) for i,st in enumerate(flat)]
+        initial_actions=[emit_content_function('%s_initial_action_%d'%(safe,i),st.initial_transition.transition.executable if st.initial_transition else []) for i,st in enumerate(flat)]
         state_exit_actions=[emit_content_function('%s_state_exit_%d'%(safe,i),st.onexit) for i,st in enumerate(flat)]
         builtin_lines=['static int %s_builtin_execute(ESCX_StateMachine* m, ESCX_UINT16_T operation, void* user) { %s_Context* ctx; (void)user; if((m==(ESCX_StateMachine*)0)||(m->instance==(void*)0))return (int)ESCX_STATUS_CALLBACK_FAILED; ctx=(%s_Context*)m->instance; switch(operation){\n'%(safe,safe,safe)]
         for key,oid in sorted(operation_ids.items(),key=lambda item:item[1]):
@@ -298,13 +299,13 @@ class CBackend(Backend):
                     oid=operation_id('cond',{'expr':t.condition},t.condition)
                     compiled=try_expression_c(t.condition)
                     if compiled is not None:
-                        lines.append(' if(m->instance==(void*)0)return (int)ESCX_STATUS_CALLBACK_FAILED; ctx=(%s_Context*)m->instance; enabled=(%s)?1:0; if(enabled){*id=%dU;return (int)ESCX_STATUS_PROCESSED;}\n'%(safe,compiled,transition_id))
+                        lines.append(' if(m->instance==(void*)0){ return (int)ESCX_STATUS_CALLBACK_FAILED; }\n ctx=(%s_Context*)m->instance;\n enabled=(%s)?1:0;\n if(enabled){ *id=%dU; return (int)ESCX_STATUS_PROCESSED; }\n'%(safe,compiled,transition_id))
                     else:
                         lines.append(' if((m->instance==(void*)0)||(((%s_Context*)m->instance)->condition==(%s_ConditionCallback)0))return (int)ESCX_STATUS_CALLBACK_FAILED; enabled=((%s_Context*)m->instance)->condition(m,(ESCX_UINT16_T)%dU,((%s_Context*)m->instance)->user_context); if(enabled<0)return (int)ESCX_STATUS_CALLBACK_FAILED; if(enabled){*id=%dU;return (int)ESCX_STATUS_PROCESSED;}\n'%(safe,safe,safe,oid,safe,transition_id))
                 else:
                     lines.append(' *id=%dU; return (int)ESCX_STATUS_PROCESSED;\n'%transition_id)
                     break
-            lines.append(' *id=ESCX_NO_TRANSITION; return (int)ESCX_STATUS_PROCESSED; }\n')
+            lines.append(' (void)m; (void)enabled; (void)ctx; *id=ESCX_NO_TRANSITION; return (int)ESCX_STATUS_PROCESSED; }\n')
             out.extend(lines)
         out.append('static const ESCX_SelectorFunction %s_selectors[%d] = { %s };\n'%(safe,max(1,len(selector_groups)),', '.join(safe+'_selector_%d'%i for i in range(len(selector_groups))) if selector_groups else '0'))
         transition_rows=[]
@@ -317,12 +318,11 @@ class CBackend(Backend):
         for i,st in enumerate(flat):
             kind=('ESCX_STATE_COMPOUND' if st.kind=='state' and st.states else state_type(st.kind,st.history_type)); initial_child=sid[st.initial[0]] if st.initial else (sid[st.states[0].id] if st.states and st.kind!='parallel' else 0)
             hslot=history_slot.get(i,'ESCX_NO_HISTORY_SLOT'); hplan=str(history_default_plans[i]) if i in history_default_plans else 'ESCX_NO_PLAN'
-            rows.append('{ 0,0,0, %dU,%dU,%dU,%dU,%dU,%dU,%s,%s,ESCX_NO_EVENT,%s,%s,%s,%s,0,%s,0,0,0,ESCX_NO_PLAN }'%(sid.get(st.parent,0),child_first[i],child_count[i],initial_child,st.depth,st.order,kind,eventless[i+1],str(hslot),hplan,state_entry_actions[i],state_exit_actions[i],data_init_actions[i]))
+            rows.append('{ 0,0,0, %dU,%dU,%dU,%dU,%dU,%dU,%s,%s,ESCX_NO_EVENT,%s,%s,%s,%s,0,%s,0,%s,0,ESCX_NO_PLAN }'%(sid.get(st.parent,0),child_first[i],child_count[i],initial_child,st.depth,st.order,kind,eventless[i+1],str(hslot),hplan,state_entry_actions[i],state_exit_actions[i],data_init_actions[i],initial_actions[i]))
         out.append('static const ESCX_StateDescriptor %s_states[%d] = {\n %s\n};\n'%(safe,state_count,',\n '.join(rows)))
         out.append(c_array('ESCX_UINT16_T',safe+'_state_base',[str(x) for x in bases]))
         out.append(c_array('ESCX_BYTE_T',safe+'_slot_owner',[str(x) for x in owners]))
         out.append(c_array('ESCX_UINT16_T',safe+'_slot_selector',slots))
-        out.append(c_array('ESCX_UINT16_T',safe+'_eventless',eventless))
         out.append(c_array('ESCX_BYTE_T',safe+'_event_parent',event_parent))
         out.append(c_array('ESCX_BYTE_T',safe+'_fast_slot_owner',[str(x) for x in fast_owners]))
         out.append(c_array('ESCX_UINT16_T',safe+'_fast_slot_selector',fast_slots))

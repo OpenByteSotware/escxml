@@ -17,7 +17,7 @@ assertion_id,test_id,spec_section,requirement,conformance,test_type,responsibili
 405,test405,3.13,transition content in document order,mandatory,automatic,runtime,MAPPED,stage11_global_microstep_test.cpp,IRP import
 406,test406,3.13,entry set after transition content,mandatory,automatic,runtime,MAPPED,stage11_global_microstep_test.cpp,IRP import
 411,test411,3.13,activate state before onentry,mandatory,automatic,runtime,MAPPED,stage24_initial_entry_plan_test.cpp,IRP import
-412,test412,3.13,initial transition content after parent onentry,mandatory,automatic,runtime,MAPPED,stage22_initial_transition_content_test.cpp,IRP import
+412,test412,3.13,initial transition content after parent onentry,mandatory,automatic,generator+runtime,MAPPED,stage22_initial_transition_content_test.cpp|converter/tests/test_stage89.py,official IRP import and harness execution
 415,test415,3.13,top-level final halts processing,mandatory,manual,runtime,MANUAL,stage25_interpreter_termination_test.cpp,manual disposition
 419,test419,3.13,eventless optimal transition set first,mandatory,automatic,runtime,MAPPED,stage23_global_eventless_test.cpp,IRP import
 421,test421,3.13,drain internal events after eventless stability,mandatory,automatic,runtime,MAPPED,stage28_executable_content_test.cpp,queue corpus
