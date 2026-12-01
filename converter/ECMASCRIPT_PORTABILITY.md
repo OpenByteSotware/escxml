@@ -32,3 +32,8 @@ Scalar scripts now reject string/template literals, comments, brackets/braces an
 ## Stage 98 numeric typing
 
 Generated IR now tags numeric literals as `Number` and ECMAScript datamodel variables as `Number`; generated C uses `double` for this profile. `/` and decimal numeric literals compile as floating-point operations. Existing `escxml-c` remains signed `long`. ECMAScript remainder and Python-style floor division are not emitted as C double expressions. This does not implement ECMAScript numeric coercion, NaN, signed zero, infinities, exact IEEE-754 corner cases, or general typed dynamic values. C targets without IEEE-754 binary64 cannot claim numerical parity.
+
+
+## Stage 99 Number operations
+
+`/` uses a generated binary64-aware helper for division by zero and NaN; `%` uses C90 `fmod` (truncation-toward-zero, unlike Python `%`). The generated CMake target links `m` on non-MSVC systems. Full ECMAScript Number behavior remains unproven for signaling NaNs, host floating-point traps, mixed-type coercion, precision edge cases, and platforms without binary64. This stage does not claim official W3C IRP PASS.

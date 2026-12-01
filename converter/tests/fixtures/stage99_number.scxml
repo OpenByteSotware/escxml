@@ -1,0 +1,4 @@
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" name="stage99_number" datamodel="ecmascript" initial="running">
+  <datamodel><data id="quotient" expr="0"/><data id="remainder" expr="0"/><data id="negative" expr="0"/><data id="zero" expr="0"/></datamodel>
+  <state id="running"><onentry><script>quotient = 7 / 2; remainder = 7 % 2; negative = -7 % 3; zero = 0 / 0;</script></onentry></state>
+</scxml>
