@@ -1,0 +1,6 @@
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" name="stage97_ecmascript" datamodel="ecmascript" initial="running">
+  <datamodel><data id="counter" expr="0"/></datamodel>
+  <state id="running">
+    <onentry><script>counter = 2; counter *= (3 + 1); counter -= 1; counter++;</script></onentry>
+  </state>
+</scxml>

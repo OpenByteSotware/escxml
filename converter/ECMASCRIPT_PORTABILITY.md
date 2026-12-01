@@ -22,3 +22,8 @@ These are **not impossible to implement in C, Go, or Python**. Full ECMAScript b
 - Script splitting is semicolon-based, not a full ECMAScript lexer. Complex syntax must be rejected.
 - `var`/`let` with initializer maps to an existing declared SCXML `<data>` variable, not lexical scope creation.
 - No W3C IRP test is marked PASS without importing and executing the official test.
+
+
+## Stage 97 fail-closed lexer boundary
+
+Scalar scripts now reject string/template literals, comments, brackets/braces and mismatched parentheses (`ESCX1297`) before semicolon splitting. These constructs are **not fundamentally untranslatable** into C, Go or Python. They require a typed value model and a complete ECMAScript lexer/parser to preserve semantics. Existing `ESCX1296` diagnostics still cover unsupported control-flow and dynamic behavior. This stage does not claim ECMAScript Number, object or string conformance.

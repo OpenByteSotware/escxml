@@ -60,7 +60,7 @@ class Parser:
             try:
                 return Executable("__script_group", {}, "", lower_script(element.text or "", location), location)
             except ValueError as error:
-                self.diagnostics.append(Diagnostic("ESCX1296", str(error), location))
+                self.diagnostics.append(Diagnostic("ESCX1297" if "ESCX1297" in str(error) else "ESCX1296", str(error), location))
         return Executable(local, dict(sorted(element.attrib.items())), (element.text or "").strip(),
                           [self.executable(child) for child in list(element)], location)
 
