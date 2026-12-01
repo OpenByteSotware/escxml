@@ -109,6 +109,9 @@ python converter\escxmlc.py converter\tests\fixtures\stage96_ecmascript.scxml --
 
 python converter\escxmlc.py converter\tests\fixtures\stage97_ecmascript.scxml --backend c --output generated --name ecmascript97
 
+
+python converter\escxmlc.py converter\tests\fixtures\stage98_typed_numeric.scxml --backend c --output generated --name ecmascript98
+
 ### v0.94.1 Stage 92 transition-selection conformance coverage
 
 Added four native generated-C90 conformance regressions for source-state priority, document order across event descriptors, failed-guard prefix fallback, and simultaneous nonconflicting transitions in parallel regions. All run with strict O(1) metadata configured. These are local semantic tests, not imported official W3C IRP PASS verdicts.

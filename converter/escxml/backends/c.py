@@ -28,6 +28,7 @@ class CBackend(Backend):
             for st in states: flat.append(st); walk(st.states)
         walk(machine.states)
         sid={s.id:i+1 for i,s in enumerate(flat)}; state_count=len(flat)+1
+        ecma=(machine.datamodel or "").lower()=="ecmascript"
         data_names=[item.id for item in machine.data]
         data_index={name:index for index,name in enumerate(data_names)}
         def expression_c(text):
@@ -35,8 +36,9 @@ class CBackend(Backend):
             expression=parse_expression(text)
             def emit(node):
                 if isinstance(node,ast.Constant):
-                    if isinstance(node.value,bool): return '1L' if node.value else '0L'
-                    if isinstance(node.value,int): return '%dL'%node.value
+                    if isinstance(node.value,bool): return '1.0' if node.value and ecma else ('0.0' if ecma else ('1L' if node.value else '0L'))
+                    if isinstance(node.value,int): return ('%.1f'%node.value) if ecma else '%dL'%node.value
+                    if isinstance(node.value,float) and ecma: return repr(node.value)
                     raise ValueError('string literals are only valid in In()')
                 if isinstance(node,ast.Name):
                     if node.id not in data_index: raise ValueError("unknown datamodel variable '%s'"%node.id)
@@ -51,7 +53,10 @@ class CBackend(Backend):
                 if isinstance(node,ast.BoolOp):
                     op='&&' if isinstance(node.op,ast.And) else '||'; return '('+(' %s '%op).join(emit(v) for v in node.values)+')'
                 if isinstance(node,ast.BinOp):
-                    ops={ast.Add:'+',ast.Sub:'-',ast.Mult:'*',ast.FloorDiv:'/',ast.Mod:'%'}; return '(%s %s %s)'%(emit(node.left),ops[type(node.op)],emit(node.right))
+                    ops={ast.Add:'+',ast.Sub:'-',ast.Mult:'*',ast.Div:'/',ast.FloorDiv:'/',ast.Mod:'%'}; 
+                    if ecma and isinstance(node.op,(ast.Mod,ast.FloorDiv)):
+                        raise ValueError('ESCX1398: ECMAScript remainder/floor division needs explicit numeric semantics')
+                    return '(%s %s %s)'%(emit(node.left),ops[type(node.op)],emit(node.right))
                 if isinstance(node,ast.Compare):
                     ops={ast.Eq:'==',ast.NotEq:'!=',ast.Lt:'<',ast.LtE:'<=',ast.Gt:'>',ast.GtE:'>='}; parts=[];left=node.left
                     for op,right in zip(node.ops,node.comparators): parts.append('(%s %s %s)'%(emit(left),ops[type(op)],emit(right)));left=right
@@ -252,7 +257,8 @@ class CBackend(Backend):
         initial=sid[machine.initial[0]]
         active=max(1,(state_count+7)//8); completion=active; exits=max(1,a.storage.max_microstep_exits); entries=max(1,a.storage.max_microstep_entries)
         history_bytes=max(1,a.storage.history_bytes_per_slot); history_slots=max(1,len(histories)); history_total=history_bytes*history_slots; states=states_enum; data_count=len(data_names); data_storage=max(1,data_count); data_enum=enum_lines(['    %s_DATA_%s = %d'%(up,ident(name).upper(),index) for index,name in enumerate(data_names)] or ['    %s_DATA_NONE = 0'%up])
-        header='''#ifndef {guard}\n#define {guard}\n#include "StateMachine.h"\n#ifdef __cplusplus\nextern "C" {{\n#endif\ntypedef enum {safe}_StateId {{\n{states}\n}} {safe}_StateId;\ntypedef enum {safe}_EventId {{\n{event_lines}\n}} {safe}_EventId;\n#define {up}_VARIABLE_COUNT {data_count}U\ntypedef enum {safe}_DataId {{\n{data_enum}\n}} {safe}_DataId;\ntypedef int (*{safe}_ConditionCallback)(ESCX_StateMachine*, ESCX_UINT16_T, void*);\ntypedef int (*{safe}_ExecutableCallback)(ESCX_StateMachine*, ESCX_UINT16_T, void*);\ntypedef struct {safe}_Context {{ void* user_context; long data[{data_storage}]; {safe}_ConditionCallback condition; {safe}_ExecutableCallback execute; }} {safe}_Context;\ntypedef struct {safe}_Storage {{\n ESCX_BYTE_T active_bits[{active}]; ESCX_BYTE_T completion_bits[{completion}];\n ESCX_BYTE_T data_initialized_bits[{active}];\n ESCX_BYTE_T exit_buffer[{exits}]; ESCX_BYTE_T entry_buffer[{entries}];\n ESCX_BYTE_T exit_seen[{active}]; ESCX_BYTE_T entry_seen[{active}];\n ESCX_BYTE_T history_valid[{history_slots}]; ESCX_BYTE_T history_bits[{history_total}];\n ESCX_HistoryStorage history; ESCX_MicrostepWorkspace workspace;\n}} {safe}_Storage;\nextern const ESCX_StateMachineDefinition {safe}_definition;\nESCX_ProcessStatus {safe}_initialize(ESCX_StateMachine*, {safe}_Storage*, {safe}_Context*);\n#ifdef __cplusplus\n}}\n#endif\n#endif\n'''.format(**locals())
+        data_type='double' if ecma else 'long'
+        header='''#ifndef {guard}\n#define {guard}\n#include "StateMachine.h"\n#ifdef __cplusplus\nextern "C" {{\n#endif\ntypedef enum {safe}_StateId {{\n{states}\n}} {safe}_StateId;\ntypedef enum {safe}_EventId {{\n{event_lines}\n}} {safe}_EventId;\n#define {up}_VARIABLE_COUNT {data_count}U\ntypedef enum {safe}_DataId {{\n{data_enum}\n}} {safe}_DataId;\ntypedef int (*{safe}_ConditionCallback)(ESCX_StateMachine*, ESCX_UINT16_T, void*);\ntypedef int (*{safe}_ExecutableCallback)(ESCX_StateMachine*, ESCX_UINT16_T, void*);\ntypedef struct {safe}_Context {{ void* user_context; {data_type} data[{data_storage}]; {safe}_ConditionCallback condition; {safe}_ExecutableCallback execute; }} {safe}_Context;\ntypedef struct {safe}_Storage {{\n ESCX_BYTE_T active_bits[{active}]; ESCX_BYTE_T completion_bits[{completion}];\n ESCX_BYTE_T data_initialized_bits[{active}];\n ESCX_BYTE_T exit_buffer[{exits}]; ESCX_BYTE_T entry_buffer[{entries}];\n ESCX_BYTE_T exit_seen[{active}]; ESCX_BYTE_T entry_seen[{active}];\n ESCX_BYTE_T history_valid[{history_slots}]; ESCX_BYTE_T history_bits[{history_total}];\n ESCX_HistoryStorage history; ESCX_MicrostepWorkspace workspace;\n}} {safe}_Storage;\nextern const ESCX_StateMachineDefinition {safe}_definition;\nESCX_ProcessStatus {safe}_initialize(ESCX_StateMachine*, {safe}_Storage*, {safe}_Context*);\n#ifdef __cplusplus\n}}\n#endif\n#endif\n'''.format(**locals())
         out=['#include "%s_machine.h"\n'%safe]
         state_data={state.id:[] for state in flat}
         root_data=[]
@@ -493,7 +499,7 @@ set_target_properties(%s PROPERTIES C_STANDARD 90 C_STANDARD_REQUIRED YES C_EXTE
             except (ValueError, SyntaxError):
                 return None
             def tree(node):
-                if isinstance(node,ast.Constant): return {'kind':'literal','value':node.value}
+                if isinstance(node,ast.Constant): return {'kind':'literal','value':node.value,'value_type':('Boolean' if isinstance(node.value,bool) else 'Number' if isinstance(node.value,(int,float)) else 'String')}
                 if isinstance(node,ast.Name): return {'kind':'variable','name':node.id}
                 if isinstance(node,ast.Call): return {'kind':'In','state':node.args[0].value}
                 if isinstance(node,ast.UnaryOp): return {'kind':'unary','operator':type(node.op).__name__,'operand':tree(node.operand)}
@@ -505,7 +511,7 @@ set_target_properties(%s PROPERTIES C_STANDARD 90 C_STANDARD_REQUIRED YES C_EXTE
         for operation in operations:
             expression=operation['attributes'].get('expr')
             if expression is not None: operation['expression_ir']=portable_expression(expression)
-        lowered={'schema':'escxml.generated-ir','ir_version':2,'machine':safe,'datamodel':{'binding':machine.binding,'variables':[{'id':item.id,'expression':item.expression,'owner_state':item.owner_state} for item in machine.data]},'events':[{'id':index+1,'name':name,'parent_id':None if event_parent[index+1]=='ESCX_NO_EVENT' else int(event_parent[index+1]),'wildcard':name=='*'} for index,name in enumerate(event_names)],'operations':operations}
+        lowered={'schema':'escxml.generated-ir','ir_version':2,'machine':safe,'datamodel':{'value_type':('Number' if ecma else 'Integer'),'binding':machine.binding,'variables':[{'id':item.id,'expression':item.expression,'value_type':('Number' if ecma else 'Integer'),'owner_state':item.owner_state} for item in machine.data]},'events':[{'id':index+1,'name':name,'parent_id':None if event_parent[index+1]=='ESCX_NO_EVENT' else int(event_parent[index+1]),'wildcard':name=='*'} for index,name in enumerate(event_names)],'operations':operations}
         (output/(safe+'_generated.ir.json')).write_text(json.dumps(lowered,indent=2,sort_keys=True)+'\n',encoding='utf-8')
         (output/'main.c').write_text(main_source,encoding='ascii')
         (output/'CMakeLists.txt').write_text(cmake,encoding='ascii')

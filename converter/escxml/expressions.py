@@ -22,10 +22,10 @@ def parse_expression(text):
 
 def validate(node):
     allowed=(ast.Constant,ast.Name,ast.UnaryOp,ast.BinOp,ast.BoolOp,ast.Compare,ast.Call,
-             ast.Add,ast.Sub,ast.Mult,ast.FloorDiv,ast.Mod,ast.USub,ast.UAdd,ast.Not,
+             ast.Add,ast.Sub,ast.Mult,ast.Div,ast.FloorDiv,ast.Mod,ast.USub,ast.UAdd,ast.Not,
              ast.Load,ast.And,ast.Or,ast.Eq,ast.NotEq,ast.Lt,ast.LtE,ast.Gt,ast.GtE)
     if not isinstance(node,allowed): raise ValueError("unsupported expression construct: %s"%type(node).__name__)
-    if isinstance(node,ast.Constant) and not isinstance(node.value,(bool,int,str)): raise ValueError("unsupported literal")
+    if isinstance(node,ast.Constant) and not isinstance(node.value,(bool,int,float,str)): raise ValueError("unsupported literal")
     if isinstance(node,ast.Call):
         if not isinstance(node.func,ast.Name) or node.func.id!='In' or len(node.args)!=1 or not isinstance(node.args[0],ast.Constant) or not isinstance(node.args[0].value,str): raise ValueError("only In('stateId') is supported")
     for child in ast.iter_child_nodes(node): validate(child)

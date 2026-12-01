@@ -1,0 +1,4 @@
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" name="stage98_typed_numeric" datamodel="ecmascript" initial="running">
+  <datamodel><data id="counter" expr="0.5"/><data id="result" expr="0"/></datamodel>
+  <state id="running"><onentry><script>counter = counter + 1.25; result = counter / 2;</script></onentry></state>
+</scxml>

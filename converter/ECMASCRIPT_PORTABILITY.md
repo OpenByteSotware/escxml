@@ -27,3 +27,8 @@ These are **not impossible to implement in C, Go, or Python**. Full ECMAScript b
 ## Stage 97 fail-closed lexer boundary
 
 Scalar scripts now reject string/template literals, comments, brackets/braces and mismatched parentheses (`ESCX1297`) before semicolon splitting. These constructs are **not fundamentally untranslatable** into C, Go or Python. They require a typed value model and a complete ECMAScript lexer/parser to preserve semantics. Existing `ESCX1296` diagnostics still cover unsupported control-flow and dynamic behavior. This stage does not claim ECMAScript Number, object or string conformance.
+
+
+## Stage 98 numeric typing
+
+Generated IR now tags numeric literals as `Number` and ECMAScript datamodel variables as `Number`; generated C uses `double` for this profile. `/` and decimal numeric literals compile as floating-point operations. Existing `escxml-c` remains signed `long`. ECMAScript remainder and Python-style floor division are not emitted as C double expressions. This does not implement ECMAScript numeric coercion, NaN, signed zero, infinities, exact IEEE-754 corner cases, or general typed dynamic values. C targets without IEEE-754 binary64 cannot claim numerical parity.
