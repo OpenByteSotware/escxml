@@ -81,3 +81,8 @@ Precomputed C90 selectors try document-ordered candidates on each state, then an
 #### Stage 94 fail-closed semantic validation
 
 Unsupported invoke/donedata/foreach/script constructs, non-1.0 versions, unsupported initial configurations, and malformed history defaults now report ESCX1094-ESCX1099 diagnostics. The positive `tests/fixtures/stage94_semantic_validation.scxml` generates ANSI C90, main.c and CMakeLists.txt.
+
+
+#### Stage 95 ABI safety
+
+The C backend fails with ESCX1195 instead of silently narrowing generated state/event IDs, document order, plan lengths, selector counts or history metadata. Run `python3 -m unittest -v converter.tests.test_stage95`.
