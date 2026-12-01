@@ -1,0 +1,8 @@
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" name="stage96_ecmascript" datamodel="ecmascript" initial="running">
+  <datamodel><data id="counter" expr="0"/><data id="result" expr="0"/></datamodel>
+  <state id="running">
+    <onentry><script>counter = 1; counter += 2; ++counter; result = counter * 2;</script></onentry>
+    <transition cond="counter === 4 &amp;&amp; result === 8" target="passed"/>
+  </state>
+  <final id="passed"/>
+</scxml>

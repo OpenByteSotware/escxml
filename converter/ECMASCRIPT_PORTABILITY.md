@@ -1,0 +1,24 @@
+# ECMAScript portability and limits (Stage 96)
+
+## Portable IR lowered now
+
+- Scalar integer/boolean arithmetic and comparisons; `===` and `!==` only when both operands are representable in the restricted scalar model.
+- Simple script statements: assignment, `+=`, `-=`, `*=`, `%=`, prefix/postfix `++` and `--`.
+- Ordered assignments become language-neutral executable nodes; expression trees are exported as `expression_ir`.
+- C90 output uses fixed `long data[]` storage, no heap, and no runtime script interpreter.
+
+## Not lowered: explicit diagnostic ESCX1296
+
+- Dynamic evaluation (`eval`), dynamic code loading, user-defined functions, closures, classes, prototypes, and module imports.
+- Object/array mutation, property access, strings, regular expressions, dynamic types, exceptions, loops, async functions, and arbitrary library calls.
+- Complex control flow and source-language side effects.
+
+These are **not impossible to implement in C, Go, or Python**. Full ECMAScript behavior needs a compatible runtime, object model, coercion rules, exceptions, GC or explicit memory management, and host APIs. Translating syntax alone does not preserve observable ECMAScript semantics. Some dynamic host functions require an external platform adapter. The converter rejects unimplemented behavior rather than claiming parity.
+
+## Known semantic boundaries
+
+- Only the bounded scalar subset is claimed. C `long` arithmetic differs from ECMAScript Number (IEEE-754 double); overflow, fractions, NaN, infinity, negative zero, and coercion are not equivalent.
+- Strict equality is valid for the supported scalar operands only; do not use object or mixed-type comparisons.
+- Script splitting is semicolon-based, not a full ECMAScript lexer. Complex syntax must be rejected.
+- `var`/`let` with initializer maps to an existing declared SCXML `<data>` variable, not lexical scope creation.
+- No W3C IRP test is marked PASS without importing and executing the official test.

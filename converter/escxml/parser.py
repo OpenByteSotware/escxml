@@ -37,6 +37,7 @@ class Parser:
         self.ids = {}
         self.data = []
         self.data_ids = {}
+        self.datamodel_type = None
         self.diagnostics = []
 
     def location(self, local):
@@ -54,6 +55,12 @@ class Parser:
         namespace, local = split_tag(element.tag)
         location = self.location(local)
         self.require_namespace(namespace, location)
+        if local == "script" and self.datamodel_type == "ecmascript":
+            from .ecmascript import lower_script
+            try:
+                return Executable("__script_group", {}, "", lower_script(element.text or "", location), location)
+            except ValueError as error:
+                self.diagnostics.append(Diagnostic("ESCX1296", str(error), location))
         return Executable(local, dict(sorted(element.attrib.items())), (element.text or "").strip(),
                           [self.executable(child) for child in list(element)], location)
 
@@ -145,6 +152,7 @@ class Parser:
         self.require_namespace(namespace, root_location)
         if root.get("version", "1.0") != "1.0":
             self.diagnostics.append(Diagnostic("ESCX1095", "SCXML version must be 1.0", root_location))
+        self.datamodel_type = (root.get("datamodel") or "").lower()
         states = []
         for child in list(root):
             child_local = split_tag(child.tag)[1]

@@ -10,6 +10,8 @@ class Expression:
 def _normalize(text):
     text=re.sub(r'\btrue\b','True',text,flags=re.I)
     text=re.sub(r'\bfalse\b','False',text,flags=re.I)
+    text=text.replace('===','==').replace('!==','!=')
+    text=text.replace('===','==').replace('!==','!=')
     text=text.replace('&&',' and ').replace('||',' or ')
     text=re.sub(r'!(?!=)', ' not ', text)
     return text.strip()

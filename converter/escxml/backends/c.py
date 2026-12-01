@@ -330,6 +330,7 @@ class CBackend(Backend):
                     lines.append(indent+'r=(int)ESCX_StateMachineRaiseInternal(m,(ESCX_BYTE_T)%dU,(void*)0); if(r!=(int)ESCX_STATUS_PROCESSED)return r;\n'%events[node.attributes['event']])
                 elif node.kind in ('assign','log'):
                     lines.append(callback_line(node,indent))
+                elif node.kind == '__script_group': lines.extend(emit_nodes(node.children,indent))
                 elif node.kind == 'if': lines.extend(emit_if(node,indent))
                 elif node.kind == 'send':
                     event=node.attributes.get('event'); delay=parse_delay(node.attributes.get('delay')); send_id=parse_unsigned(node.attributes.get('id') or node.attributes.get('sendid'))
@@ -483,6 +484,27 @@ set_target_properties(%s PROPERTIES C_STANDARD 90 C_STANDARD_REQUIRED YES C_EXTE
         operations=[]
         for key,index in sorted(operation_ids.items(),key=lambda item:item[1]):
             kind,attributes,text=key; operations.append({'id':index,'kind':kind,'attributes':dict(attributes),'text':text})
+        # Preserve a backend-independent expression tree for future Go/Python
+        # lowering. Python AST is an intermediate parser only, never executable.
+        import ast
+        def portable_expression(text):
+            try:
+                expression=parse_expression(text)
+            except (ValueError, SyntaxError):
+                return None
+            def tree(node):
+                if isinstance(node,ast.Constant): return {'kind':'literal','value':node.value}
+                if isinstance(node,ast.Name): return {'kind':'variable','name':node.id}
+                if isinstance(node,ast.Call): return {'kind':'In','state':node.args[0].value}
+                if isinstance(node,ast.UnaryOp): return {'kind':'unary','operator':type(node.op).__name__,'operand':tree(node.operand)}
+                if isinstance(node,ast.BinOp): return {'kind':'binary','operator':type(node.op).__name__,'left':tree(node.left),'right':tree(node.right)}
+                if isinstance(node,ast.BoolOp): return {'kind':'boolean','operator':type(node.op).__name__,'values':[tree(v) for v in node.values]}
+                if isinstance(node,ast.Compare): return {'kind':'compare','operators':[type(op).__name__ for op in node.ops],'values':[tree(node.left)]+[tree(v) for v in node.comparators]}
+                raise ValueError('unrepresentable expression')
+            return tree(expression.tree)
+        for operation in operations:
+            expression=operation['attributes'].get('expr')
+            if expression is not None: operation['expression_ir']=portable_expression(expression)
         lowered={'schema':'escxml.generated-ir','ir_version':2,'machine':safe,'datamodel':{'binding':machine.binding,'variables':[{'id':item.id,'expression':item.expression,'owner_state':item.owner_state} for item in machine.data]},'events':[{'id':index+1,'name':name,'parent_id':None if event_parent[index+1]=='ESCX_NO_EVENT' else int(event_parent[index+1]),'wildcard':name=='*'} for index,name in enumerate(event_names)],'operations':operations}
         (output/(safe+'_generated.ir.json')).write_text(json.dumps(lowered,indent=2,sort_keys=True)+'\n',encoding='utf-8')
         (output/'main.c').write_text(main_source,encoding='ascii')
