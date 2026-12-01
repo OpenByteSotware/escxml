@@ -8,11 +8,11 @@ assertion_id,test_id,spec_section,requirement,conformance,test_type,responsibili
 579,test579,3.10,history default executable ordering,mandatory,automatic,generator+runtime,MAPPED,stage42_history_validation_test.cpp|converter/tests/test_stage90.py,official IRP import and harness execution
 580,test580,3.10,history pseudo-state never active,mandatory,automatic,runtime,MAPPED,stage42_history_validation_test.cpp,history corpus
 388,test388,3.10,visited history restores stored configuration,mandatory,automatic,runtime,MAPPED,stage42_history_validation_test.cpp,history corpus
-396,test396,3.12,event name used for transition matching,mandatory,automatic,generator+runtime,MAPPED,stage14_event_matching_test.cpp|converter/tests/test_stage91.py,official IRP import and harness execution
-399,test399,3.12,event descriptor exact and prefix matching,mandatory,automatic,generator+runtime,MAPPED,stage14_event_matching_test.cpp|converter/tests/test_stage91.py,official IRP import and harness execution
+396,test396,3.12,event name used for transition matching,mandatory,automatic,generator+runtime,MAPPED,stage14_event_matching_test.cpp|converter/tests/test_stage91.py|converter/tests/test_stage92.py|converter/tests/test_stage93.py,official IRP import and harness execution
+399,test399,3.12,event descriptor exact and prefix matching,mandatory,automatic,generator+runtime,MAPPED,stage14_event_matching_test.cpp|converter/tests/test_stage91.py|converter/tests/test_stage92.py|converter/tests/test_stage93.py,official IRP import and harness execution
 401,test401,3.12,error events use internal queue,mandatory,automatic,runtime,MAPPED,stage34_error_event_context_test.cpp,error corpus
 402,test402,3.12,error events processed normally,mandatory,automatic,runtime,MAPPED,stage40_error_event_hardening_test.cpp,error corpus
-403,test403a|test403b|test403c,3.13,optimal enabled transition set,mandatory,automatic,runtime,MAPPED,stage12_conflict_resolution_test.cpp|stage47_conflict_map_semantic_validation_test.cpp|stage48_preemption_validation_test.cpp,IRP import
+403,test403a|test403b|test403c,3.13,optimal enabled transition set,mandatory,automatic,runtime,MAPPED,stage12_conflict_resolution_test.cpp|stage47_conflict_map_semantic_validation_test.cpp|stage48_preemption_validation_test.cpp|converter/tests/test_stage92.py|converter/tests/test_stage93.py,official IRP import and harness execution
 404,test404,3.13,exit all states before transition content,mandatory,automatic,runtime,MAPPED,stage11_global_microstep_test.cpp,IRP import
 405,test405,3.13,transition content in document order,mandatory,automatic,runtime,MAPPED,stage11_global_microstep_test.cpp,IRP import
 406,test406,3.13,entry set after transition content,mandatory,automatic,runtime,MAPPED,stage11_global_microstep_test.cpp,IRP import

@@ -61,7 +61,15 @@ class CBackend(Backend):
         def try_expression_c(text):
             try: return expression_c(text)
             except ValueError: return None
-        event_names=list(a.events)
+        # Stage 93: SCXML event descriptor "prefix.*" is a prefix match,
+        # not a literal event name. Normalize only descriptors, never raised
+        # or sent event names, before constructing the generated ROM tables.
+        def event_descriptor(name):
+            return name[:-2] if name.endswith('.*') else name
+        event_names=[]
+        for name in a.events:
+            normalized=event_descriptor(name)
+            if normalized not in event_names: event_names.append(normalized)
         def collect_events(nodes):
             for node in nodes:
                 if node.kind in ("raise", "send") and node.attributes.get("event") and node.attributes["event"] not in event_names: event_names.append(node.attributes["event"])
@@ -129,7 +137,7 @@ class CBackend(Backend):
         for i,t in enumerate(trans):
             descriptors=t.events if t.events else [None]
             for descriptor in descriptors:
-                key=(t.source_index,descriptor)
+                key=(t.source_index,event_descriptor(descriptor) if descriptor is not None else None)
                 if key not in selector_by_key:
                     selector_by_key[key]=len(selector_groups); selector_groups.append([])
                 selector_groups[selector_by_key[key]].append(i)

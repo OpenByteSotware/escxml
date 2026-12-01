@@ -66,3 +66,13 @@ Executable content on a history default transition is emitted as ANSI C90 and wi
 #### Stage 91 generated guard fallback
 
 Precomputed C90 selectors try document-ordered candidates on each state, then ancestor states, without runtime hierarchy searches.
+
+
+#### Stage 92 focused generated-C conformance
+
+`python3 -m unittest -v converter.tests.test_stage92` compiles and runs four generated ANSI C90 machines against the embedded runtime, checking selector priority, prefix/wildcard fallback, descendant preemption, and parallel nonconflicting targetless transitions.
+
+
+#### Stage 93 prefix wildcard matching
+
+`event="alarm.*"` is compiled to the `alarm` prefix descriptor and matches `alarm.network` and deeper descendants. This is a generator-time rewrite; the runtime still uses fixed indexed lookup. Test with `python3 -m unittest -v converter.tests.test_stage93`.
