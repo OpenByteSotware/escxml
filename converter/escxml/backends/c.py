@@ -138,38 +138,80 @@ class CBackend(Backend):
             if descriptor is None: eventless[source]=str(selector_id)
             else: slots[bases[source]+events[descriptor]]=str(selector_id)
         parent_state=[0]+[sid.get(state.parent,0) for state in flat]
-        fast_owners=[]; fast_slots=[]; fast_eventless=["ESCX_NO_SELECTOR"]*state_count
-        def effective_selector(state_id,event_id):
-            state=state_id
+        # Stage 91: compile the complete ordered guard-fallback chain at generation
+        # time. A failed descendant guard must not mask an enabled ancestor,
+        # event-prefix, or wildcard transition. The runtime still performs one
+        # indexed lookup and one generated selector call per active atomic state.
+        raw_slots=list(slots)
+        raw_eventless=list(eventless)
+        combined_by_candidates={tuple(group):index for index,group in enumerate(selector_groups)}
+        def combined_selector(candidates):
+            key=tuple(candidates)
+            if not key: return "ESCX_NO_SELECTOR"
+            if key not in combined_by_candidates:
+                combined_by_candidates[key]=len(selector_groups)
+                selector_groups.append(list(key))
+            return str(combined_by_candidates[key])
+        def event_candidates(state_id,event_id):
+            seen=set(); candidates=[]; state=state_id
             while state:
-                current=event_id
+                descriptors=[]; current=event_id
                 while current:
-                    value=slots[bases[state]+current]
-                    if value != "ESCX_NO_SELECTOR": return value
+                    descriptors.append(current)
                     parent=event_parent[current]
                     current=0 if parent == "ESCX_NO_EVENT" else int(parent)
-                if wildcard_event is not None:
-                    value=slots[bases[state]+wildcard_event]
-                    if value != "ESCX_NO_SELECTOR": return value
+                if wildcard_event is not None and wildcard_event not in descriptors:
+                    descriptors.append(wildcard_event)
+                # SCXML document order wins among descriptors on the same state.
+                local=[]
+                for descriptor in descriptors:
+                    value=raw_slots[bases[state]+descriptor]
+                    if value != "ESCX_NO_SELECTOR": local.extend(selector_groups[int(value)])
+                for transition_id in sorted(set(local),key=lambda tid:trans[tid].document_order):
+                    if transition_id not in seen:
+                        seen.add(transition_id); candidates.append(transition_id)
                 state=parent_state[state]
-            return "ESCX_NO_SELECTOR"
-        def effective_eventless(state_id):
-            state=state_id
+            return candidates
+        def eventless_candidates(state_id):
+            candidates=[]; state=state_id
             while state:
-                if eventless[state] != "ESCX_NO_SELECTOR": return eventless[state]
+                value=raw_eventless[state]
+                if value != "ESCX_NO_SELECTOR": candidates.extend(selector_groups[int(value)])
                 state=parent_state[state]
-            return "ESCX_NO_SELECTOR"
+            return candidates
+        fast_owners=[]; fast_slots=[]; fast_eventless=["ESCX_NO_SELECTOR"]*state_count
         for state in range(state_count):
             for event in range(event_count):
-                fast_owners.append(state); fast_slots.append(effective_selector(state,event))
-            fast_eventless[state]=effective_eventless(state)
+                value=combined_selector(event_candidates(state,event)) if state else "ESCX_NO_SELECTOR"
+                slots[bases[state]+event]=value
+                fast_owners.append(state); fast_slots.append(value)
+            if state:
+                eventless[state]=combined_selector(eventless_candidates(state))
+                fast_eventless[state]=eventless[state]
         # Conflict/preemption bit rows; include diagonal as required by generated semantic map.
         row_bytes=max(1,(len(trans)+7)//8); conflict=[]; preempt=[]
         for i in range(len(trans)):
             cb=[0]*row_bytes; pb=[0]*row_bytes
             cb[i//8]|=1<<(i&7)
             for j in a.conflict_rows[i]: cb[j//8]|=1<<(j&7)
-            for j in a.preemption_rows[i]: pb[j//8]|=1<<(j&7)
+            for j in range(len(trans)):
+                if i == j: continue
+                candidate=trans[i].source_index
+                existing=trans[j].source_index
+                if candidate != existing and a.states[candidate].id != a.states[existing].id:
+                    ancestors=set()
+                    cursor=candidate
+                    while cursor is not None:
+                        ancestors.add(cursor); cursor=a.states[cursor].parent_index
+                    if existing in ancestors: wins=True
+                    else:
+                        cursor=existing; existing_ancestors=set()
+                        while cursor is not None:
+                            existing_ancestors.add(cursor); cursor=a.states[cursor].parent_index
+                        wins=False if candidate in existing_ancestors else trans[i].document_order < trans[j].document_order
+                else:
+                    wins=trans[i].document_order < trans[j].document_order
+                if wins: pb[j//8]|=1<<(j&7)
             conflict.extend(cb); preempt.extend(pb)
         targets=[]; domains=[]
         for t in trans:
@@ -312,7 +354,9 @@ class CBackend(Backend):
         transition_rows=[]
         for i,t in enumerate(trans):
             typ='ESCX_TRANSITION_TARGETLESS' if not t.target_indices else ('ESCX_TRANSITION_INTERNAL' if t.declared_type=='internal' else 'ESCX_TRANSITION_EXTERNAL')
-            ex,en=transition_plan_ids[i]; transition_rows.append('{ %dU, %dU, 0, %s, %dU, %dU, %dU, %s }'%(ex,en,typ,t.source_index+1,flat[t.source_index].depth,t.document_order,transition_actions[i]))
+            ex,en=transition_plan_ids[i]
+            if not t.target_indices: ex=en='ESCX_NO_PLAN'
+            transition_rows.append('{ %s, %s, 0, %s, %dU, %dU, %dU, %s }'%(('%dU'%ex if isinstance(ex,int) else ex),('%dU'%en if isinstance(en,int) else en),typ,t.source_index+1,flat[t.source_index].depth,t.document_order,transition_actions[i]))
         out.append('static const ESCX_Transition %s_transitions[%d] = { %s };\n'%(safe,max(1,len(trans)),', '.join(transition_rows) if transition_rows else '{ ESCX_NO_PLAN, ESCX_NO_PLAN, 0, ESCX_TRANSITION_TARGETLESS, ESCX_NO_STATE, 0U, 0U, 0 }'))
         # State rows, including reserved state zero.
         rows=['{ 0,0,0, ESCX_NO_STATE,0U,0U,ESCX_NO_STATE,0U,0U,ESCX_STATE_ATOMIC,ESCX_NO_SELECTOR,ESCX_NO_EVENT,ESCX_NO_HISTORY_SLOT,ESCX_NO_PLAN,0,0,0,0,0,0,0,0U }']

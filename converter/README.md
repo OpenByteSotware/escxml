@@ -61,3 +61,8 @@ Explicit `<initial><transition>` executable content is lowered through the gener
 ##### Stage 90 history default executable content
 
 Executable content on a history default transition is emitted as ANSI C90 and wired to `ESCX_StateDescriptor.history_default_action`. The action executes only when the history slot has not been visited, before the generated default target plan is entered.
+
+
+#### Stage 91 generated guard fallback
+
+Precomputed C90 selectors try document-ordered candidates on each state, then ancestor states, without runtime hierarchy searches.

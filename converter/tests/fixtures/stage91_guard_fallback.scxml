@@ -1,0 +1,9 @@
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" name="stage91_guard_fallback" datamodel="escxml-c" initial="root">
+  <datamodel><data id="enabled" expr="0"/><data id="result" expr="0"/></datamodel>
+  <state id="root" initial="leaf">
+    <transition event="alarm" cond="enabled == 0"><assign location="result" expr="11"/></transition>
+    <state id="leaf">
+      <transition event="alarm.network" cond="enabled == 1"/>
+    </state>
+  </state>
+</scxml>
