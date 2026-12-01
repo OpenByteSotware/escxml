@@ -115,3 +115,14 @@ python converter\escxmlc.py converter\tests\fixtures\stage98_typed_numeric.scxml
 python converter\escxmlc.py converter\tests\fixtures\stage99_number.scxml --backend c --output generated --name stage99_number
 
 python converter\escxmlc.py converter\tests\fixtures\stage100_typed_comparisons.scxml --backend c --output generated --name stage100_typed_comparisons
+
+
+### v1.3.0 Stage 101 tagged ECMAScript values
+
+Generated ECMAScript contexts now contain fixed-storage `ESCX_Value values[]` tags alongside the numeric `data[]` compatibility view. Number and Boolean assignments preserve their runtime type. Strict and abstract comparisons involving variables use tagged helpers, so a Boolean variable is not strictly equal to Number 1 but is abstractly equal after coercion. No heap is used.
+
+```powershell
+python converter\escxmlc.py converter\tests\fixtures\stage101_tagged_values.scxml --backend c --output generated --name stage101_tagged_values
+cmake -S . -B build-vs -DESCX_BUILD_GENERATED=ON
+cmake --build build-vs --config Debug
+```

@@ -42,3 +42,8 @@ Generated IR now tags numeric literals as `Number` and ECMAScript datamodel vari
 ## Stage 100 typed comparisons
 
 Strict equality (`===`, `!==`) is retained as `Is`/`IsNot` in the language-neutral expression IR. Within the bounded numeric profile, Boolean literals and Boolean comparison results have a distinct static type, and strict Boolean-vs-Number equality is false. Abstract equality coerces Boolean to Number. Variables remain numeric double storage: assigning Boolean values does not retain dynamic type identity. Strings, undefined, null, objects, coercion through ToPrimitive, and arbitrary ECMAScript expressions are not supported.
+
+
+## Stage 101 tagged values
+
+The C backend adds fixed-storage `ESCX_Value` tags for Number, Boolean, Null and Undefined. Stage 101 generation actively preserves Number and Boolean tags and uses tagged strict/abstract equality for variable-vs-literal comparisons. The parallel `double data[]` field remains as a compatibility/numeric execution view. Null/Undefined constructors and equality helpers exist, but source lowering for those literals and Strings is not yet complete. Objects, arrays, dynamic properties and garbage collection remain unsupported.

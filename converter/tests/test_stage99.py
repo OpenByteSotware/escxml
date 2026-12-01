@@ -10,7 +10,7 @@ class Stage99Tests(unittest.TestCase):
   with tempfile.TemporaryDirectory() as d:
    out=Path(d)/'generated';get('c').emit(parse_file(ROOT/'tests/fixtures/stage99_number.scxml'),out,Options());g=out/'stage99_number'
    code=(g/'stage99_number_machine.c').read_text();self.assertIn('ESCX_NumberRemainder',code);self.assertIn('ESCX_NumberDivide',code)
-   ir=json.loads((g/'stage99_number_generated.ir.json').read_text());self.assertEqual('Number',ir['datamodel']['value_type'])
+   ir=json.loads((g/'stage99_number_generated.ir.json').read_text());self.assertEqual('TaggedValue',ir['datamodel']['value_type'])
    runner=Path(d)/'runner.c';runner.write_text('''#include "stage99_number_machine.h"
 int main(void){ESCX_StateMachine m;stage99_number_Storage s;stage99_number_Context c;ESCX_ProcessStatus r;c.user_context=0;c.condition=0;c.execute=0;r=stage99_number_initialize(&m,&s,&c);if(r!=ESCX_STATUS_PROCESSED)return 1;r=ESCX_StateMachineStart(&m);if(r!=ESCX_STATUS_PROCESSED)return 2;if(c.data[0]!=3.5)return 3;if(c.data[1]!=1.0)return 4;if(c.data[2]!=-1.0)return 5;if(c.data[3]==c.data[3])return 6;return 0;}
 ''')

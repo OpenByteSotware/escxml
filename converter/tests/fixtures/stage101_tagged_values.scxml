@@ -1,0 +1,4 @@
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" name="stage101_tagged_values" datamodel="ecmascript" initial="running">
+  <datamodel><data id="number" expr="1"/><data id="flag" expr="false"/><data id="result" expr="0"/></datamodel>
+  <state id="running"><onentry><script>flag = true; result = (flag === true) * 10 + (flag === 1) * 100 + (flag == 1);</script></onentry></state>
+</scxml>
