@@ -314,11 +314,11 @@ class CBackend(Backend):
             ex,en=transition_plan_ids[i]; transition_rows.append('{ %dU, %dU, 0, %s, %dU, %dU, %dU, %s }'%(ex,en,typ,t.source_index+1,flat[t.source_index].depth,t.document_order,transition_actions[i]))
         out.append('static const ESCX_Transition %s_transitions[%d] = { %s };\n'%(safe,max(1,len(trans)),', '.join(transition_rows) if transition_rows else '{ ESCX_NO_PLAN, ESCX_NO_PLAN, 0, ESCX_TRANSITION_TARGETLESS, ESCX_NO_STATE, 0U, 0U, 0 }'))
         # State rows, including reserved state zero.
-        rows=['{ 0,0,0, ESCX_NO_STATE,0U,0U,ESCX_NO_STATE,0U,0U,ESCX_STATE_ATOMIC,ESCX_NO_SELECTOR,ESCX_NO_EVENT,ESCX_NO_HISTORY_SLOT,ESCX_NO_PLAN,0,0,0,0,0,0,0,ESCX_NO_PLAN }']
+        rows=['{ 0,0,0, ESCX_NO_STATE,0U,0U,ESCX_NO_STATE,0U,0U,ESCX_STATE_ATOMIC,ESCX_NO_SELECTOR,ESCX_NO_EVENT,ESCX_NO_HISTORY_SLOT,ESCX_NO_PLAN,0,0,0,0,0,0,0,0U }']
         for i,st in enumerate(flat):
             kind=('ESCX_STATE_COMPOUND' if st.kind=='state' and st.states else state_type(st.kind,st.history_type)); initial_child=sid[st.initial[0]] if st.initial else (sid[st.states[0].id] if st.states and st.kind!='parallel' else 0)
             hslot=history_slot.get(i,'ESCX_NO_HISTORY_SLOT'); hplan=str(history_default_plans[i]) if i in history_default_plans else 'ESCX_NO_PLAN'
-            rows.append('{ 0,0,0, %dU,%dU,%dU,%dU,%dU,%dU,%s,%s,ESCX_NO_EVENT,%s,%s,%s,%s,0,%s,0,%s,0,ESCX_NO_PLAN }'%(sid.get(st.parent,0),child_first[i],child_count[i],initial_child,st.depth,st.order,kind,eventless[i+1],str(hslot),hplan,state_entry_actions[i],state_exit_actions[i],data_init_actions[i],initial_actions[i]))
+            rows.append('{ 0,0,0, %dU,%dU,%dU,%dU,%dU,%dU,%s,%s,ESCX_NO_EVENT,%s,%s,%s,%s,0,%s,0,%s,0,0U }'%(sid.get(st.parent,0),child_first[i],child_count[i],initial_child,st.depth,st.order,kind,eventless[i+1],str(hslot),hplan,state_entry_actions[i],state_exit_actions[i],data_init_actions[i],initial_actions[i]))
         out.append('static const ESCX_StateDescriptor %s_states[%d] = {\n %s\n};\n'%(safe,state_count,',\n '.join(rows)))
         out.append(c_array('ESCX_UINT16_T',safe+'_state_base',[str(x) for x in bases]))
         out.append(c_array('ESCX_BYTE_T',safe+'_slot_owner',[str(x) for x in owners]))
