@@ -553,7 +553,7 @@ static ESCX_BOOL_T EntryPlanStateClosure(const ESCX_StateMachine* m, ESCX_UINT16
 	if (type != ESCX_STATE_COMPOUND)return ESCX_FALSE; if (count == 0U) {
 		initial_plan = InitialEntryPlan(m, state); if (initial_plan != ESCX_NO_PLAN)return EntryPlanContainsPlan(m, pid, initial_plan); child = Initial(m, state); if ((child == ESCX_NO_STATE) || (EntryPlanContainsState(m, pid, child) == ESCX_FALSE))return ESCX_FALSE; return EntryPlanStateClosure(m, pid, child, (ESCX_BYTE_T)(depth + 1U));
 	} if ((ESCX_UINT16_T)(first + count) > m->definition->child_count)return ESCX_FALSE; represented = 0U; selected = ESCX_NO_STATE; for (i = 0U; i < count; ++i) {
-		child = ESCX_ROM_READ_U8(&m->definition->children[first + i]); if ((Type(m, child) == ESCX_STATE_HISTORY_SHALLOW) || (Type(m, child) == ESCX_STATE_HISTORY_DEEP))continue; if ((EntryPlanContainsState(m, pid, child) != ESCX_FALSE) || (EntryPlanContainsDescendantOf(m, pid, child) != ESCX_FALSE)) {
+		child = ESCX_ROM_READ_U8(&m->definition->children[first + i]); if ((Type(m, child) == ESCX_STATE_HISTORY_SHALLOW) || (Type(m, child) == ESCX_STATE_HISTORY_DEEP)) { if (EntryPlanContainsState(m, pid, child) != ESCX_FALSE)return ESCX_TRUE; continue; } if ((EntryPlanContainsState(m, pid, child) != ESCX_FALSE) || (EntryPlanContainsDescendantOf(m, pid, child) != ESCX_FALSE)) {
 			selected = child; ++represented;
 		}
 	}
@@ -909,7 +909,7 @@ static ESCX_ProcessStatus CaptureHistoriesForExitPlan(ESCX_StateMachine* m, ESCX
 	const ESCX_StatePlan* p; ESCX_UINT16_T first, i; ESCX_BYTE_T count, state, type; if (pid == ESCX_NO_PLAN)return ESCX_STATUS_PROCESSED;
 	if (pid >= m->definition->plan_count)return ESCX_STATUS_INVALID_ARGUMENT;
 	p = &m->definition->plans[pid]; first = ESCX_ROM_READ_U16(&p->first_state); count = ESCX_ROM_READ_U8(&p->state_count); for (i = 0U; i < count; ++i) {
-		state = ESCX_ROM_READ_U8(&m->definition->plan_states[first + i]); type = Type(m, state); if ((type == ESCX_STATE_COMPOUND) || (type == ESCX_STATE_PARALLEL)) {
+		state = ESCX_ROM_READ_U8(&m->definition->plan_states[first + i]); type = Type(m, state); if ((IsActive(m, state) != ESCX_FALSE) && ((type == ESCX_STATE_COMPOUND) || (type == ESCX_STATE_PARALLEL))) {
 			ESCX_ProcessStatus r; r = CaptureHistoriesForOwner(m, state); if (r != ESCX_STATUS_PROCESSED)return r;
 		}
 	}return ESCX_STATUS_PROCESSED;

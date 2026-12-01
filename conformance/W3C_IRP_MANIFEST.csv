@@ -5,7 +5,7 @@ assertion_id,test_id,spec_section,requirement,conformance,test_type,responsibili
 372,test372,3.7,done.state after final onentry,mandatory,automatic,runtime,MAPPED,stage18_donedata_test.cpp,completion corpus
 570,test570,3.7,parallel done.state propagation,mandatory,automatic,runtime,MAPPED,stage19_completion_latch_test.cpp,completion corpus
 387,test387,3.10,unvisited history uses default configuration,mandatory,automatic,runtime,MAPPED,stage35_ordered_history_map_test.cpp,history corpus
-579,test579,3.10,history default executable ordering,mandatory,automatic,runtime,MAPPED,stage42_history_validation_test.cpp,history corpus
+579,test579,3.10,history default executable ordering,mandatory,automatic,generator+runtime,MAPPED,stage42_history_validation_test.cpp|converter/tests/test_stage90.py,official IRP import and harness execution
 580,test580,3.10,history pseudo-state never active,mandatory,automatic,runtime,MAPPED,stage42_history_validation_test.cpp,history corpus
 388,test388,3.10,visited history restores stored configuration,mandatory,automatic,runtime,MAPPED,stage42_history_validation_test.cpp,history corpus
 396,test396,3.12,event name used for transition matching,mandatory,automatic,generator+runtime,MAPPED,stage14_event_matching_test.cpp,IRP import

@@ -1,0 +1,10 @@
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" name="stage90_history_default_content" datamodel="escxml-c" binding="early" initial="outside">
+  <datamodel><data id="value" expr="0"/></datamodel>
+  <state id="outside"><transition event="go" target="remember"/></state>
+  <state id="owner" initial="child">
+    <history id="remember" type="shallow">
+      <transition target="child"><assign location="value" expr="value + 1"/></transition>
+    </history>
+    <state id="child"/>
+  </state>
+</scxml>

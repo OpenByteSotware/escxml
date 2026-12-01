@@ -115,7 +115,7 @@ class CBackend(Backend):
         histories=[(i,s) for i,s in enumerate(flat) if s.kind=="history"]
         history_slot={i:n for n,(i,_) in enumerate(histories)}; history_states=[]; history_first=[]; history_counts=[]
         for i,st in histories:
-            owner=sid.get(st.parent,0)-1; owner_id=flat[owner].id if owner>=0 else None; relevant=[j+1 for j,x in enumerate(flat) if owner>=0 and j!=owner and (x.parent==owner_id or any(y.id==x.parent and (y.id==owner_id or y.parent==owner_id) for y in flat))]
+            owner=sid.get(st.parent,0)-1; owner_id=flat[owner].id if owner>=0 else None; relevant=[j+1 for j,x in enumerate(flat) if owner>=0 and j!=owner and x.kind!='history' and (x.parent==owner_id or any(y.id==x.parent and (y.id==owner_id or y.parent==owner_id) for y in flat))]
             history_first.append(len(history_states)); history_counts.append(len(relevant)); history_states.extend(relevant)
         # Dispatch table laid out densely by state and event.
         slot_count=state_count*event_count; bases=[i*event_count for i in range(state_count)]; owners=[]; slots=[]
@@ -283,6 +283,7 @@ class CBackend(Backend):
         transition_actions=[emit_content_function('%s_transition_action_%d'%(safe,i),t.executable) for i,t in enumerate(trans_model)]
         state_entry_actions=[emit_content_function('%s_state_entry_%d'%(safe,i),st.onentry) for i,st in enumerate(flat)]
         initial_actions=[emit_content_function('%s_initial_action_%d'%(safe,i),st.initial_transition.transition.executable if st.initial_transition else []) for i,st in enumerate(flat)]
+        history_default_actions=[emit_content_function('%s_history_default_action_%d'%(safe,i),st.transitions[0].executable if st.kind=='history' and st.transitions else []) for i,st in enumerate(flat)]
         state_exit_actions=[emit_content_function('%s_state_exit_%d'%(safe,i),st.onexit) for i,st in enumerate(flat)]
         builtin_lines=['static int %s_builtin_execute(ESCX_StateMachine* m, ESCX_UINT16_T operation, void* user) { %s_Context* ctx; (void)user; if((m==(ESCX_StateMachine*)0)||(m->instance==(void*)0))return (int)ESCX_STATUS_CALLBACK_FAILED; ctx=(%s_Context*)m->instance; switch(operation){\n'%(safe,safe,safe)]
         for key,oid in sorted(operation_ids.items(),key=lambda item:item[1]):
@@ -318,7 +319,7 @@ class CBackend(Backend):
         for i,st in enumerate(flat):
             kind=('ESCX_STATE_COMPOUND' if st.kind=='state' and st.states else state_type(st.kind,st.history_type)); initial_child=sid[st.initial[0]] if st.initial else (sid[st.states[0].id] if st.states and st.kind!='parallel' else 0)
             hslot=history_slot.get(i,'ESCX_NO_HISTORY_SLOT'); hplan=str(history_default_plans[i]) if i in history_default_plans else 'ESCX_NO_PLAN'
-            rows.append('{ 0,0,0, %dU,%dU,%dU,%dU,%dU,%dU,%s,%s,ESCX_NO_EVENT,%s,%s,%s,%s,0,%s,0,%s,0,0U }'%(sid.get(st.parent,0),child_first[i],child_count[i],initial_child,st.depth,st.order,kind,eventless[i+1],str(hslot),hplan,state_entry_actions[i],state_exit_actions[i],data_init_actions[i],initial_actions[i]))
+            rows.append('{ 0,0,0, %dU,%dU,%dU,%dU,%dU,%dU,%s,%s,ESCX_NO_EVENT,%s,%s,%s,%s,0,%s,0,%s,%s,0U }'%(sid.get(st.parent,0),child_first[i],child_count[i],initial_child,st.depth,st.order,kind,eventless[i+1],str(hslot),hplan,state_entry_actions[i],state_exit_actions[i],data_init_actions[i],initial_actions[i],history_default_actions[i]))
         out.append('static const ESCX_StateDescriptor %s_states[%d] = {\n %s\n};\n'%(safe,state_count,',\n '.join(rows)))
         out.append(c_array('ESCX_UINT16_T',safe+'_state_base',[str(x) for x in bases]))
         out.append(c_array('ESCX_BYTE_T',safe+'_slot_owner',[str(x) for x in owners]))

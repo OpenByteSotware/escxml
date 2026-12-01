@@ -56,3 +56,8 @@ Dotted event descriptors are closed over their prefix hierarchy. For example, `e
 #### Stage 89 initial transition executable content
 
 Explicit `<initial><transition>` executable content is lowered through the generated C90 action path and wired to the runtime state descriptor.
+
+
+##### Stage 90 history default executable content
+
+Executable content on a history default transition is emitted as ANSI C90 and wired to `ESCX_StateDescriptor.history_default_action`. The action executes only when the history slot has not been visited, before the generated default target plan is entered.
