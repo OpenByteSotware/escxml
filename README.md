@@ -114,39 +114,4 @@ python converter\escxmlc.py converter\tests\fixtures\stage98_typed_numeric.scxml
 
 python converter\escxmlc.py converter\tests\fixtures\stage99_number.scxml --backend c --output generated --name stage99_number
 
-
-### v0.94.1 Stage 92 transition-selection conformance coverage
-
-Added four native generated-C90 conformance regressions for source-state priority, document order across event descriptors, failed-guard prefix fallback, and simultaneous nonconflicting transitions in parallel regions. All run with strict O(1) metadata configured. These are local semantic tests, not imported official W3C IRP PASS verdicts.
-
-
-### v0.95.0 Stage 93: SCXML prefix wildcard event descriptors
-
-The C backend normalizes transition descriptors ending in `.*` into their prefix event key before generating fixed ROM lookup tables. Raised and sent event names are not normalized. Tests compile/link/run strict C90 machines for matching, unrelated events, and guard fallback to `*`. Official W3C IRP status remains MAPPED pending imported test execution.
-
-
-### v0.96.0 Stage 94 semantic validation
-
-The front end rejects unsupported invoke, donedata, foreach, and script semantics instead of silently dropping them. It validates SCXML version, single-target initial configurations, direct-child initial targets, and history defaults. Generate a standalone C90 machine and main.c with:
-
-```powershell
-python converter\escxmlc.py converter\tests\fixtures\stage94_semantic_validation.scxml --backend c --output generated --name stage94_semantic_validation
-cmake -S . -B build-vs -DESCX_BUILD_GENERATED=ON
-cmake --build build-vs --config Debug
-.\build-vs\generated\stage94_semantic_validation\Debug\stage94_semantic_validation.exe
-```
-
-This is fail-closed validation, not implementation of rejected features. Official W3C IRP dispositions remain unchanged.
-
-
-### v0.97.0 Stage 95: generated C ABI bounds validation
-
-The C backend now rejects state/event counts, 8-bit transition document-order overflow, 16-bit plan/selector counts, oversized plans and history maps before emitting truncated runtime metadata. The positive `converter/tests/fixtures/stage95_limits.scxml` generates a standalone ANSI C90 `main.c`.
-
-```powershell
-python converter\escxmlc.py converter\tests\fixtures\stage95_limits.scxml --backend c --output generated --name stage95_limits
-cmake -S . -B build-vs -DESCX_BUILD_GENERATED=ON
-cmake --build build-vs --config Debug
-```
-
-This is local generator validation, not an official W3C IRP PASS.
+python converter\escxmlc.py converter\tests\fixtures\stage100_typed_comparisons.scxml --backend c --output generated --name stage100_typed_comparisons

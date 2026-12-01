@@ -1,0 +1,6 @@
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" name="stage100_typed_comparisons" datamodel="ecmascript" initial="running">
+  <datamodel><data id="result" expr="0"/><data id="number" expr="1"/><data id="nan" expr="0 / 0"/></datamodel>
+  <state id="running">
+    <onentry><script>result = (true == 1) + (true === 1) * 10 + (false == 0) * 100 + (false !== 0) * 1000 + (number === 1) * 10000 + (nan != nan) * 100000;</script></onentry>
+  </state>
+</scxml>

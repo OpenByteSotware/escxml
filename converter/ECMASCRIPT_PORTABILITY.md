@@ -37,3 +37,8 @@ Generated IR now tags numeric literals as `Number` and ECMAScript datamodel vari
 ## Stage 99 Number operations
 
 `/` uses a generated binary64-aware helper for division by zero and NaN; `%` uses C90 `fmod` (truncation-toward-zero, unlike Python `%`). The generated CMake target links `m` on non-MSVC systems. Full ECMAScript Number behavior remains unproven for signaling NaNs, host floating-point traps, mixed-type coercion, precision edge cases, and platforms without binary64. This stage does not claim official W3C IRP PASS.
+
+
+## Stage 100 typed comparisons
+
+Strict equality (`===`, `!==`) is retained as `Is`/`IsNot` in the language-neutral expression IR. Within the bounded numeric profile, Boolean literals and Boolean comparison results have a distinct static type, and strict Boolean-vs-Number equality is false. Abstract equality coerces Boolean to Number. Variables remain numeric double storage: assigning Boolean values does not retain dynamic type identity. Strings, undefined, null, objects, coercion through ToPrimitive, and arbitrary ECMAScript expressions are not supported.

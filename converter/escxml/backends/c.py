@@ -62,8 +62,17 @@ class CBackend(Backend):
                         raise ValueError('ESCX1399: // is not an ECMAScript numeric operator')
                     return '(%s %s %s)'%(emit(node.left),ops[type(node.op)],emit(node.right))
                 if isinstance(node,ast.Compare):
-                    ops={ast.Eq:'==',ast.NotEq:'!=',ast.Lt:'<',ast.LtE:'<=',ast.Gt:'>',ast.GtE:'>='}; parts=[];left=node.left
-                    for op,right in zip(node.ops,node.comparators): parts.append('(%s %s %s)'%(emit(left),ops[type(op)],emit(right)));left=right
+                    ops={ast.Eq:'==',ast.NotEq:'!=',ast.Is:'==',ast.IsNot:'!=',ast.Lt:'<',ast.LtE:'<=',ast.Gt:'>',ast.GtE:'>='}; parts=[];left=node.left
+                    def value_type(n):
+                        if isinstance(n,ast.Constant): return 'Boolean' if isinstance(n.value,bool) else 'Number'
+                        if isinstance(n,(ast.Compare,ast.BoolOp)) or (isinstance(n,ast.UnaryOp) and isinstance(n.op,ast.Not)) or isinstance(n,ast.Call): return 'Boolean'
+                        return 'Number'
+                    for op,right in zip(node.ops,node.comparators):
+                        if ecma and isinstance(op,(ast.Is,ast.IsNot)) and value_type(left)!=value_type(right):
+                            parts.append('(0)' if isinstance(op,ast.Is) else '(1)')
+                        else:
+                            parts.append('(%s %s %s)'%(emit(left),ops[type(op)],emit(right)))
+                        left=right
                     return '('+' && '.join(parts)+')'
                 raise ValueError('unsupported expression')
             return emit(expression.tree)
