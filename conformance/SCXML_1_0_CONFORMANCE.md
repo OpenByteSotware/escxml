@@ -136,3 +136,8 @@ The ECMAScript-visible `_sessionid` and `_name` values are immutable generated S
 ########### Stage 122 assertion 330
 
 Generated adapters expose every SCXML Event field through the bounded tagged-value model: name, type, sendid, origin, origintype, invokeid, and data. A self-checking internal raised-event fixture validates exact name, `internal` type, SCXML event-processor origin type, and Undefined optional metadata. Generated ROM maps event IDs directly to UTF-16 names; fixed context buffers format present numeric send/invoke identifiers as Strings. No heap allocation or event-dispatch scan is introduced.
+
+
+############ Stage 123 assertions 279 and 280
+
+Self-checking generated C90 adapters verify early and late datamodel binding. The early adapter reads data owned by an unentered state from the initial state's onentry. The late adapter proves the same value is Undefined before entry, initialized before onentry, and not reinitialized on re-entry. Fixed initialization bits provide once-per-session behavior with no allocation or event-loop search. Assertions remain MAPPED pending official W3C artifact import.

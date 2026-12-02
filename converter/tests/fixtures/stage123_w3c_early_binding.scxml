@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" name="stage123_w3c_early_binding" datamodel="ecmascript" binding="early" initial="check">
+  <datamodel><data id="rootValue" expr="279"/><data id="result" expr="0"/></datamodel>
+  <state id="check">
+    <onentry><assign location="result" expr="futureValue"/></onentry>
+    <transition cond="rootValue === 279 &amp;&amp; futureValue === 280 &amp;&amp; result === 280" target="pass"/>
+    <transition target="fail"/>
+  </state>
+  <state id="future"><datamodel><data id="futureValue" expr="rootValue + 1"/></datamodel></state>
+  <final id="pass"/><final id="fail"/>
+</scxml>

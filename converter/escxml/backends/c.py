@@ -227,7 +227,7 @@ class CBackend(Backend):
             if isinstance(node,ast.Constant) and node.value is None: return 'ESCX_ValueUndefined()'
             if isinstance(node,ast.Name) and node.id=='ESCX_NULL': return 'ESCX_ValueNull()'
             if isinstance(node,ast.Name) and node.id in data_index:
-                if destination_index is not None: return 'ESCX_ValueStringCopy(%s,ESCX_VALUE_STRING_CAPACITY,%s->values[%dU])'%(destination,context_name,data_index[node.id])
+                if destination_index is not None: return 'ESCX_ValueAssign(%s,ESCX_VALUE_STRING_CAPACITY,%s->values[%dU])'%(destination,context_name,data_index[node.id])
                 return '%s->values[%dU]'%(context_name,data_index[node.id])
             is_boolean=isinstance(node,(ast.Compare,ast.BoolOp)) or (isinstance(node,ast.UnaryOp) and isinstance(node.op,ast.Not)) or (isinstance(node,ast.Call) and isinstance(node.func,ast.Name) and node.func.id=='In') or (isinstance(node,ast.Constant) and isinstance(node.value,bool))
             rendered=expression_c(text)

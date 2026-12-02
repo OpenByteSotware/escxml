@@ -138,3 +138,8 @@ Generated standalone machines bind a fixed SCXML/internal I/O processor descript
 ################ Stage 122 bounded `_event` metadata
 
 Generated ECMAScript guards can read all seven SCXML Event fields. Name/type/origintype are immutable generated Strings, sendid/invokeid are fixed-buffer decimal Strings when present, and absent origin or identifiers are Undefined. Event data retains its tagged payload.
+
+
+################# Stage 123 W3C datamodel binding
+
+Generated adapters cover assertions 279 and 280. Early binding initializes state-local data for the complete document before first onentry. Late binding leaves unentered state-local data Undefined, initializes it immediately before the state first becomes active, and retains mutations across later re-entry in the same interpreter session. Tagged variable-to-variable assignment now preserves Number, Boolean, Null, and Undefined tags while copying String values into destination-owned fixed storage.
