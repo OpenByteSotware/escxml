@@ -79,3 +79,8 @@ Priority for Stage 45+:
 5. Keep generator/datamodel-only requirements clearly separated from embedded-runtime gaps.
 
 Performance rule: conformance metadata must remain build/test-time or generated ROM metadata. No Stage 44 facility introduces runtime string searches, XML parsing, heap use, or whole-machine scans into normal event dispatch.
+
+
+### Stage 111 W3C assertion 310 adapter
+
+A focused embedded-profile adapter compiles and executes the mandatory W3C 5.9 `In()` assertion against nested active states and inactive final states. It uses generated direct state IDs and `ESCX_StateMachineIsInState`, preserving constant-time bitset lookup. The manifest deliberately remains MAPPED until the official `test310.txml` artifact is vendored with provenance and transformed end to end. Stage 111 also repairs the Stage 110 fixture's XML entity and multiline expression grouping.

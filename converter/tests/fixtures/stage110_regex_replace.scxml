@@ -17,10 +17,10 @@
         first = text.replace(/c.t/, 'X');
         all = text.replace(/c.t/gi, 'X');
         whole = text.replace(/^cat/, '[$&amp;]');
-        result =
+        result = (
             (first === 'X CAT cot') +
             (all === 'X X X') * 10 +
-            (whole === '[cat] CAT cot') * 100;
+            (whole === '[cat] CAT cot') * 100);
       </script>
     </onentry>
   </state>

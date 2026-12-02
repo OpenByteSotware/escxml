@@ -1,0 +1,13 @@
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" name="stage111_w3c_test310" datamodel="ecmascript" initial="outer">
+  <datamodel><data id="result" expr="0"/></datamodel>
+  <state id="outer" initial="inner">
+    <state id="inner">
+      <transition cond="In('outer') &amp;&amp; In('inner') &amp;&amp; !In('pass') &amp;&amp; !In('fail')" target="pass">
+        <assign location="result" expr="310"/>
+      </transition>
+      <transition target="fail"/>
+    </state>
+  </state>
+  <final id="pass"/>
+  <final id="fail"/>
+</scxml>

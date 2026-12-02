@@ -34,7 +34,7 @@ assertion_id,test_id,spec_section,requirement,conformance,test_type,responsibili
 279,test279,5.3,early binding initializes at document initialization,mandatory,automatic,generator+runtime,MAPPED,stage17_datamodel_binding_test.cpp,IRP import
 280,test280,5.3,late binding initializes before first onentry,mandatory,automatic,generator+runtime,MAPPED,stage17_datamodel_binding_test.cpp,IRP import
 294,test294,5.5,done event carries donedata,mandatory,automatic,generator+runtime,MAPPED,stage18_donedata_test.cpp,completion corpus
-310,test310,5.9,In predicate reports active state,mandatory,automatic,runtime,MAPPED,StateMachineIsInState,IRP import
+310,test310,5.9,In predicate reports active state,mandatory,automatic,generator+runtime,MAPPED,StateMachineIsInState|converter/tests/test_stage111.py,Vendor official W3C template before PASS
 318,test318,5.10,event variable bound while event processed,mandatory,automatic,runtime,MAPPED,stage13_event_descriptor_test.cpp|stage37_current_event_scoping_test.cpp,IRP import
 319,test319,5.10,event variable unbound at initialization,mandatory,automatic,runtime,MAPPED,stage37_current_event_scoping_test.cpp,IRP import
 321,test321,5.10,session id bound at load time,mandatory,automatic,generator+runtime,MAPPED,stage29_system_context_test.cpp,IRP import
