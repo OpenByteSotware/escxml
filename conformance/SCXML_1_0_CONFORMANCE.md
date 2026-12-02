@@ -104,3 +104,8 @@ Generated compound and parallel descriptors carry interned `done.state.<id>` eve
 ##### Stage 117 assertion 570
 
 The generator recursively marks completion-capable compound and parallel states. For a parallel, every non-history region must be completion-capable before `done.state.<parallel-id>` is interned and assigned to its descriptor. Runtime completion counters publish the parallel event only after all required regions are complete. No runtime hierarchy or string search is added.
+
+
+##### Stage 118 assertion 294
+
+A bounded generator adapter carries a context-owned tagged value from final-state donedata into the generated `done.state` event. The payload is evaluated after final onentry, has stable machine-context lifetime, and uses the existing fixed internal queue. No copying, heap allocation, runtime expression parsing, or state lookup is introduced.

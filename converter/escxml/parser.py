@@ -108,6 +108,7 @@ class Parser:
         transitions = []
         onentry, onexit = [], []
         initial_node = None
+        done_data_expression = None
         for child in list(element):
             child_ns, child_local = split_tag(child.tag)
             if child_local in STATE_TAGS:
@@ -127,7 +128,15 @@ class Parser:
                     initial_node = Initial(self.transition(nodes[0]), iloc)
             elif child_local == "datamodel":
                 self.datamodel(child, state_id)
-            elif child_local in ("invoke", "donedata"):
+            elif child_local == "donedata":
+                dloc = self.location("donedata")
+                content = [node for node in list(child) if split_tag(node.tag)[1] == "content"]
+                params = [node for node in list(child) if split_tag(node.tag)[1] == "param"]
+                if local != "final" or len(content) != 1 or params or content[0].get("expr") is None or list(content[0]):
+                    self.diagnostics.append(Diagnostic("ESCX2294", "bounded donedata requires one empty content element with expr on a final state", dloc))
+                else:
+                    done_data_expression = content[0].get("expr")
+            elif child_local == "invoke":
                 self.diagnostics.append(Diagnostic("ESCX1094", "unsupported SCXML element '%s': semantics would be discarded" % child_local, self.location(child_local)))
             else:
                 self.diagnostics.append(Diagnostic("ESCX1004", "unsupported element '%s' in state" % child_local, self.location(child_local)))
@@ -137,7 +146,7 @@ class Parser:
             initial = list(initial_node.transition.targets)
         history_type = element.get("type", "shallow") if local == "history" else None
         return State(state_id, generated, local, order, depth, parent, initial, history_type, children, transitions,
-                     onentry, onexit, initial_node, location)
+                     onentry, onexit, initial_node, done_data_expression, location)
 
     def parse(self):
         try:

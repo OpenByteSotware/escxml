@@ -106,3 +106,8 @@ The C backend interns `done.state.<id>` and configures the owning compound or pa
 ######### Stage 117 parallel done.state generation
 
 Parallel completion events are generated only when all non-history regions can complete, providing the ROM descriptor needed by the fixed runtime completion counters.
+
+
+########## Stage 118 bounded donedata
+
+Final states may use `<donedata><content expr="variable"/></donedata>` in the ECMAScript tagged-value profile. The generated callback publishes a stable pointer to the context-owned `ESCX_Value`; unsupported donedata shapes fail with ESCX2294.

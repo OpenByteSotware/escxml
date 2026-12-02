@@ -15,7 +15,7 @@ class Stage94Tests(unittest.TestCase):
  def test_reject_ignored_invoke(self):
   self.rejected(doc('<state id="s"><invoke type="scxml" src="child.scxml"/></state>'),'ESCX1094')
  def test_reject_ignored_donedata(self):
-  self.rejected(doc('<final id="f"><donedata><content expr="42"/></donedata></final>'),'ESCX1094')
+  self.rejected(doc('<final id="f"><donedata><param name="x" expr="42"/></donedata></final>'),'ESCX2294')
  def test_reject_foreach(self):
   self.rejected(doc('<state id="s"><onentry><foreach array="xs" item="x"/></onentry></state>'),'ESCX1094')
  def test_reject_root_script(self):

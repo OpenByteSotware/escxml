@@ -33,7 +33,7 @@ assertion_id,test_id,spec_section,requirement,conformance,test_type,responsibili
 159,test159,4.9,error stops remaining executable block,mandatory,automatic,generator+runtime,MAPPED,stage28_executable_content_test.cpp|converter/tests/test_stage114.py,Vendor official W3C template before PASS
 279,test279,5.3,early binding initializes at document initialization,mandatory,automatic,generator+runtime,MAPPED,stage17_datamodel_binding_test.cpp,IRP import
 280,test280,5.3,late binding initializes before first onentry,mandatory,automatic,generator+runtime,MAPPED,stage17_datamodel_binding_test.cpp,IRP import
-294,test294,5.5,done event carries donedata,mandatory,automatic,generator+runtime,MAPPED,stage18_donedata_test.cpp,completion corpus
+294,test294,5.5,done event carries donedata,mandatory,automatic,generator+runtime,MAPPED,stage18_donedata_test.cpp|converter/tests/test_stage118.py,Vendor official W3C template before PASS
 309,test309,5.9,condition evaluation error is treated as false,mandatory,automatic,generator+runtime,MAPPED,converter/tests/test_stage112.py,Vendor official W3C template before PASS
 344,test344,5.9,condition evaluation error queues error.execution,mandatory,automatic,generator+runtime,MAPPED,converter/tests/test_stage112.py,Vendor official W3C template before PASS
 310,test310,5.9,In predicate reports active state,mandatory,automatic,generator+runtime,MAPPED,StateMachineIsInState|converter/tests/test_stage111.py,Vendor official W3C template before PASS

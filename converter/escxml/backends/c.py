@@ -530,6 +530,16 @@ class CBackend(Backend):
         initial_actions=[emit_content_function('%s_initial_action_%d'%(safe,i),st.initial_transition.transition.executable if st.initial_transition else []) for i,st in enumerate(flat)]
         history_default_actions=[emit_content_function('%s_history_default_action_%d'%(safe,i),st.transitions[0].executable if st.kind=='history' and st.transitions else []) for i,st in enumerate(flat)]
         state_exit_actions=[emit_content_function('%s_state_exit_%d'%(safe,i),st.onexit) for i,st in enumerate(flat)]
+        done_data_actions=[]
+        for i,st in enumerate(flat):
+            if not st.done_data_expression:
+                done_data_actions.append('0'); continue
+            node=parse_expression(st.done_data_expression).tree
+            if not (isinstance(node,ast.Name) and node.id in data_index):
+                raise ValueError('ESCX2294: bounded donedata content expr must name a datamodel variable')
+            function='%s_done_data_%d'%(safe,i)
+            out.append('static int %s(ESCX_StateMachine* m, void** payload) { %s_Context* ctx; if((m==(ESCX_StateMachine*)0)||(m->instance==(void*)0)||(payload==(void**)0))return (int)ESCX_STATUS_CALLBACK_FAILED; ctx=(%s_Context*)m->instance; *payload=(void*)&ctx->values[%dU]; return (int)ESCX_STATUS_PROCESSED; }\n'%(function,safe,safe,data_index[node.id]))
+            done_data_actions.append(function)
         builtin_lines=['static int %s_builtin_execute(ESCX_StateMachine* m, ESCX_UINT16_T operation, void* user) { %s_Context* ctx; (void)user; if((m==(ESCX_StateMachine*)0)||(m->instance==(void*)0))return (int)ESCX_STATUS_CALLBACK_FAILED; ctx=(%s_Context*)m->instance; switch(operation){\n'%(safe,safe,safe)]
         for key,oid in sorted(operation_ids.items(),key=lambda item:item[1]):
             kind,attrs,text=key; attrs=dict(attrs)
@@ -574,7 +584,7 @@ class CBackend(Backend):
             kind=('ESCX_STATE_COMPOUND' if st.kind=='state' and st.states else state_type(st.kind,st.history_type)); initial_child=sid[st.initial[0]] if st.initial else (sid[st.states[0].id] if st.states and st.kind!='parallel' else 0)
             hslot=history_slot.get(i,'ESCX_NO_HISTORY_SLOT'); hplan=str(history_default_plans[i]) if i in history_default_plans else 'ESCX_NO_PLAN'
             done_event=('(ESCX_BYTE_T)%dU'%events[completion_event_names[st.id]]) if st.id in completion_event_names else 'ESCX_NO_EVENT'
-            rows.append('{ 0,0,0, %dU,%dU,%dU,%dU,%dU,%dU,%s,%s,%s,%s,%s,%s,%s,0,%s,0,%s,%s,0U }'%(sid.get(st.parent,0),child_first[i],child_count[i],initial_child,st.depth,st.order,kind,eventless[i+1],done_event,str(hslot),hplan,state_entry_actions[i],state_exit_actions[i],data_init_actions[i],initial_actions[i],history_default_actions[i]))
+            rows.append('{ 0,0,0, %dU,%dU,%dU,%dU,%dU,%dU,%s,%s,%s,%s,%s,%s,%s,0,%s,%s,%s,%s,0U }'%(sid.get(st.parent,0),child_first[i],child_count[i],initial_child,st.depth,st.order,kind,eventless[i+1],done_event,str(hslot),hplan,state_entry_actions[i],state_exit_actions[i],data_init_actions[i],done_data_actions[i],initial_actions[i],history_default_actions[i]))
         out.append('static const ESCX_StateDescriptor %s_states[%d] = {\n %s\n};\n'%(safe,state_count,',\n '.join(rows)))
         out.append(c_array('ESCX_UINT16_T',safe+'_state_base',[str(x) for x in bases]))
         out.append(c_array('ESCX_BYTE_T',safe+'_slot_owner',[str(x) for x in owners]))

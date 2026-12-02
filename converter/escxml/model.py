@@ -43,6 +43,7 @@ class State:
     onentry: List[Executable]
     onexit: List[Executable]
     initial_transition: Optional[Initial]
+    done_data_expression: Optional[str]
     location: SourceLocation
 
 @dataclass
