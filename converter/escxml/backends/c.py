@@ -598,6 +598,8 @@ class CBackend(Backend):
         configs.append('ESCX_StateMachineConfigureRuntimeProfile(m,ESCX_RUNTIME_PROFILE_STRICT_O1)')
         for cfg in configs: out.append(' r=%s; if(r!=ESCX_STATUS_PROCESSED)return r;\n'%cfg)
         out.append(' return ESCX_STATUS_PROCESSED; }\n')
+        fail_final=next((st for st in machine.states if st.kind=='final' and st.id=='fail'),None)
+        fail_check=('    if (ESCX_StateMachineGetFinalState(&machine) == (ESCX_BYTE_T)%s_STATE_FAIL)\n    {\n        (void)fprintf(stderr, \"ESCXML failure: final state fail was entered.\\\n\");\n        return 1;\n    }\n'%up) if fail_final is not None else ''
         main_source='''#include "%s_machine.h"
 #include <stdio.h>
 
@@ -623,10 +625,10 @@ int main(void)
         return (int)status;
     }
 
-    ESCX_StateMachineStop(&machine);
+    %s    ESCX_StateMachineStop(&machine);
     return 0;
 }
-'''%(safe,safe,safe,safe,safe,safe)
+'''%(safe,safe,safe,safe,safe,safe,fail_check)
         cmake='''cmake_minimum_required(VERSION 3.15)
 project(%s_generated LANGUAGES C)
 

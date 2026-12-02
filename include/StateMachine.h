@@ -262,7 +262,7 @@ extern "C" {
 		ESCX_SystemContext system_context;
 		ESCX_IOProcessorSendFunction io_processor_send; void* io_processor_context;
 		const ESCX_BYTE_T* event_parent; ESCX_BYTE_T event_parent_count; ESCX_BYTE_T wildcard_event; ESCX_BYTE_T error_execution_event; ESCX_BYTE_T error_communication_event;
-		ESCX_BYTE_T last_error; ESCX_ProcessStatus last_error_status; ESCX_MacrostepResult last_macrostep_result; ESCX_ErrorEventData error_event_data; ESCX_ErrorEventData pending_error_event_data; ESCX_BOOL_T reporting_error; ESCX_BOOL_T pending_error_delivery; ESCX_BOOL_T running; ESCX_BOOL_T processing; ESCX_BOOL_T finished; ESCX_BOOL_T finish_pending;
+		ESCX_BYTE_T last_error; ESCX_ProcessStatus last_error_status; ESCX_MacrostepResult last_macrostep_result; ESCX_ErrorEventData error_event_data; ESCX_ErrorEventData pending_error_event_data; ESCX_BOOL_T reporting_error; ESCX_BOOL_T pending_error_delivery; ESCX_BYTE_T final_state; ESCX_BOOL_T running; ESCX_BOOL_T processing; ESCX_BOOL_T finished; ESCX_BOOL_T finish_pending;
 		ESCX_HistoryStorage* history; const ESCX_HistoryMap* history_map;
 		ESCX_BYTE_T data_binding; ESCX_BYTE_T* data_initialized_bits; ESCX_BYTE_T data_initialized_byte_count;
 		const ESCX_InvokeDescriptor* invokes; ESCX_InvokeInstance* invoke_instances; ESCX_BYTE_T invoke_count; const ESCX_InvokeMap* invoke_map; const ESCX_ExitOrder* exit_order;
@@ -308,6 +308,7 @@ extern "C" {
 	ESCX_ProcessStatus ESCX_StateMachineConfigureTimers(ESCX_StateMachine*, ESCX_StartTimerFunction, ESCX_CancelTimerFunction, void*);
 	ESCX_BOOL_T ESCX_StateMachineIsInState(const ESCX_StateMachine*, ESCX_BYTE_T);
 	ESCX_BOOL_T ESCX_StateMachineIsFinished(const ESCX_StateMachine*);
+	ESCX_BYTE_T ESCX_StateMachineGetFinalState(const ESCX_StateMachine*);
 	ESCX_BOOL_T ESCX_StateMachineIsRunning(const ESCX_StateMachine*);
 	ESCX_ProcessStatus ESCX_StateMachineConfigureInvokes(ESCX_StateMachine*, const ESCX_InvokeDescriptor*, ESCX_InvokeInstance*, ESCX_BYTE_T);
 	ESCX_ProcessStatus ESCX_StateMachineConfigureInvokeMap(ESCX_StateMachine*, const ESCX_InvokeMap*);

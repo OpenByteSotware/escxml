@@ -94,3 +94,7 @@ Generated `<raise>` content uses direct interned IDs and the fixed internal FIFO
 ##### Stage 114 executable failure ordering
 
 Generated C90 action functions stop at the first failed operation. Runtime startup defers queued `error.execution` handling until initial entry has produced a complete active configuration.
+
+###### Stage 115 generated executable verdict
+
+When the source has a top-level `<final id="fail">`, generated `main.c` checks the latched terminal state after `ESCX_StateMachineStart()` and returns 1 for fail, 0 otherwise. Machines without that exact final state emit no verdict check.
