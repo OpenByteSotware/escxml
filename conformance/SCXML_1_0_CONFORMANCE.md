@@ -96,3 +96,7 @@ A focused generated machine proves that consecutive `<raise>` operations append 
 #### Stage 114 assertions 158 and 159
 
 Generated executable blocks preserve document order and return immediately after a failed operation. When `error.execution` is configured, the runtime records and queues the platform error while allowing the enclosing SCXML algorithm to stabilize. Startup marks itself processing before initial entry, preventing recursive error-event consumption before the initial atomic state is active. The fixed FIFO and strict O(1) selector path are unchanged.
+
+##### Stage 116 assertion 372
+
+Generated compound and parallel descriptors carry interned `done.state.<id>` event IDs. Final onentry executes before completion publication. A completed top-level compound state publishes its completion event rather than terminating the interpreter; termination remains reserved for a direct top-level final state. The fixed internal FIFO and strict O(1) selector tables are unchanged.

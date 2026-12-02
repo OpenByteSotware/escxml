@@ -98,3 +98,7 @@ Generated C90 action functions stop at the first failed operation. Runtime start
 ###### Stage 115 generated executable verdict
 
 When the source has a top-level `<final id="fail">`, generated `main.c` checks the latched terminal state after `ESCX_StateMachineStart()` and returns 1 for fail, 0 otherwise. Machines without that exact final state emit no verdict check.
+
+######## Stage 116 generated done.state events
+
+The C backend interns `done.state.<id>` and configures the owning compound or parallel state descriptor whenever it has a direct final child.

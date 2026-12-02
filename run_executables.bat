@@ -16,18 +16,19 @@ if not exist "%SEARCH_ROOT%\" (
     exit /b 2
 )
 
+set /a EXECUTED=0
 set /a FAILURES=0
 
 for /r "%SEARCH_ROOT%" %%F in (*.exe) do call :RunOne "%%~fF"
 
-if not "%FAILURES%"=="0" (
-    echo Total failures: %FAILURES%
-    exit /b 1
-)
+echo Total files executed: %EXECUTED%
+echo Total failures: %FAILURES%
 
+if not "%FAILURES%"=="0" exit /b 1
 exit /b 0
 
 :RunOne
+set /a EXECUTED+=1
 "%~1"
 set "RUN_EXIT_CODE=%ERRORLEVEL%"
 if not "%RUN_EXIT_CODE%"=="0" (

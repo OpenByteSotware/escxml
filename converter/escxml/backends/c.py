@@ -232,6 +232,12 @@ class CBackend(Backend):
             collect_events(state.onentry); collect_events(state.onexit)
             if state.initial_transition: collect_events(state.initial_transition.transition.executable)
             for transition in state.transitions: collect_events(transition.executable)
+        completion_event_names={}
+        for state in flat:
+            if state.kind in ('state','parallel') and any(child.kind=='final' for child in state.states):
+                completion_name='done.state.'+state.id
+                completion_event_names[state.id]=completion_name
+                if completion_name not in event_names: event_names.append(completion_name)
         # Complete every dotted event descriptor with its ancestor prefixes.
         # This lets the runtime use direct generated parent links for W3C prefix matching.
         completed_events=[]
@@ -560,7 +566,8 @@ class CBackend(Backend):
         for i,st in enumerate(flat):
             kind=('ESCX_STATE_COMPOUND' if st.kind=='state' and st.states else state_type(st.kind,st.history_type)); initial_child=sid[st.initial[0]] if st.initial else (sid[st.states[0].id] if st.states and st.kind!='parallel' else 0)
             hslot=history_slot.get(i,'ESCX_NO_HISTORY_SLOT'); hplan=str(history_default_plans[i]) if i in history_default_plans else 'ESCX_NO_PLAN'
-            rows.append('{ 0,0,0, %dU,%dU,%dU,%dU,%dU,%dU,%s,%s,ESCX_NO_EVENT,%s,%s,%s,%s,0,%s,0,%s,%s,0U }'%(sid.get(st.parent,0),child_first[i],child_count[i],initial_child,st.depth,st.order,kind,eventless[i+1],str(hslot),hplan,state_entry_actions[i],state_exit_actions[i],data_init_actions[i],initial_actions[i],history_default_actions[i]))
+            done_event=('(ESCX_BYTE_T)%dU'%events[completion_event_names[st.id]]) if st.id in completion_event_names else 'ESCX_NO_EVENT'
+            rows.append('{ 0,0,0, %dU,%dU,%dU,%dU,%dU,%dU,%s,%s,%s,%s,%s,%s,%s,0,%s,0,%s,%s,0U }'%(sid.get(st.parent,0),child_first[i],child_count[i],initial_child,st.depth,st.order,kind,eventless[i+1],done_event,str(hslot),hplan,state_entry_actions[i],state_exit_actions[i],data_init_actions[i],initial_actions[i],history_default_actions[i]))
         out.append('static const ESCX_StateDescriptor %s_states[%d] = {\n %s\n};\n'%(safe,state_count,',\n '.join(rows)))
         out.append(c_array('ESCX_UINT16_T',safe+'_state_base',[str(x) for x in bases]))
         out.append(c_array('ESCX_BYTE_T',safe+'_slot_owner',[str(x) for x in owners]))
