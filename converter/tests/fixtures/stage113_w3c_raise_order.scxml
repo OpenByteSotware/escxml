@@ -1,0 +1,13 @@
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" name="stage113_w3c_raise_order" datamodel="ecmascript" initial="waiting">
+  <datamodel><data id="result" expr="0"/></datamodel>
+  <state id="waiting">
+    <onentry><raise event="raised.first"/><raise event="raised.second"/></onentry>
+    <transition event="raised.first" target="first"><assign location="result" expr="144"/></transition>
+  </state>
+  <state id="first">
+    <transition event="raised.second" target="pass"><assign location="result" expr="result + 421"/></transition>
+    <transition event="external" target="fail"/>
+  </state>
+  <final id="pass"/>
+  <final id="fail"/>
+</scxml>

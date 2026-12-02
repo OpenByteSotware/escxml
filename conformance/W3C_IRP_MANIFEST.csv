@@ -20,7 +20,7 @@ assertion_id,test_id,spec_section,requirement,conformance,test_type,responsibili
 412,test412,3.13,initial transition content after parent onentry,mandatory,automatic,generator+runtime,MAPPED,stage22_initial_transition_content_test.cpp|converter/tests/test_stage89.py,official IRP import and harness execution
 415,test415,3.13,top-level final halts processing,mandatory,manual,runtime,MANUAL,stage25_interpreter_termination_test.cpp,manual disposition
 419,test419,3.13,eventless optimal transition set first,mandatory,automatic,runtime,MAPPED,stage23_global_eventless_test.cpp,IRP import
-421,test421,3.13,drain internal events after eventless stability,mandatory,automatic,runtime,MAPPED,stage28_executable_content_test.cpp,queue corpus
+421,test421,3.13,drain internal events after eventless stability,mandatory,automatic,generator+runtime,MAPPED,stage28_executable_content_test.cpp|converter/tests/test_stage113.py,Vendor official W3C template before PASS
 422,test422,3.13,start invokes after stable macrostep,mandatory,automatic,runtime,MAPPED,stage36_invoke_ownership_test.cpp,invoke corpus
 423,test423,3.13,process external events after invoke startup,mandatory,automatic,runtime,MAPPED,stage36_invoke_ownership_test.cpp,queue corpus
 503,test503,3.13,targetless transition has empty exit set,mandatory,automatic,runtime,MAPPED,stage46_transition_domain_validation_test.cpp|converter/tests/test_stage91.py,official IRP import and harness execution
@@ -28,7 +28,7 @@ assertion_id,test_id,spec_section,requirement,conformance,test_type,responsibili
 505,test505,3.13,legal internal transition source domain,mandatory,automatic,generator+runtime,MAPPED,stage46_transition_domain_validation_test.cpp,exact target metadata
 506,test506,3.13,invalid internal transition treated as external,mandatory,automatic,generator+runtime,MAPPED,stage51_transition_domain_map_test.cpp|stage74_transition_normalization_conformance_test.cpp,IRP import
 533,test533,3.13,internal transition from non-compound treated as external,mandatory,automatic,generator+runtime,MAPPED,stage51_transition_domain_map_test.cpp|stage74_transition_normalization_conformance_test.cpp,IRP import
-144,test144,4.2,raise appends to internal queue,mandatory,automatic,runtime,MAPPED,stage28_executable_content_test.cpp,IRP import
+144,test144,4.2,raise appends to internal queue,mandatory,automatic,generator+runtime,MAPPED,stage28_executable_content_test.cpp|converter/tests/test_stage113.py,Vendor official W3C template before PASS
 158,test158,4.9,executable content document order,mandatory,automatic,runtime,MAPPED,stage28_executable_content_test.cpp,IRP import
 159,test159,4.9,error stops remaining executable block,mandatory,automatic,runtime,MAPPED,stage28_executable_content_test.cpp,IRP import
 279,test279,5.3,early binding initializes at document initialization,mandatory,automatic,generator+runtime,MAPPED,stage17_datamodel_binding_test.cpp,IRP import

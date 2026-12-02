@@ -88,3 +88,7 @@ A focused embedded-profile adapter compiles and executes the mandatory W3C 5.9 `
 #### Stage 112 assertions 309 and 344
 
 The C generator configures error event IDs whenever `error.execution` or `error.communication` is interned. Failed condition callbacks select no transition and publish a platform `error.execution` event on the internal queue. This preserves generated selector tables, fixed FIFO storage, and strict O(1) dispatch. Assertions 309 and 344 remain MAPPED pending official W3C artifact import.
+
+##### Stage 113 assertions 144 and 421
+
+A focused generated machine proves that consecutive `<raise>` operations append to the fixed internal FIFO in document order and that stabilization drains those events before returning control for external input. Generated raises use direct interned event IDs and `ESCX_StateMachineRaiseInternal`; the event loop and strict selector path are unchanged. Assertions remain MAPPED pending official W3C artifact import.

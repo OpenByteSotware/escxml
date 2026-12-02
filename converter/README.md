@@ -86,3 +86,7 @@ Unsupported invoke/donedata/foreach/script constructs, non-1.0 versions, unsuppo
 #### Stage 95 ABI safety
 
 The C backend fails with ESCX1195 instead of silently narrowing generated state/event IDs, document order, plan lengths, selector counts or history metadata. Run `python3 -m unittest -v converter.tests.test_stage95`.
+
+##### Stage 113 W3C raise ordering
+
+Generated `<raise>` content uses direct interned IDs and the fixed internal FIFO. The Stage 113 native ANSI C90 adapter covers W3C assertions 144 and 421 while preserving strict O(1) selector dispatch.
