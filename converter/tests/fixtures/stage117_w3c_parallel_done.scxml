@@ -1,0 +1,11 @@
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" name="stage117_w3c_parallel_done" datamodel="ecmascript" initial="p">
+  <datamodel><data id="result" expr="0"/></datamodel>
+  <parallel id="p">
+    <state id="left" initial="leftDone"><final id="leftDone"><onentry><assign location="result" expr="result + 500"/></onentry></final></state>
+    <state id="right" initial="rightDone"><final id="rightDone"><onentry><assign location="result" expr="result + 70"/></onentry></final></state>
+    <transition event="done.state.p" cond="result === 570" target="pass"/>
+    <transition event="done.state.p" target="fail"/>
+  </parallel>
+  <final id="pass"/>
+  <final id="fail"/>
+</scxml>

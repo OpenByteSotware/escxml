@@ -233,8 +233,15 @@ class CBackend(Backend):
             if state.initial_transition: collect_events(state.initial_transition.transition.executable)
             for transition in state.transitions: collect_events(transition.executable)
         completion_event_names={}
+        def can_complete(state):
+            if state.kind=='final': return True
+            if state.kind=='state': return any(child.kind=='final' for child in state.states)
+            if state.kind=='parallel':
+                regions=[child for child in state.states if child.kind!='history']
+                return bool(regions) and all(can_complete(child) for child in regions)
+            return False
         for state in flat:
-            if state.kind in ('state','parallel') and any(child.kind=='final' for child in state.states):
+            if state.kind in ('state','parallel') and can_complete(state):
                 completion_name='done.state.'+state.id
                 completion_event_names[state.id]=completion_name
                 if completion_name not in event_names: event_names.append(completion_name)

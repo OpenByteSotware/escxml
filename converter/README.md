@@ -102,3 +102,7 @@ When the source has a top-level `<final id="fail">`, generated `main.c` checks t
 ######## Stage 116 generated done.state events
 
 The C backend interns `done.state.<id>` and configures the owning compound or parallel state descriptor whenever it has a direct final child.
+
+######### Stage 117 parallel done.state generation
+
+Parallel completion events are generated only when all non-history regions can complete, providing the ROM descriptor needed by the fixed runtime completion counters.

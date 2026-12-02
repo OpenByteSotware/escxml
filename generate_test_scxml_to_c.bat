@@ -26,3 +26,4 @@ python converter\escxmlc.py converter/tests/fixtures/stage112_w3c_condition_erro
 python converter\escxmlc.py converter/tests/fixtures/stage113_w3c_raise_order.scxml --backend c --output generated --name stage113_w3c_raise_order
 python converter\escxmlc.py converter/tests/fixtures/stage114_w3c_executable_error.scxml --backend c --output generated --name stage114_w3c_executable_error
 python converter\escxmlc.py converter/tests/fixtures/stage116_w3c_done_state.scxml --backend c --output generated --name stage116_w3c_done_state
+python converter\escxmlc.py converter/tests/fixtures/stage117_w3c_parallel_done.scxml --backend c --output generated --name stage117_w3c_parallel_done

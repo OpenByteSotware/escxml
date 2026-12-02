@@ -100,3 +100,7 @@ Generated executable blocks preserve document order and return immediately after
 ##### Stage 116 assertion 372
 
 Generated compound and parallel descriptors carry interned `done.state.<id>` event IDs. Final onentry executes before completion publication. A completed top-level compound state publishes its completion event rather than terminating the interpreter; termination remains reserved for a direct top-level final state. The fixed internal FIFO and strict O(1) selector tables are unchanged.
+
+##### Stage 117 assertion 570
+
+The generator recursively marks completion-capable compound and parallel states. For a parallel, every non-history region must be completion-capable before `done.state.<parallel-id>` is interned and assigned to its descriptor. Runtime completion counters publish the parallel event only after all required regions are complete. No runtime hierarchy or string search is added.
