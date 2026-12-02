@@ -14,35 +14,29 @@ DECL = re.compile(r'^(?:var|let)\s+(' + IDENT + r')\s*=\s*(.+)$', re.S)
 UNSUPPORTED = re.compile(r'\b(?:function|class|eval|new|await|yield|import|export|while|for|try|catch|throw|delete|typeof|instanceof|void|this|const)\b')
 
 def statements(text):
-    """Split only on top-level semicolons, rejecting comments and strings.
-
-    Strings are rejected in this scalar-only profile, including embedded
-    semicolons, so they cannot accidentally become executable statements.
-    """
-    result = []
-    start = 0
-    depth = 0
-    index = 0
+    result=[]; start=0; depth=0; quote=None; escape=False; index=0
     while index < len(text):
-        ch = text[index]
-        if ch in ('"', "'", '`'):
-            raise ValueError('ESCX1297: string/template literals require a typed datamodel')
-        if text[index:index+2] in ('//', '/*'):
-            raise ValueError('ESCX1297: comments require a complete ECMAScript lexer')
-        if ch in '{}[]':
-            raise ValueError('ESCX1297: object, array and block syntax is not supported')
-        if ch == '(':
-            depth += 1
+        ch=text[index]
+        if quote is not None:
+            if escape: escape=False
+            elif ch == "\\": escape=True
+            elif ch == quote: quote=None
+            index += 1; continue
+        if ch in ('"', "'"): quote=ch; index += 1; continue
+        if ch == '`': raise ValueError('ESCX1297: template literals are not supported')
+        if text[index:index+2] in ('//','/*'): raise ValueError('ESCX1297: comments require a complete ECMAScript lexer')
+        if ch in '{}[]': raise ValueError('ESCX1297: object, array and block syntax is not supported')
+        if ch == '(': depth += 1
         elif ch == ')':
             depth -= 1
             if depth < 0: raise ValueError('ESCX1297: unmatched closing parenthesis')
         elif ch == ';' and depth == 0:
-            result.append(text[start:index].strip())
-            start = index + 1
+            result.append(text[start:index].strip()); start=index+1
         index += 1
+    if quote is not None: raise ValueError('ESCX1297: unterminated string literal')
     if depth: raise ValueError('ESCX1297: unmatched opening parenthesis')
     result.append(text[start:].strip())
-    return [s for s in result if s]
+    return [item for item in result if item]
 
 def lower_script(text, location):
     from .expressions import parse_expression

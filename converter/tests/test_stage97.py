@@ -11,7 +11,7 @@ class Stage97Tests(unittest.TestCase):
  def xml(self,script):
   return '<scxml xmlns="%s" datamodel="ecmascript"><datamodel><data id="counter" expr="0"/></datamodel><state id="s"><onentry><script>%s</script></onentry></state></scxml>'%(NS,script)
  def test_reject_lexically_ambiguous_scripts(self):
-  for script in ['counter = "a;b";', 'counter = 1; //comment', 'counter = 1 /*comment*/;', 'counter = (1 + 2;', 'counter = [1,2];', 'counter = `x`;', 'counter = 1; }']:
+  for script in ['counter = 1; //comment', 'counter = 1 /*comment*/;', 'counter = (1 + 2;', 'counter = [1,2];', 'counter = `x`;', 'counter = 1; }']:
    with self.subTest(script=script):
     with self.assertRaises(DiagnosticError) as error:parse_text(self.xml(script))
     self.assertIn('ESCX1297',[d.code for d in error.exception.diagnostics])

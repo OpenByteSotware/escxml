@@ -117,3 +117,14 @@ python converter\escxmlc.py converter\tests\fixtures\stage99_number.scxml --back
 python converter\escxmlc.py converter\tests\fixtures\stage100_typed_comparisons.scxml --backend c --output generated --name stage100_typed_comparisons
 
 python converter\escxmlc.py converter\tests\fixtures\stage101_tagged_values.scxml --backend c --output generated --name stage101_tagged_values
+
+
+### v1.5.0 Stage 103 fixed string values and concatenation
+
+The bounded ECMAScript profile now supports single- and double-quoted ASCII string literals, fixed-storage String tags, string truthiness, strict/abstract same-type equality, and bounded binary String concatenation. Each generated datamodel variable receives `ESCX_VALUE_STRING_CAPACITY` bytes (default 64). Literal overflow and unsupported string expressions fail closed; runtime concatenation overflow produces Undefined rather than truncating.
+
+```powershell
+python converter\escxmlc.py converter\tests\fixtures\stage103_strings.scxml --backend c --output generated --name stage103_strings
+cmake -S . -B build-vs -DESCX_BUILD_GENERATED=ON
+cmake --build build-vs --config Debug
+```

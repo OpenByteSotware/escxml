@@ -1,0 +1,8 @@
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" name="stage103_strings" datamodel="ecmascript" initial="running">
+  <datamodel><data id="name" expr="'ESCXML'"/><data id="message" expr="''"/><data id="empty" expr="''"/><data id="result" expr="0"/></datamodel>
+  <state id="running">
+    <onentry><script>message = 'Hello ' + name; result = (message === 'Hello ESCXML') + (name == 'ESCXML') * 10;</script></onentry>
+    <transition cond="message" target="passed"/>
+  </state>
+  <final id="passed"/>
+</scxml>

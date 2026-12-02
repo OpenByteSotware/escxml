@@ -52,3 +52,8 @@ The C backend adds fixed-storage `ESCX_Value` tags for Number, Boolean, Null and
 ## Stage 102 Null, Undefined, and truthiness
 
 `null` and `undefined` are represented by distinct fixed tags. Missing `<data expr>` initializes to Undefined. Strict equality compares tags; abstract equality treats Null and Undefined as equal. `ESCX_ValueToBoolean` implements false for Undefined, Null, false, +0, -0, and NaN; other Numbers and true are true. Stage 102 compiles simple tagged-variable transition conditions directly. General short-circuit expressions that must return an operand rather than a Boolean remain outside the bounded profile. Strings and objects are still unsupported.
+
+
+## Stage 103 String values
+
+ASCII string literals are represented as tagged immutable values and copied into per-variable fixed C90 buffers. String truthiness is false only for the empty string. Same-type strict and abstract equality compare content. Binary concatenation is supported when a direct operand is a string literal and the other operand is a supported String value. Default capacity is 64 bytes per datamodel variable and is configurable with `ESCX_VALUE_STRING_CAPACITY`; overflow does not truncate. Unicode escape decoding, Number/Boolean-to-String coercion, templates, nested arbitrary concatenation, objects, and mutable string APIs remain unsupported.

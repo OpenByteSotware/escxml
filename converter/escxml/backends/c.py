@@ -1,5 +1,6 @@
 import ast
 from pathlib import Path
+import json
 from .base import Backend
 from ..analyze import analyze
 from ..expressions import parse_expression
@@ -40,7 +41,7 @@ class CBackend(Backend):
                     if isinstance(node.value,bool): return '1.0' if node.value and ecma else ('0.0' if ecma else ('1L' if node.value else '0L'))
                     if isinstance(node.value,int): return ('%.1f'%node.value) if ecma else '%dL'%node.value
                     if isinstance(node.value,float) and ecma: return repr(node.value)
-                    raise ValueError('string literals are only valid in In()')
+                    raise ValueError('string value requires tagged lowering')
                 if isinstance(node,ast.Name):
                     if ecma and node.id=='ESCX_NULL': return 'ESCX_ValueToNumber(ESCX_ValueNull())'
                     if node.id not in data_index: raise ValueError("unknown datamodel variable '%s'"%node.id)
@@ -76,6 +77,7 @@ class CBackend(Backend):
                             if isinstance(n,ast.Name) and n.id=='ESCX_NULL': return 'ESCX_ValueNull()'
                             if isinstance(n,ast.Constant) and isinstance(n.value,bool): return 'ESCX_ValueBoolean(%s)'%emit(n)
                             if isinstance(n,ast.Constant) and isinstance(n.value,(int,float)): return 'ESCX_ValueNumber(%s)'%emit(n)
+                            if isinstance(n,ast.Constant) and isinstance(n.value,str): return 'ESCX_ValueStringLiteral(%s)'%json.dumps(n.value)
                             return None
                         left_tag=tagged(left); right_tag=tagged(right)
                         if ecma and isinstance(op,(ast.Is,ast.IsNot)) and left_tag and right_tag:
@@ -105,11 +107,33 @@ class CBackend(Backend):
         def try_expression_c(text):
             try: return condition_expression_c(text)
             except ValueError: return None
-        def value_constructor(text):
+        def value_constructor(text,destination_index=None,context_name='ctx'):
             node=parse_expression(text).tree
+            destination=('%s->string_data[%dU]'%(context_name,destination_index)) if destination_index is not None else '(char*)0'
+            def tagged_value(n):
+                if isinstance(n,ast.Constant) and n.value is None: return 'ESCX_ValueUndefined()'
+                if isinstance(n,ast.Name) and n.id=='ESCX_NULL': return 'ESCX_ValueNull()'
+                if isinstance(n,ast.Name) and n.id in data_index: return '%s->values[%dU]'%(context_name,data_index[n.id])
+                if isinstance(n,ast.Constant) and isinstance(n.value,bool): return 'ESCX_ValueBoolean(%s)'%('1' if n.value else '0')
+                if isinstance(n,ast.Constant) and isinstance(n.value,(int,float)): return 'ESCX_ValueNumber(%s)'%(repr(float(n.value)))
+                if isinstance(n,ast.Constant) and isinstance(n.value,str):
+                    if destination_index is None: raise ValueError('ESCX1493: string destination storage is required')
+                    if len(n.value.encode('ascii')) >= 64: raise ValueError('ESCX1493: string literal exceeds ESCX_VALUE_STRING_CAPACITY')
+                    return 'ESCX_ValueStringCopy(%s,ESCX_VALUE_STRING_CAPACITY,%s)'%(destination,json.dumps(n.value))
+                if isinstance(n,ast.BinOp) and isinstance(n.op,ast.Add):
+                    if destination_index is None: raise ValueError('ESCX1493: concatenation destination storage is required')
+                    left=tagged_value(n.left); right=tagged_value(n.right)
+                    return 'ESCX_ValueStringConcat(%s,ESCX_VALUE_STRING_CAPACITY,%s,%s)'%(destination,left,right)
+                raise ValueError('ESCX1493: expression is not a supported tagged string value')
+            if isinstance(node,ast.Constant) and isinstance(node.value,str): return tagged_value(node)
+            if isinstance(node,ast.BinOp) and isinstance(node.op,ast.Add):
+                direct_string=isinstance(node.left,ast.Constant) and isinstance(node.left.value,str) or isinstance(node.right,ast.Constant) and isinstance(node.right.value,str)
+                if direct_string: return tagged_value(node)
             if isinstance(node,ast.Constant) and node.value is None: return 'ESCX_ValueUndefined()'
             if isinstance(node,ast.Name) and node.id=='ESCX_NULL': return 'ESCX_ValueNull()'
-            if isinstance(node,ast.Name) and node.id in data_index: return 'ctx->values[%dU]'%data_index[node.id]
+            if isinstance(node,ast.Name) and node.id in data_index:
+                if destination_index is not None: return 'ESCX_ValueStringCopy(%s,ESCX_VALUE_STRING_CAPACITY,%s->values[%dU].string_value)'%(destination,context_name,data_index[node.id])
+                return '%s->values[%dU]'%(context_name,data_index[node.id])
             is_boolean=isinstance(node,(ast.Compare,ast.BoolOp)) or (isinstance(node,ast.UnaryOp) and isinstance(node.op,ast.Not)) or isinstance(node,ast.Call) or (isinstance(node,ast.Constant) and isinstance(node.value,bool))
             rendered=expression_c(text)
             return ('ESCX_ValueBoolean(%s)' if is_boolean else 'ESCX_ValueNumber(%s)') % rendered
@@ -305,7 +329,7 @@ class CBackend(Backend):
         active=max(1,(state_count+7)//8); completion=active; exits=max(1,a.storage.max_microstep_exits); entries=max(1,a.storage.max_microstep_entries)
         history_bytes=max(1,a.storage.history_bytes_per_slot); history_slots=max(1,len(histories)); history_total=history_bytes*history_slots; states=states_enum; data_count=len(data_names); data_storage=max(1,data_count); data_enum=enum_lines(['    %s_DATA_%s = %d'%(up,ident(name).upper(),index) for index,name in enumerate(data_names)] or ['    %s_DATA_NONE = 0'%up])
         data_type='double' if ecma else 'long'
-        value_storage=(' ESCX_Value values[%d];'%data_storage) if ecma else ''
+        value_storage=(' ESCX_Value values[%d]; char string_data[%d][ESCX_VALUE_STRING_CAPACITY];'%(data_storage,data_storage)) if ecma else ''
         value_include='#include "ESCXNumber.h"\n#include "ESCXValue.h"' if ecma else ''
         header='''#ifndef {guard}\n#define {guard}\n#include "StateMachine.h"
 {value_include}\n#ifdef __cplusplus\nextern "C" {{\n#endif\ntypedef enum {safe}_StateId {{\n{states}\n}} {safe}_StateId;\ntypedef enum {safe}_EventId {{\n{event_lines}\n}} {safe}_EventId;\n#define {up}_VARIABLE_COUNT {data_count}U\ntypedef enum {safe}_DataId {{\n{data_enum}\n}} {safe}_DataId;\ntypedef int (*{safe}_ConditionCallback)(ESCX_StateMachine*, ESCX_UINT16_T, void*);\ntypedef int (*{safe}_ExecutableCallback)(ESCX_StateMachine*, ESCX_UINT16_T, void*);\ntypedef struct {safe}_Context {{ void* user_context; {data_type} data[{data_storage}];{value_storage} {safe}_ConditionCallback condition; {safe}_ExecutableCallback execute; }} {safe}_Context;\ntypedef struct {safe}_Storage {{\n ESCX_BYTE_T active_bits[{active}]; ESCX_BYTE_T completion_bits[{completion}];\n ESCX_BYTE_T data_initialized_bits[{active}];\n ESCX_BYTE_T exit_buffer[{exits}]; ESCX_BYTE_T entry_buffer[{entries}];\n ESCX_BYTE_T exit_seen[{active}]; ESCX_BYTE_T entry_seen[{active}];\n ESCX_BYTE_T history_valid[{history_slots}]; ESCX_BYTE_T history_bits[{history_total}];\n ESCX_HistoryStorage history; ESCX_MicrostepWorkspace workspace;\n}} {safe}_Storage;\nextern const ESCX_StateMachineDefinition {safe}_definition;\nESCX_ProcessStatus {safe}_initialize(ESCX_StateMachine*, {safe}_Storage*, {safe}_Context*);\n#ifdef __cplusplus\n}}\n#endif\n#endif\n'''.format(**locals())
@@ -325,7 +349,7 @@ class CBackend(Backend):
             out.append('static int %s(ESCX_StateMachine* m, void* d) { %s_Context* ctx; (void)d; if((m==(ESCX_StateMachine*)0)||(m->instance==(void*)0))return (int)ESCX_STATUS_CALLBACK_FAILED; ctx=(%s_Context*)m->instance;\n'%(function,safe,safe))
             for index,item in items:
                 value=expression_c(item.expression) if item.expression else '0L'
-                out.append((' ctx->values[%dU]=%s; ctx->data[%dU]=ESCX_ValueToNumber(ctx->values[%dU]);\n'%(index,value_constructor(item.expression) if item.expression else 'ESCX_ValueUndefined()',index,index)) if ecma else (' ctx->data[%dU]=%s;\n'%(index,value)))
+                out.append((' ctx->values[%dU]=%s; ctx->data[%dU]=ESCX_ValueToNumber(ctx->values[%dU]);\n'%(index,value_constructor(item.expression,index,'ctx') if item.expression else 'ESCX_ValueUndefined()',index,index)) if ecma else (' ctx->data[%dU]=%s;\n'%(index,value)))
             out.append(' return (int)ESCX_STATUS_PROCESSED; }\n')
             data_init_actions.append(function)
         out.append(c_array('ESCX_BYTE_T',safe+'_children',[str(v) for v in children]))
@@ -421,11 +445,11 @@ class CBackend(Backend):
             if kind=='assign' and attrs.get('location') in data_index and attrs.get('expr'):
                 expr_node=parse_expression(attrs['expr']).tree
                 boolean_expr=isinstance(expr_node,(ast.Compare,ast.BoolOp)) or (isinstance(expr_node,ast.UnaryOp) and isinstance(expr_node.op,ast.Not)) or isinstance(expr_node,ast.Call) or (isinstance(expr_node,ast.Constant) and isinstance(expr_node.value,bool))
-                rendered=expression_c(attrs['expr'])
                 if ecma:
-                    constructor=value_constructor(attrs['expr'])
+                    constructor=value_constructor(attrs['expr'],data_index[attrs['location']],'ctx')
                     builtin_lines.append(' case %dU: ctx->values[%dU]=%s; ctx->data[%dU]=ESCX_ValueToNumber(ctx->values[%dU]); return (int)ESCX_STATUS_PROCESSED;\n'%(oid,data_index[attrs['location']],constructor,data_index[attrs['location']],data_index[attrs['location']]))
                 else:
+                    rendered=expression_c(attrs['expr'])
                     builtin_lines.append(' case %dU: ctx->data[%dU]=%s; return (int)ESCX_STATUS_PROCESSED;\n'%(oid,data_index[attrs['location']],rendered))
         builtin_lines.append(' default: if(ctx->execute!=(%s_ExecutableCallback)0)return ctx->execute(m,operation,ctx->user_context); return (int)ESCX_STATUS_CALLBACK_FAILED; } }\n'%safe)
         out.extend(builtin_lines)
@@ -487,8 +511,8 @@ class CBackend(Backend):
         out.append(' if((m==(ESCX_StateMachine*)0)||(s==(%s_Storage*)0)||(instance==(%s_Context*)0))return ESCX_STATUS_INVALID_ARGUMENT;\n'%(safe,safe))
         out.append(' ESCX_StateMachineInit(m,&%s_definition,instance,s->active_bits,%dU,%s,0,0);\n'%(safe,active,'&s->history' if histories else '(ESCX_HistoryStorage*)0'))
         for index,item in root_data:
-            value=expression_c(item.expression) if item.expression else '0L'
-            out.append((' instance->values[%dU]=%s; instance->data[%dU]=ESCX_ValueToNumber(instance->values[%dU]);\n'%(index,value_constructor(item.expression) if item.expression else 'ESCX_ValueUndefined()',index,index)) if ecma else (' instance->data[%dU]=%s;\n'%(index,value)))
+            value=expression_c(item.expression) if (item.expression and not ecma) else '0L'
+            out.append((' instance->values[%dU]=%s; instance->data[%dU]=ESCX_ValueToNumber(instance->values[%dU]);\n'%(index,value_constructor(item.expression,index,'instance') if item.expression else 'ESCX_ValueUndefined()',index,index)) if ecma else (' instance->data[%dU]=%s;\n'%(index,value)))
         for index,item in enumerate(machine.data):
             if item.owner_state is not None: out.append((' instance->values[%dU]=ESCX_ValueUndefined(); instance->data[%dU]=ESCX_ValueToNumber(instance->values[%dU]);\n'%(index,index,index)) if ecma else (' instance->data[%dU]=0L;\n'%index))
         configs=['ESCX_StateMachineConfigureCompletionStorage(m,s->completion_bits,%dU)'%completion,'ESCX_StateMachineConfigureDataBinding(m,%s,s->data_initialized_bits,%dU)'%('ESCX_DATA_BINDING_LATE' if machine.binding=='late' else 'ESCX_DATA_BINDING_EARLY',active),'ESCX_StateMachineConfigureEventMatching(m,%s_event_parent,%dU,%s)'%(safe,event_count,'ESCX_NO_EVENT' if wildcard_event is None else '(ESCX_BYTE_T)%dU'%wildcard_event),'ESCX_StateMachineConfigureFastDispatch(m,&%s_fast)'%safe,'ESCX_StateMachineConfigureConflictMap(m,&%s_conflicts)'%safe,'ESCX_StateMachineConfigurePreemptionMap(m,&%s_preemption)'%safe,'ESCX_StateMachineConfigureWorkspace(m,&s->workspace)','ESCX_StateMachineConfigureTransitionDomainMap(m,&%s_domain_map)'%safe,'ESCX_StateMachineConfigureExitOrder(m,&%s_exit_order_map)'%safe]
@@ -544,7 +568,6 @@ set_target_properties(%s PROPERTIES C_STANDARD 90 C_STANDARD_REQUIRED YES C_EXTE
 '''%(safe,safe,safe,safe,safe,safe,safe,safe,safe,safe)
         (output/(safe+'_machine.h')).write_text(header,encoding='ascii')
         (output/(safe+'_machine.c')).write_text(''.join(out),encoding='ascii')
-        import json
         operations=[]
         for key,index in sorted(operation_ids.items(),key=lambda item:item[1]):
             kind,attributes,text=key; operations.append({'id':index,'kind':kind,'attributes':dict(attributes),'text':text})
