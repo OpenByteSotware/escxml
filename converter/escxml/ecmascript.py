@@ -14,7 +14,7 @@ DECL = re.compile(r'^(?:var|let)\s+(' + IDENT + r')\s*=\s*(.+)$', re.S)
 UNSUPPORTED = re.compile(r'\b(?:function|class|eval|new|await|yield|import|export|while|for|try|catch|throw|delete|typeof|instanceof|void|this|const)\b')
 
 def statements(text):
-    result=[]; start=0; depth=0; quote=None; escape=False; index=0
+    result=[]; start=0; depth=0; brackets=0; quote=None; escape=False; index=0
     while index < len(text):
         ch=text[index]
         if quote is not None:
@@ -25,16 +25,24 @@ def statements(text):
         if ch in ('"', "'"): quote=ch; index += 1; continue
         if ch == '`': raise ValueError('ESCX1297: template literals are not supported')
         if text[index:index+2] in ('//','/*'): raise ValueError('ESCX1297: comments require a complete ECMAScript lexer')
-        if ch in '{}[]': raise ValueError('ESCX1297: object, array and block syntax is not supported')
+        if ch in '{}': raise ValueError('ESCX1297: object and block syntax is not supported')
+        if ch == '[':
+            previous=text[:index].rstrip()[-1:]
+            if not previous or previous in '=([{,': raise ValueError('ESCX1297: array literals are not supported')
+            brackets += 1
+        elif ch == ']':
+            brackets -= 1
+            if brackets < 0: raise ValueError('ESCX1297: unmatched closing bracket')
         if ch == '(': depth += 1
         elif ch == ')':
             depth -= 1
             if depth < 0: raise ValueError('ESCX1297: unmatched closing parenthesis')
-        elif ch == ';' and depth == 0:
+        elif ch == ';' and depth == 0 and brackets == 0:
             result.append(text[start:index].strip()); start=index+1
         index += 1
     if quote is not None: raise ValueError('ESCX1297: unterminated string literal')
     if depth: raise ValueError('ESCX1297: unmatched opening parenthesis')
+    if brackets: raise ValueError('ESCX1297: unmatched opening bracket')
     result.append(text[start:].strip())
     return [item for item in result if item]
 

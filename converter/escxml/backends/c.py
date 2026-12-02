@@ -52,6 +52,12 @@ class CBackend(Backend):
                     if ecma and node.id=='ESCX_NULL': return 'ESCX_ValueToNumber(ESCX_ValueNull())'
                     if node.id not in data_index: raise ValueError("unknown datamodel variable '%s'"%node.id)
                     return 'ctx->data[%dU]'%data_index[node.id]
+                if isinstance(node,ast.Attribute):
+                    if ecma and isinstance(node.value,ast.Name) and node.value.id in data_index and node.attr=='length':
+                        return 'ESCX_ValueStringLength(ctx->values[%dU])'%data_index[node.value.id]
+                    raise ValueError('ESCX1695: unsupported property access')
+                if isinstance(node,ast.Subscript):
+                    raise ValueError('ESCX1695: string indexing requires tagged lowering')
                 if isinstance(node,ast.Call):
                     state=node.args[0].value
                     if state not in sid: raise ValueError("unknown state in In(): '%s'"%state)
@@ -84,6 +90,10 @@ class CBackend(Backend):
                             if isinstance(n,ast.Constant) and isinstance(n.value,bool): return 'ESCX_ValueBoolean(%s)'%emit(n)
                             if isinstance(n,ast.Constant) and isinstance(n.value,(int,float)): return 'ESCX_ValueNumber(%s)'%emit(n)
                             if isinstance(n,ast.Constant) and isinstance(n.value,str): return utf16_literal_value(n.value)
+                            if isinstance(n,ast.Subscript) and isinstance(n.value,ast.Name) and n.value.id in data_index:
+                                return 'ESCX_ValueStringAt(ctx->values[%dU],%s)'%(data_index[n.value.id],emit(n.slice))
+                            if isinstance(n,ast.Attribute) and isinstance(n.value,ast.Name) and n.value.id in data_index and n.attr=='length':
+                                return 'ESCX_ValueNumber(ESCX_ValueStringLength(ctx->values[%dU]))'%data_index[n.value.id]
                             return None
                         left_tag=tagged(left); right_tag=tagged(right)
                         if ecma and isinstance(op,(ast.Is,ast.IsNot)) and left_tag and right_tag:
@@ -105,6 +115,8 @@ class CBackend(Backend):
             node=expression.tree
             if ecma and isinstance(node,ast.Name) and node.id in data_index:
                 return 'ESCX_ValueToBoolean(ctx->values[%dU])'%data_index[node.id]
+            if ecma and isinstance(node,ast.Subscript) and isinstance(node.value,ast.Name) and node.value.id in data_index:
+                return 'ESCX_ValueToBoolean(ESCX_ValueStringAt(ctx->values[%dU],%s))'%(data_index[node.value.id],expression_c(ast.unparse(node.slice) if hasattr(ast,'unparse') else str(node.slice.value)))
             if ecma and isinstance(node,ast.Constant) and node.value is None:
                 return 'ESCX_FALSE'
             if ecma and isinstance(node,ast.Name) and node.id=='ESCX_NULL':
@@ -126,12 +138,17 @@ class CBackend(Backend):
                     if destination_index is None: raise ValueError('ESCX1493: string destination storage is required')
                     if len(n.value.encode('utf-16-le')) // 2 >= 64: raise ValueError('ESCX1493: string literal exceeds ESCX_VALUE_STRING_CAPACITY')
                     return 'ESCX_ValueStringCopyUtf8(%s,ESCX_VALUE_STRING_CAPACITY,%s)'%(destination,c_utf8_literal(n.value))
+                if isinstance(n,ast.Subscript) and isinstance(n.value,ast.Name) and n.value.id in data_index:
+                    indexed='ESCX_ValueStringAt(%s->values[%dU],%s)'%(context_name,data_index[n.value.id],expression_c(ast.unparse(n.slice) if hasattr(ast,'unparse') else str(n.slice.value)))
+                    if destination_index is None: return indexed
+                    return 'ESCX_ValueStringCopy(%s,ESCX_VALUE_STRING_CAPACITY,%s)'%(destination,indexed)
                 if isinstance(n,ast.BinOp) and isinstance(n.op,ast.Add):
                     if destination_index is None: raise ValueError('ESCX1493: concatenation destination storage is required')
                     left=tagged_value(n.left); right=tagged_value(n.right)
                     return 'ESCX_ValueStringConcat(%s,ESCX_VALUE_STRING_CAPACITY,%s,%s)'%(destination,left,right)
                 raise ValueError('ESCX1493: expression is not a supported tagged string value')
             if isinstance(node,ast.Constant) and isinstance(node.value,str): return tagged_value(node)
+            if isinstance(node,ast.Subscript): return tagged_value(node)
             if isinstance(node,ast.BinOp) and isinstance(node.op,ast.Add):
                 def known_string(n):
                     return (isinstance(n,ast.Constant) and isinstance(n.value,str)) or (isinstance(n,ast.Name) and n.id in string_data_names)
@@ -598,6 +615,8 @@ set_target_properties(%s PROPERTIES C_STANDARD 90 C_STANDARD_REQUIRED YES C_EXTE
             def tree(node):
                 if isinstance(node,ast.Constant): return {'kind':'literal','value':node.value,'value_type':('Undefined' if node.value is None else 'Boolean' if isinstance(node.value,bool) else 'Number' if isinstance(node.value,(int,float)) else 'String')}
                 if isinstance(node,ast.Name): return {'kind':'variable','name':node.id}
+                if isinstance(node,ast.Attribute): return {'kind':'property','property':node.attr,'value':tree(node.value),'value_type':'Number'}
+                if isinstance(node,ast.Subscript): return {'kind':'index','value':tree(node.value),'index':tree(node.slice),'value_type':'StringOrUndefined'}
                 if isinstance(node,ast.Call): return {'kind':'In','state':node.args[0].value}
                 if isinstance(node,ast.UnaryOp): return {'kind':'unary','operator':type(node.op).__name__,'operand':tree(node.operand)}
                 if isinstance(node,ast.BinOp): return {'kind':'binary','operator':type(node.op).__name__,'left':tree(node.left),'right':tree(node.right)}

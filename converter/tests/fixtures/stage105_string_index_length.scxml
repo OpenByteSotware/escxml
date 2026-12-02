@@ -1,0 +1,8 @@
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" name="stage105_string_index_length" datamodel="ecmascript" initial="running">
+  <datamodel><data id="text" expr="'A😀Z'"/><data id="high"/><data id="low"/><data id="missing"/><data id="length" expr="0"/><data id="result" expr="0"/></datamodel>
+  <state id="running">
+    <onentry><script>high = text[1]; low = text[2]; missing = text[99]; length = text.length; result = (text.length === 4) + (text[0] === 'A') * 10 + (text[3] === 'Z') * 100 + (text[99] === undefined) * 1000;</script></onentry>
+    <transition cond="text[0]" target="passed"/>
+  </state>
+  <final id="passed"/>
+</scxml>

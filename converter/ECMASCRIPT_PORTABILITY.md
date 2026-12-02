@@ -62,3 +62,8 @@ ASCII string literals are represented as tagged immutable values and copied into
 ## Stage 104 Unicode and UTF-16
 
 String storage and length now use UTF-16 code units. Supplementary characters occupy a high/low surrogate pair, so an emoji contributes two to `string_length`, matching ECMAScript String length behavior. Literal equality compares exact code-unit sequences, with no Unicode normalization. Generated comparison literals are static UTF-16 arrays; initialization literals are validated UTF-8 decoded into fixed UTF-16 buffers. Capacity is measured in UTF-16 code units including one terminator slot. Lone-surrogate source literals, normalization, locale collation, grapheme segmentation, String methods, indexing, and escape-source preservation remain unsupported.
+
+
+## Stage 105 String length and indexing
+
+`.length` returns the fixed UTF-16 code-unit count. Bracket indexing returns a tagged one-code-unit String, not a Unicode scalar or grapheme. Therefore indexing the two positions occupied by a supplementary character returns the high and low surrogate separately, matching ECMAScript String indexing. Invalid, fractional, negative, NaN, and out-of-range indices produce Undefined. The portable IR records `property` and `index` nodes. Array literals remain rejected. Computed property names, String objects, code-point iteration, methods, and assignment to a string index remain unsupported.
