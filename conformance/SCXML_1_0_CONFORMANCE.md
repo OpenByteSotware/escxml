@@ -109,3 +109,7 @@ The generator recursively marks completion-capable compound and parallel states.
 ##### Stage 118 assertion 294
 
 A bounded generator adapter carries a context-owned tagged value from final-state donedata into the generated `done.state` event. The payload is evaluated after final onentry, has stable machine-context lifetime, and uses the existing fixed internal queue. No copying, heap allocation, runtime expression parsing, or state lookup is introduced.
+
+#### Stage 118.1 corrective generator release
+
+Generated transition entry plans now include the complete initial closure of compound and parallel targets. Generated exit plans exclude the transition domain itself. Stage 118 standalone execution no longer depends on a host log callback. Runtime transition-domain validation remains unchanged.

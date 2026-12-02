@@ -2,13 +2,14 @@ import csv,shutil,subprocess,sys,tempfile,unittest
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT))
 from escxml import parse_file,parse_text,DiagnosticError
+from escxml.model import Executable
 from escxml.backends.registry import get
 class Options:name='stage118_w3c_donedata'
 class Stage118Tests(unittest.TestCase):
  def test_donedata_payload_on_done_state_native_c90(self):
   if not shutil.which('gcc'):self.skipTest('gcc unavailable')
   with tempfile.TemporaryDirectory() as d:
-   out=Path(d)/'generated';get('c').emit(parse_file(ROOT/'tests/fixtures/stage118_w3c_donedata.scxml'),out,Options());g=out/'stage118_w3c_donedata'
+   out=Path(d)/'generated';machine=parse_file(ROOT/'tests/fixtures/stage118_w3c_donedata.scxml');machine.states[0].transitions[0].executable.append(Executable('log',{'label':'verify-donedata'},'',[]));get('c').emit(machine,out,Options());g=out/'stage118_w3c_donedata'
    code=(g/'stage118_w3c_donedata_machine.c').read_text(encoding='ascii');self.assertIn('stage118_w3c_donedata_done_data_',code);self.assertIn('&ctx->values[0U]',code)
    runner=Path(d)/'runner.c';runner.write_text('''#include "stage118_w3c_donedata_machine.h"
 static int checked=0;

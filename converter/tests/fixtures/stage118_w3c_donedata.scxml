@@ -2,7 +2,7 @@
   <datamodel><data id="result" expr="294"/></datamodel>
   <state id="outer" initial="completed">
     <final id="completed"><donedata><content expr="result"/></donedata></final>
-    <transition event="done.state.outer" target="pass"><log label="verify-donedata"/></transition>
+    <transition event="done.state.outer" target="pass"/>
   </state>
   <final id="pass"/><final id="fail"/>
 </scxml>

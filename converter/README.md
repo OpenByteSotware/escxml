@@ -111,3 +111,7 @@ Parallel completion events are generated only when all non-history regions can c
 ########## Stage 118 bounded donedata
 
 Final states may use `<donedata><content expr="variable"/></donedata>` in the ECMAScript tagged-value profile. The generated callback publishes a stable pointer to the context-owned `ESCX_Value`; unsupported donedata shapes fail with ESCX2294.
+
+########### Stage 118.1 transition-plan corrective update
+
+Transition entry plans recursively include compound initial descendants and all parallel regions. Exit plans contain descendants of the transition domain, not the domain itself. This satisfies strict runtime transition-domain validation without weakening engine checks.

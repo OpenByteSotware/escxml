@@ -34,6 +34,22 @@ def _entry_path(target, domain, parents):
         path.append(current); current=parents[current]
     return list(reversed(path))
 
+def _initial_closure(state, flat, index_by_id, result, seen):
+    if state in seen: return
+    seen.add(state)
+    node=flat[state]
+    if node.kind == "parallel":
+        for child in node.states:
+            if child.kind == "history": continue
+            index=index_by_id[child.id]
+            if index not in seen: result.append(index)
+            _initial_closure(index,flat,index_by_id,result,seen)
+    elif node.kind == "state" and node.states:
+        target_id=node.initial[0] if node.initial else node.states[0].id
+        target=index_by_id[target_id]
+        if target not in seen: result.append(target)
+        _initial_closure(target,flat,index_by_id,result,seen)
+
 def analyze(machine):
     flat=list(_walk(machine.states)); index_by_id={s.id:i for i,s in enumerate(flat)}
     parents=[index_by_id.get(s.parent) for s in flat]
@@ -58,12 +74,13 @@ def analyze(machine):
                 domain=source if effective == "internal" else _lcca(source,targets,parents)
                 # None represents the implicit SCXML document root. Its descendants
                 # are every explicit state in the generated machine.
-                domain_desc=set(_descendants(domain,parents)) if domain is not None else set(range(len(flat)))
+                domain_desc=set(i for i in _descendants(domain,parents) if i != domain) if domain is not None else set(range(len(flat)))
                 exits=sorted(domain_desc,key=lambda i:(-flat[i].depth,-flat[i].order))
                 seen=set()
                 for target in targets:
                     for entered in _entry_path(target,domain,parents):
                         if entered not in seen: entries.append(entered);seen.add(entered)
+                for target in targets: _initial_closure(target,flat,index_by_id,entries,set())
                 entries.sort(key=lambda i:(flat[i].depth,flat[i].order))
             transitions.append(AnalyzedTransition(len(transitions),source,targets,list(transition.events),transition.condition,
                 transition.transition_type,effective,domain,exits,entries,transition.order))
