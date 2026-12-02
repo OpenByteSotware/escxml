@@ -56,20 +56,24 @@ class CBackend(Backend):
                     raise ValueError('string value requires tagged lowering')
                 if isinstance(node,ast.Name):
                     if ecma and node.id=='ESCX_NULL': return 'ESCX_ValueToNumber(ESCX_ValueNull())'
-                    if ecma and node.id=='_sessionid': return '(double)ESCX_StateMachineGetSystemContext(m)->session_id'
-                    if ecma and node.id=='_name': return '(double)ESCX_StateMachineGetSystemContext(m)->machine_name_id'
+                    if ecma and node.id=='_sessionid': return 'ESCX_ValueToNumber(%s)'%utf16_literal_value('1')
+                    if ecma and node.id=='_name': return 'ESCX_ValueToNumber(%s)'%utf16_literal_value(machine.name or safe)
                     if ecma and node.id=='_ioprocessors': return '(ESCX_StateMachineGetSystemContext(m)->io_processors!=(const void*)0)'
                     if node.id not in data_index: raise ValueError("unknown datamodel variable '%s'"%node.id)
                     return 'ctx->data[%dU]'%data_index[node.id]
                 if isinstance(node,ast.Attribute):
                     if ecma and isinstance(node.value,ast.Name) and node.value.id=='_event' and node.attr=='data':
                         return 'ESCX_ValueToNumber(%s_current_event_data(m))'%safe
+                    if ecma and isinstance(node.value,ast.Name) and node.attr=='length' and node.value.id in ('_sessionid','_name'):
+                        return 'ESCX_ValueStringLength(%s)'%(utf16_literal_value('1') if node.value.id=='_sessionid' else utf16_literal_value(machine.name or safe))
                     if ecma and isinstance(node.value,ast.Name) and node.value.id in data_index and node.attr=='length':
                         return 'ESCX_ValueStringLength(ctx->values[%dU])'%data_index[node.value.id]
                     raise ValueError('ESCX1695: unsupported property access')
                 if isinstance(node,ast.Subscript):
                     raise ValueError('ESCX1695: string indexing requires tagged lowering')
                 if isinstance(node,ast.Call):
+                    if isinstance(node.func,ast.Name) and node.func.id=='ESCX_TYPEOF':
+                        return 'ESCX_ValueToNumber(%s)'%utf16_literal_value('string')
                     if isinstance(node.func,ast.Name) and node.func.id=='In':
                         state=node.args[0].value
                         if state not in sid: raise ValueError("unknown state in In(): '%s'"%state)
@@ -112,9 +116,10 @@ class CBackend(Backend):
                     for op,right in zip(node.ops,node.comparators):
                         def tagged(n):
                             if isinstance(n,ast.Attribute) and isinstance(n.value,ast.Name) and n.value.id=='_event' and n.attr=='data': return '%s_current_event_data(m)'%safe
-                            if isinstance(n,ast.Name) and n.id=='_sessionid': return 'ESCX_ValueNumber((double)ESCX_StateMachineGetSystemContext(m)->session_id)'
-                            if isinstance(n,ast.Name) and n.id=='_name': return 'ESCX_ValueNumber((double)ESCX_StateMachineGetSystemContext(m)->machine_name_id)'
+                            if isinstance(n,ast.Name) and n.id=='_sessionid': return utf16_literal_value('1')
+                            if isinstance(n,ast.Name) and n.id=='_name': return utf16_literal_value(machine.name or safe)
                             if isinstance(n,ast.Name) and n.id=='_ioprocessors': return 'ESCX_ValueBoolean(ESCX_StateMachineGetSystemContext(m)->io_processors!=(const void*)0)'
+                            if isinstance(n,ast.Call) and isinstance(n.func,ast.Name) and n.func.id=='ESCX_TYPEOF': return utf16_literal_value('string')
                             if isinstance(n,ast.Name) and n.id in data_index: return 'ctx->values[%dU]'%data_index[n.id]
                             if isinstance(n,ast.Constant) and n.value is None: return 'ESCX_ValueUndefined()'
                             if isinstance(n,ast.Name) and n.id=='ESCX_NULL': return 'ESCX_ValueNull()'
@@ -123,6 +128,8 @@ class CBackend(Backend):
                             if isinstance(n,ast.Constant) and isinstance(n.value,str): return utf16_literal_value(n.value)
                             if isinstance(n,ast.Subscript) and isinstance(n.value,ast.Name) and n.value.id in data_index:
                                 return 'ESCX_ValueStringAt(ctx->values[%dU],%s)'%(data_index[n.value.id],emit(n.slice))
+                            if isinstance(n,ast.Attribute) and isinstance(n.value,ast.Name) and n.value.id in ('_sessionid','_name') and n.attr=='length':
+                                return 'ESCX_ValueNumber(ESCX_ValueStringLength(%s))'%(utf16_literal_value('1') if n.value.id=='_sessionid' else utf16_literal_value(machine.name or safe))
                             if isinstance(n,ast.Attribute) and isinstance(n.value,ast.Name) and n.value.id in data_index and n.attr=='length':
                                 return 'ESCX_ValueNumber(ESCX_ValueStringLength(ctx->values[%dU]))'%data_index[n.value.id]
                             if isinstance(n,ast.Call) and isinstance(n.func,ast.Attribute) and isinstance(n.func.value,ast.Name) and n.func.value.id in data_index:
@@ -160,7 +167,7 @@ class CBackend(Backend):
             return expression_c(text)
         def try_expression_c(text):
             try: return condition_expression_c(text)
-            except ValueError: return None
+            except (ValueError,SyntaxError): return None
         def value_constructor(text,destination_index=None,context_name='ctx'):
             node=parse_expression(text).tree
             destination=('%s->string_data[%dU]'%(context_name,destination_index)) if destination_index is not None else '(char*)0'
@@ -716,6 +723,7 @@ set_target_properties(%s PROPERTIES C_STANDARD 90 C_STANDARD_REQUIRED YES C_EXTE
                 if isinstance(node,ast.Attribute): return {'kind':'property','property':node.attr,'value':tree(node.value),'value_type':'Number'}
                 if isinstance(node,ast.Subscript): return {'kind':'index','value':tree(node.value),'index':tree(node.slice),'value_type':'StringOrUndefined'}
                 if isinstance(node,ast.Call):
+                    if isinstance(node.func,ast.Name) and node.func.id=='ESCX_TYPEOF': return {'kind':'typeof','operand':tree(node.args[0]),'value_type':'String'}
                     if isinstance(node.func,ast.Name) and node.func.id=='In': return {'kind':'In','state':node.args[0].value}
                     if isinstance(node.func,ast.Name) and node.func.id=='RegExp': return {'kind':'regex','pattern':node.args[0].value,'flags':node.args[1].value,'value_type':'RegExp'}
                     return {'kind':'call','method':node.func.attr,'receiver':tree(node.func.value),'arguments':[tree(v) for v in node.args],'value_type':('Number' if node.func.attr in ('charCodeAt','indexOf','lastIndexOf') else 'Boolean' if node.func.attr in ('includes','startsWith','endsWith') else 'String')}

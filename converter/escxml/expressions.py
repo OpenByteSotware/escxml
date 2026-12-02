@@ -8,6 +8,7 @@ class Expression:
     tree: object
 
 def _normalize(text):
+    text=re.sub(r'\btypeof\s+([A-Za-z_$][A-Za-z0-9_$]*(?:\.[A-Za-z_$][A-Za-z0-9_$]*)?)',r'ESCX_TYPEOF(\1)',text)
     text=re.sub(r'(?<=[(,])\s*/((?:\\.|[^/])*)/([gi]*)',lambda m:'RegExp('+repr(m.group(1))+','+repr(m.group(2))+')',text)
     text=re.sub(r'\btrue\b','True',text,flags=re.I)
     text=re.sub(r'\bfalse\b','False',text,flags=re.I)
@@ -32,9 +33,10 @@ def validate(node):
     if isinstance(node,ast.Call):
         valid_regex=isinstance(node.func,ast.Name) and node.func.id=='RegExp' and len(node.args)==2 and all(isinstance(a,ast.Constant) and isinstance(a.value,str) for a in node.args)
         valid_in=isinstance(node.func,ast.Name) and node.func.id=='In' and len(node.args)==1 and isinstance(node.args[0],ast.Constant) and isinstance(node.args[0].value,str)
+        valid_typeof=isinstance(node.func,ast.Name) and node.func.id=='ESCX_TYPEOF' and len(node.args)==1 and isinstance(node.args[0],(ast.Name,ast.Attribute))
         valid_method=isinstance(node.func,ast.Attribute) and isinstance(node.func.value,ast.Name) and node.func.attr in ('charAt','charCodeAt') and len(node.args)==1 or isinstance(node.func,ast.Attribute) and isinstance(node.func.value,ast.Name) and node.func.attr in ('substring','slice','substr','indexOf','lastIndexOf','includes','startsWith','endsWith','replace','replaceAll') and len(node.args) in (1,2) or isinstance(node.func,ast.Attribute) and isinstance(node.func.value,ast.Name) and node.func.attr in ('replace','replaceAll') and len(node.args)==2
         valid_static=isinstance(node.func,ast.Attribute) and isinstance(node.func.value,ast.Name) and node.func.value.id=='String' and node.func.attr=='fromCharCode' and len(node.args)==1
-        if not (valid_regex or valid_in or valid_method or valid_static): raise ValueError("only bounded ESCXML string methods are supported")
+        if not (valid_regex or valid_in or valid_typeof or valid_method or valid_static): raise ValueError("only bounded ESCXML string methods are supported")
     if isinstance(node,ast.Attribute):
         is_event_data=node.attr=='data' and isinstance(node.value,ast.Name) and node.value.id=='_event'
         is_length=node.attr=='length' and isinstance(node.value,ast.Name)

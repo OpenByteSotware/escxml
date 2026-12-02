@@ -1,6 +1,6 @@
 <scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" name="stage121_w3c_system_variables" datamodel="ecmascript" initial="check">
   <state id="check">
-    <transition cond="_ioprocessors &amp;&amp; _sessionid === 1 &amp;&amp; _name &gt; 0" target="pass"/>
+    <transition cond="_ioprocessors &amp;&amp; typeof _sessionid === 'string' &amp;&amp; _sessionid.length &gt; 0 &amp;&amp; _name === 'stage121_w3c_system_variables'" target="pass"/>
     <transition target="fail"/>
   </state>
   <final id="pass"/><final id="fail"/>

@@ -130,3 +130,7 @@ Generated standalone machines configure a stable session ID and deterministic no
 ############## Stage 121 I/O processors and immutable system variables
 
 Generated standalone machines bind a fixed SCXML/internal I/O processor descriptor table. Assignments to `_sessionid`, `_name`, `_event`, or `_ioprocessors` fail generation with ESCX2394.
+
+############### Stage 121.1 W3C system String correction
+
+`_sessionid` is exposed as the immutable String `"1"` for the generated standalone session, and `_name` is the exact SCXML `name` attribute. Bounded conditions support `typeof`, `.length`, and tagged UTF-16 strict equality for these system variables. Numeric system-context IDs remain available only to the engine for compact routing.

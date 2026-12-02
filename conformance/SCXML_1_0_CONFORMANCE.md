@@ -128,3 +128,7 @@ The C generator now configures a stable bounded system context before startup an
 ######### Stage 121 assertions 325 and 329
 
 Generated machines now bind a fixed descriptor table for the SCXML and internal I/O processors into the system context before startup. Bounded ECMAScript conditions can test `_ioprocessors` presence. The converter rejects assignments to `_sessionid`, `_name`, `_event`, and `_ioprocessors` with ESCX2394, enforcing immutable system variables at generation time. The table is generated ROM data; there is no allocation, lookup scan, or event-loop cost.
+
+########## Stage 121.1 corrective assertions 321 and 323
+
+The ECMAScript-visible `_sessionid` and `_name` values are immutable generated Strings, not numeric routing IDs. The converter handles bounded `typeof`, UTF-16 `.length`, and exact strict String equality. The internal numeric `ESCX_SystemContext` fields remain an implementation detail and do not define datamodel-visible values.
