@@ -134,3 +134,7 @@ Generated standalone machines bind a fixed SCXML/internal I/O processor descript
 ############### Stage 121.1 W3C system String correction
 
 `_sessionid` is exposed as the immutable String `"1"` for the generated standalone session, and `_name` is the exact SCXML `name` attribute. Bounded conditions support `typeof`, `.length`, and tagged UTF-16 strict equality for these system variables. Numeric system-context IDs remain available only to the engine for compact routing.
+
+################ Stage 122 bounded `_event` metadata
+
+Generated ECMAScript guards can read all seven SCXML Event fields. Name/type/origintype are immutable generated Strings, sendid/invokeid are fixed-buffer decimal Strings when present, and absent origin or identifiers are Undefined. Event data retains its tagged payload.

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<scxml xmlns="http://www.w3.org/2005/07/scxml"
+       version="1.0"
+       name="stage122_w3c_event_metadata"
+       datamodel="ecmascript"
+       initial="waiting">
+
+  <state id="waiting">
+    <onentry>
+      <raise event="metadata.check"/>
+    </onentry>
+
+    <transition
+        event="metadata.check"
+        cond="_event.name === 'metadata.check' &amp;&amp;
+              _event.type === 'internal' &amp;&amp;
+              _event.sendid === undefined &amp;&amp;
+              _event.origin === undefined &amp;&amp;
+              _event.origintype === undefined &amp;&amp;
+              _event.invokeid === undefined &amp;&amp;
+              _event.data === undefined"
+        target="pass"/>
+
+    <transition event="metadata.check" target="fail"/>
+  </state>
+
+  <final id="pass"/>
+  <final id="fail"/>
+</scxml>

@@ -35,3 +35,4 @@ python converter\escxmlc.py converter\tests\fixtures\stage121_w3c_system_variabl
 
 python converter\escxmlc.py converter/tests/fixtures/stage120_w3c_system_context.scxml --backend c --output generated --name stage120_w3c_system_context
 
+python converter\escxmlc.py converter\tests\fixtures\stage122_w3c_event_metadata.scxml --backend c --output generated --name stage122_w3c_event_metadata

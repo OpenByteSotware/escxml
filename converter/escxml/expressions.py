@@ -38,10 +38,10 @@ def validate(node):
         valid_static=isinstance(node.func,ast.Attribute) and isinstance(node.func.value,ast.Name) and node.func.value.id=='String' and node.func.attr=='fromCharCode' and len(node.args)==1
         if not (valid_regex or valid_in or valid_typeof or valid_method or valid_static): raise ValueError("only bounded ESCXML string methods are supported")
     if isinstance(node,ast.Attribute):
-        is_event_data=node.attr=='data' and isinstance(node.value,ast.Name) and node.value.id=='_event'
+        is_event_field=node.attr in ('name','type','sendid','origin','origintype','invokeid','data') and isinstance(node.value,ast.Name) and node.value.id=='_event'
         is_length=node.attr=='length' and isinstance(node.value,ast.Name)
         is_method=node.attr in ('charAt','charCodeAt','fromCharCode','substring','slice','substr','indexOf','lastIndexOf','includes','startsWith','endsWith','replace','replaceAll') and isinstance(node.value,ast.Name)
-        if not (is_event_data or is_length or is_method): raise ValueError("unsupported string property or method")
+        if not (is_event_field or is_length or is_method): raise ValueError("unsupported string property or method")
     if isinstance(node,ast.Subscript):
         if not isinstance(node.value,ast.Name): raise ValueError("only variable string indexing is supported")
         if not isinstance(node.slice,(ast.Constant,ast.Name,ast.UnaryOp,ast.BinOp)): raise ValueError("unsupported string index expression")

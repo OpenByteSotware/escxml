@@ -62,8 +62,8 @@ class CBackend(Backend):
                     if node.id not in data_index: raise ValueError("unknown datamodel variable '%s'"%node.id)
                     return 'ctx->data[%dU]'%data_index[node.id]
                 if isinstance(node,ast.Attribute):
-                    if ecma and isinstance(node.value,ast.Name) and node.value.id=='_event' and node.attr=='data':
-                        return 'ESCX_ValueToNumber(%s_current_event_data(m))'%safe
+                    if ecma and isinstance(node.value,ast.Name) and node.value.id=='_event' and node.attr in ('name','type','sendid','origin','origintype','invokeid','data'):
+                        return 'ESCX_ValueToNumber(%s_current_event_%s(m))'%(safe,node.attr)
                     if ecma and isinstance(node.value,ast.Name) and node.attr=='length' and node.value.id in ('_sessionid','_name'):
                         return 'ESCX_ValueStringLength(%s)'%(utf16_literal_value('1') if node.value.id=='_sessionid' else utf16_literal_value(machine.name or safe))
                     if ecma and isinstance(node.value,ast.Name) and node.value.id in data_index and node.attr=='length':
@@ -115,7 +115,7 @@ class CBackend(Backend):
                         return 'Number'
                     for op,right in zip(node.ops,node.comparators):
                         def tagged(n):
-                            if isinstance(n,ast.Attribute) and isinstance(n.value,ast.Name) and n.value.id=='_event' and n.attr=='data': return '%s_current_event_data(m)'%safe
+                            if isinstance(n,ast.Attribute) and isinstance(n.value,ast.Name) and n.value.id=='_event' and n.attr in ('name','type','sendid','origin','origintype','invokeid','data'): return '%s_current_event_%s(m)'%(safe,n.attr)
                             if isinstance(n,ast.Name) and n.id=='_sessionid': return utf16_literal_value('1')
                             if isinstance(n,ast.Name) and n.id=='_name': return utf16_literal_value(machine.name or safe)
                             if isinstance(n,ast.Name) and n.id=='_ioprocessors': return 'ESCX_ValueBoolean(ESCX_StateMachineGetSystemContext(m)->io_processors!=(const void*)0)'
@@ -437,7 +437,7 @@ class CBackend(Backend):
         active=max(1,(state_count+7)//8); completion=active; exits=max(1,a.storage.max_microstep_exits); entries=max(1,a.storage.max_microstep_entries)
         history_bytes=max(1,a.storage.history_bytes_per_slot); history_slots=max(1,len(histories)); history_total=history_bytes*history_slots; states=states_enum; data_count=len(data_names); data_storage=max(1,data_count); data_enum=enum_lines(['    %s_DATA_%s = %d'%(up,ident(name).upper(),index) for index,name in enumerate(data_names)] or ['    %s_DATA_NONE = 0'%up])
         data_type='double' if ecma else 'long'
-        value_storage=(' ESCX_Value values[%d]; ESCX_UINT16_T string_data[%d][ESCX_VALUE_STRING_CAPACITY];'%(data_storage,data_storage)) if ecma else ''
+        value_storage=(' ESCX_Value values[%d]; ESCX_UINT16_T string_data[%d][ESCX_VALUE_STRING_CAPACITY]; ESCX_UINT16_T event_sendid_string[6]; ESCX_UINT16_T event_invokeid_string[4];'%(data_storage,data_storage)) if ecma else ''
         value_include='#include "ESCXNumber.h"\n#include "ESCXValue.h"' if ecma else ''
         header='''#ifndef {guard}\n#define {guard}\n#include "StateMachine.h"
 {value_include}\n#ifdef __cplusplus\nextern "C" {{\n#endif\ntypedef enum {safe}_StateId {{\n{states}\n}} {safe}_StateId;\ntypedef enum {safe}_EventId {{\n{event_lines}\n}} {safe}_EventId;\n#define {up}_VARIABLE_COUNT {data_count}U\ntypedef enum {safe}_DataId {{\n{data_enum}\n}} {safe}_DataId;\ntypedef int (*{safe}_ConditionCallback)(ESCX_StateMachine*, ESCX_UINT16_T, void*);\ntypedef int (*{safe}_ExecutableCallback)(ESCX_StateMachine*, ESCX_UINT16_T, void*);\ntypedef struct {safe}_Context {{ void* user_context; {data_type} data[{data_storage}];{value_storage} {safe}_ConditionCallback condition; {safe}_ExecutableCallback execute; }} {safe}_Context;\ntypedef struct {safe}_Storage {{\n ESCX_BYTE_T active_bits[{active}]; ESCX_BYTE_T completion_bits[{completion}];\n ESCX_BYTE_T data_initialized_bits[{active}];\n ESCX_BYTE_T exit_buffer[{exits}]; ESCX_BYTE_T entry_buffer[{entries}];\n ESCX_BYTE_T exit_seen[{active}]; ESCX_BYTE_T entry_seen[{active}];\n ESCX_BYTE_T history_valid[{history_slots}]; ESCX_BYTE_T history_bits[{history_total}];\n ESCX_HistoryStorage history; ESCX_MicrostepWorkspace workspace;\n}} {safe}_Storage;\nextern const ESCX_StateMachineDefinition {safe}_definition;\nESCX_ProcessStatus {safe}_initialize(ESCX_StateMachine*, {safe}_Storage*, {safe}_Context*);\n#ifdef __cplusplus\n}}\n#endif\n#endif\n'''.format(**locals())
@@ -446,6 +446,16 @@ class CBackend(Backend):
         if ecma:
             out.append('#include "ESCXNumber.h"\n')
             out.append('static ESCX_Value %s_current_event_data(ESCX_StateMachine* m) { const ESCX_Event* e; e=ESCX_StateMachineGetCurrentEvent(m); if((e==(const ESCX_Event*)0)||(e->data==(void*)0))return ESCX_ValueUndefined(); return *((const ESCX_Value*)e->data); }\n'%safe)
+            name_cases=[]
+            for event_name,event_id in events.items():
+                if event_name!='*': name_cases.append('case %dU: return %s;'%(event_id,utf16_literal_value(event_name)))
+            out.append('static ESCX_Value %s_current_event_name(ESCX_StateMachine* m) { const ESCX_Event* e; e=ESCX_StateMachineGetCurrentEvent(m); if((e==(const ESCX_Event*)0)||(e->name_id==ESCX_NO_EVENT))return ESCX_ValueUndefined(); switch(e->name_id){ %s default:return ESCX_ValueUndefined(); } }\n'%(safe,' '.join(name_cases)))
+            out.append('static ESCX_Value %s_current_event_type(ESCX_StateMachine* m) { const ESCX_Event* e; e=ESCX_StateMachineGetCurrentEvent(m); if((e==(const ESCX_Event*)0)||(e->name_id==ESCX_NO_EVENT))return ESCX_ValueUndefined(); if(e->type==ESCX_EVENT_TYPE_PLATFORM)return %s; if(e->type==ESCX_EVENT_TYPE_INTERNAL)return %s; if(e->type==ESCX_EVENT_TYPE_EXTERNAL)return %s; return ESCX_ValueUndefined(); }\n'%(safe,utf16_literal_value('platform'),utf16_literal_value('internal'),utf16_literal_value('external')))
+            out.append('static ESCX_Value %s_event_unsigned_string(ESCX_UINT16_T value, ESCX_UINT16_T* buffer, ESCX_UINT16_T capacity) { ESCX_UINT16_T count,i,digit; if((buffer==(ESCX_UINT16_T*)0)||(capacity<2U))return ESCX_ValueUndefined(); count=0U; do { if((ESCX_UINT16_T)(count+1U)>=capacity)return ESCX_ValueUndefined(); digit=(ESCX_UINT16_T)(value%%10U); buffer[count++]=(ESCX_UINT16_T)(0x0030U+digit); value=(ESCX_UINT16_T)(value/10U); } while(value!=0U); for(i=0U;i<count/2U;++i){digit=buffer[i];buffer[i]=buffer[count-i-1U];buffer[count-i-1U]=digit;} buffer[count]=0U; return ESCX_ValueStringView(buffer,count); }\n'%safe)
+            out.append('static ESCX_Value %s_current_event_sendid(ESCX_StateMachine* m) { const ESCX_Event* e; %s_Context* ctx; e=ESCX_StateMachineGetCurrentEvent(m); if((e==(const ESCX_Event*)0)||(e->name_id==ESCX_NO_EVENT)||(e->send_id==ESCX_NO_SEND_ID)||(m->instance==(void*)0))return ESCX_ValueUndefined(); ctx=(%s_Context*)m->instance; return %s_event_unsigned_string(e->send_id,ctx->event_sendid_string,6U); }\n'%(safe,safe,safe,safe))
+            out.append('static ESCX_Value %s_current_event_invokeid(ESCX_StateMachine* m) { const ESCX_Event* e; %s_Context* ctx; e=ESCX_StateMachineGetCurrentEvent(m); if((e==(const ESCX_Event*)0)||(e->name_id==ESCX_NO_EVENT)||(e->invoke_id==ESCX_NO_INVOKE)||(m->instance==(void*)0))return ESCX_ValueUndefined(); ctx=(%s_Context*)m->instance; return %s_event_unsigned_string((ESCX_UINT16_T)e->invoke_id,ctx->event_invokeid_string,4U); }\n'%(safe,safe,safe,safe))
+            out.append('static ESCX_Value %s_current_event_origin(ESCX_StateMachine* m) { const ESCX_Event* e; e=ESCX_StateMachineGetCurrentEvent(m); if((e==(const ESCX_Event*)0)||(e->name_id==ESCX_NO_EVENT))return ESCX_ValueUndefined(); return ESCX_ValueUndefined(); }\n'%safe)
+            out.append('static ESCX_Value %s_current_event_origintype(ESCX_StateMachine* m) { const ESCX_Event* e; e=ESCX_StateMachineGetCurrentEvent(m); if((e==(const ESCX_Event*)0)||(e->name_id==ESCX_NO_EVENT))return ESCX_ValueUndefined(); if(e->origin_type==ESCX_EVENT_ORIGIN_PLATFORM)return %s; if(e->origin_type==ESCX_EVENT_ORIGIN_SCXML)return %s; if(e->origin_type==ESCX_EVENT_ORIGIN_INVOKE)return %s; if(e->origin_type==ESCX_EVENT_ORIGIN_TIMER)return %s; return ESCX_ValueUndefined(); }\n'%(safe,utf16_literal_value('platform'),utf16_literal_value('http://www.w3.org/TR/scxml/#SCXMLEventProcessor'),utf16_literal_value('invoke'),utf16_literal_value('timer')))
         state_data={state.id:[] for state in flat}
         root_data=[]
         for index,item in enumerate(machine.data):

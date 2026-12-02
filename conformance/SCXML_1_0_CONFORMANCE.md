@@ -132,3 +132,7 @@ Generated machines now bind a fixed descriptor table for the SCXML and internal 
 ########## Stage 121.1 corrective assertions 321 and 323
 
 The ECMAScript-visible `_sessionid` and `_name` values are immutable generated Strings, not numeric routing IDs. The converter handles bounded `typeof`, UTF-16 `.length`, and exact strict String equality. The internal numeric `ESCX_SystemContext` fields remain an implementation detail and do not define datamodel-visible values.
+
+########### Stage 122 assertion 330
+
+Generated adapters expose every SCXML Event field through the bounded tagged-value model: name, type, sendid, origin, origintype, invokeid, and data. A self-checking internal raised-event fixture validates exact name, `internal` type, SCXML event-processor origin type, and Undefined optional metadata. Generated ROM maps event IDs directly to UTF-16 names; fixed context buffers format present numeric send/invoke identifiers as Strings. No heap allocation or event-dispatch scan is introduced.
