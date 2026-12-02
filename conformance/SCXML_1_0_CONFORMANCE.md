@@ -141,3 +141,8 @@ Generated adapters expose every SCXML Event field through the bounded tagged-val
 ############ Stage 123 assertions 279 and 280
 
 Self-checking generated C90 adapters verify early and late datamodel binding. The early adapter reads data owned by an unentered state from the initial state's onentry. The late adapter proves the same value is Undefined before entry, initialized before onentry, and not reinitialized on re-entry. Fixed initialization bits provide once-per-session behavior with no allocation or event-loop search. Assertions remain MAPPED pending official W3C artifact import.
+
+
+############# Stage 124 assertions 504, 505, 506, and 533
+
+A self-checking generated C90 adapter verifies external LCCA domains, legal internal compound-to-descendant transitions, invalid outside-target internal normalization, and atomic-source internal normalization. The analyzer and runtime validator now compute external domains from the least common proper compound ancestor. Internal eligibility requires a compound source and proper descendant targets. Assertions remain MAPPED pending official W3C artifact import.

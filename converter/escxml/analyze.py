@@ -20,9 +20,15 @@ def _is_descendant(state, ancestor, parents):
 
 def _lcca(source, targets, parents):
     if not targets: return None
-    chains=[_ancestors(t, parents) for t in [source]+targets]
-    for candidate in chains[0]:
-        if all(candidate in chain for chain in chains[1:]): return candidate
+    # W3C computeTransitionDomain uses the least common *proper* compound
+    # ancestor for external transitions. Starting at the source parent makes
+    # external source-to-descendant and self transitions exit/re-enter source.
+    source_parent=parents[source]
+    chains=[_ancestors(t, parents) for t in targets]
+    candidate=source_parent
+    while candidate is not None:
+        if all(candidate in chain for chain in chains): return candidate
+        candidate=parents[candidate]
     return None
 
 def _descendants(root, parents):
@@ -69,7 +75,7 @@ def analyze(machine):
             targets=[index_by_id[t] for t in transition.targets]
             effective=transition.transition_type; domain=None; exits=[]; entries=[]
             if targets:
-                if effective == "internal" and (state.kind != "state" or not all(_is_descendant(t,source,parents) for t in targets)):
+                if effective == "internal" and (state.kind != "state" or not state.states or not all(t != source and _is_descendant(t,source,parents) for t in targets)):
                     effective="external"
                 domain=source if effective == "internal" else _lcca(source,targets,parents)
                 # None represents the implicit SCXML document root. Its descendants

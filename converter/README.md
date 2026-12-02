@@ -143,3 +143,8 @@ Generated ECMAScript guards can read all seven SCXML Event fields. Name/type/ori
 ################# Stage 123 W3C datamodel binding
 
 Generated adapters cover assertions 279 and 280. Early binding initializes state-local data for the complete document before first onentry. Late binding leaves unentered state-local data Undefined, initializes it immediately before the state first becomes active, and retains mutations across later re-entry in the same interpreter session. Tagged variable-to-variable assignment now preserves Number, Boolean, Null, and Undefined tags while copying String values into destination-owned fixed storage.
+
+
+################## Stage 124 W3C transition domains
+
+Generated adapters cover assertions 504, 505, 506, and 533. External domains now use the least common proper compound ancestor, so external self and source-to-descendant transitions exit and re-enter their source. Internal semantics require a compound source and proper descendant targets; atomic, self-targeting, and outside-target internal declarations normalize to external. Generated domain maps and runtime validation use the same rules.

@@ -515,7 +515,7 @@ static void ReadTransitionDomainDescriptor(const ESCX_TransitionDomainMap* map, 
 }
 static ESCX_BYTE_T LeastCommonCompoundAncestor(const ESCX_StateMachine* m, ESCX_BYTE_T source, const ESCX_TransitionDomainMap* map, const ESCX_TransitionDomainDescriptor* d)
 {
-	ESCX_BYTE_T candidate, target; ESCX_UINT16_T i; candidate = source; while (candidate != ESCX_NO_STATE) {
+	ESCX_BYTE_T candidate, target; ESCX_UINT16_T i; candidate = Parent(m, source); while (candidate != ESCX_NO_STATE) {
 		if ((Type(m, candidate) == ESCX_STATE_COMPOUND) || (Type(m, candidate) == ESCX_STATE_PARALLEL)) {
 			for (i = 0U; i < d->target_count; ++i) {
 				target = ESCX_ROM_READ_U8(&map->targets[d->first_target + i]); if (IsDescendantOf(m, target, candidate) == ESCX_FALSE)break;
