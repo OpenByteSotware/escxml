@@ -118,3 +118,8 @@ Generated transition entry plans now include the complete initial closure of com
 ###### Stage 119 assertions 318 and 319
 
 The ECMAScript generator now lowers bounded `_event.data` access through `ESCX_StateMachineGetCurrentEvent`. A neutral event scope maps null event data to tagged Undefined during initialization and eventless stabilization. While an event is being processed, `_event.data` reads the context-owned tagged payload from the current event descriptor. The generated self-checking fixture proves both scopes and retains a fail fallback. No payload copy, allocation, runtime expression parsing, or event-loop search is introduced.
+
+
+######## Stage 120 assertions 321 and 323
+
+The C generator now configures a stable bounded system context before startup and lowers `_sessionid` and `_name` through `ESCX_StateMachineGetSystemContext`. The standalone self-checking machine verifies both values are bound before initial eventless transition selection. IDs are fixed unsigned 16-bit generated identifiers, with session 1 reserved for the standalone generated instance and a deterministic nonzero machine-name identifier. No strings, allocation, runtime hashing, or dispatch scans are added.

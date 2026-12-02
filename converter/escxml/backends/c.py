@@ -26,6 +26,7 @@ class CBackend(Backend):
         folder=ident(source_stem or safe)
         output=output/folder; output.mkdir(parents=True,exist_ok=True)
         up=safe.upper(); guard=up+"_ESCXML_MACHINE_H"
+        machine_name_id=(sum((index+1)*ord(ch) for index,ch in enumerate(machine.name or safe)) % 65534)+1
         flat=[]
         def walk(states):
             for st in states: flat.append(st); walk(st.states)
@@ -55,6 +56,8 @@ class CBackend(Backend):
                     raise ValueError('string value requires tagged lowering')
                 if isinstance(node,ast.Name):
                     if ecma and node.id=='ESCX_NULL': return 'ESCX_ValueToNumber(ESCX_ValueNull())'
+                    if ecma and node.id=='_sessionid': return '(double)ESCX_StateMachineGetSystemContext(m)->session_id'
+                    if ecma and node.id=='_name': return '(double)ESCX_StateMachineGetSystemContext(m)->machine_name_id'
                     if node.id not in data_index: raise ValueError("unknown datamodel variable '%s'"%node.id)
                     return 'ctx->data[%dU]'%data_index[node.id]
                 if isinstance(node,ast.Attribute):
@@ -108,6 +111,8 @@ class CBackend(Backend):
                     for op,right in zip(node.ops,node.comparators):
                         def tagged(n):
                             if isinstance(n,ast.Attribute) and isinstance(n.value,ast.Name) and n.value.id=='_event' and n.attr=='data': return '%s_current_event_data(m)'%safe
+                            if isinstance(n,ast.Name) and n.id=='_sessionid': return 'ESCX_ValueNumber((double)ESCX_StateMachineGetSystemContext(m)->session_id)'
+                            if isinstance(n,ast.Name) and n.id=='_name': return 'ESCX_ValueNumber((double)ESCX_StateMachineGetSystemContext(m)->machine_name_id)'
                             if isinstance(n,ast.Name) and n.id in data_index: return 'ctx->values[%dU]'%data_index[n.id]
                             if isinstance(n,ast.Constant) and n.value is None: return 'ESCX_ValueUndefined()'
                             if isinstance(n,ast.Name) and n.id=='ESCX_NULL': return 'ESCX_ValueNull()'
@@ -622,6 +627,7 @@ class CBackend(Backend):
             out.append((' instance->values[%dU]=%s; instance->data[%dU]=ESCX_ValueToNumber(instance->values[%dU]);\n'%(index,value_constructor(item.expression,index,'instance') if item.expression else 'ESCX_ValueUndefined()',index,index)) if ecma else (' instance->data[%dU]=%s;\n'%(index,value)))
         for index,item in enumerate(machine.data):
             if item.owner_state is not None: out.append((' instance->values[%dU]=ESCX_ValueUndefined(); instance->data[%dU]=ESCX_ValueToNumber(instance->values[%dU]);\n'%(index,index,index)) if ecma else (' instance->data[%dU]=0L;\n'%index))
+        out.append(' { ESCX_SystemContext system_context; system_context.session_id=1U; system_context.machine_name_id=%dU; system_context.io_processors=(const void*)0; system_context.platform_data=(void*)0; r=ESCX_StateMachineConfigureSystemContext(m,&system_context); if(r!=ESCX_STATUS_PROCESSED)return r; }\n'%machine_name_id)
         configs=['ESCX_StateMachineConfigureCompletionStorage(m,s->completion_bits,%dU)'%completion,'ESCX_StateMachineConfigureDataBinding(m,%s,s->data_initialized_bits,%dU)'%('ESCX_DATA_BINDING_LATE' if machine.binding=='late' else 'ESCX_DATA_BINDING_EARLY',active),'ESCX_StateMachineConfigureEventMatching(m,%s_event_parent,%dU,%s)'%(safe,event_count,'ESCX_NO_EVENT' if wildcard_event is None else '(ESCX_BYTE_T)%dU'%wildcard_event),'ESCX_StateMachineConfigureErrorEvents(m,%s,%s)'%(('(ESCX_BYTE_T)%dU'%events['error.execution']) if 'error.execution' in events else 'ESCX_NO_EVENT',('(ESCX_BYTE_T)%dU'%events['error.communication']) if 'error.communication' in events else 'ESCX_NO_EVENT'),'ESCX_StateMachineConfigureFastDispatch(m,&%s_fast)'%safe,'ESCX_StateMachineConfigureConflictMap(m,&%s_conflicts)'%safe,'ESCX_StateMachineConfigurePreemptionMap(m,&%s_preemption)'%safe,'ESCX_StateMachineConfigureWorkspace(m,&s->workspace)','ESCX_StateMachineConfigureTransitionDomainMap(m,&%s_domain_map)'%safe,'ESCX_StateMachineConfigureExitOrder(m,&%s_exit_order_map)'%safe]
         if histories: configs.append('ESCX_StateMachineConfigureHistoryMap(m,&%s_history_map)'%safe)
         configs.append('ESCX_StateMachineConfigureRuntimeProfile(m,ESCX_RUNTIME_PROFILE_STRICT_O1)')

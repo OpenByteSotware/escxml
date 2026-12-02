@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<scxml xmlns="http://www.w3.org/2005/07/scxml"
+       version="1.0"
+       name="stage120_w3c_system_context"
+       datamodel="ecmascript"
+       initial="check">
+
+  <state id="check">
+    <transition
+        cond="typeof _sessionid === 'string' &amp;&amp;
+              _sessionid.length &gt; 0 &amp;&amp;
+              _name === 'stage120_w3c_system_context'"
+        target="pass"/>
+    <transition target="fail"/>
+  </state>
+
+  <final id="pass"/>
+  <final id="fail"/>
+</scxml>

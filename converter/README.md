@@ -120,3 +120,8 @@ Transition entry plans recursively include compound initial descendants and all 
 ############ Stage 119 bounded `_event.data` scope
 
 Generated ECMAScript conditions may compare `_event.data` as a tagged value. Null current-event data is exposed as Undefined; an active event exposes its context-owned `ESCX_Value` payload.
+
+
+############# Stage 120 generated system context
+
+Generated standalone machines configure a stable session ID and deterministic nonzero machine-name ID before start. Bounded ECMAScript conditions may read `_sessionid` and `_name` as tagged numeric identifiers.
