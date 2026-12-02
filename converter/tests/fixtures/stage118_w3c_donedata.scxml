@@ -1,8 +1,28 @@
-<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" name="stage118_w3c_donedata" datamodel="ecmascript" initial="outer">
-  <datamodel><data id="result" expr="294"/></datamodel>
+<scxml xmlns="http://www.w3.org/2005/07/scxml"
+       version="1.0"
+       name="stage118_w3c_donedata"
+       datamodel="ecmascript"
+       initial="outer">
+
+  <datamodel>
+    <data id="result" expr="294"/>
+  </datamodel>
+
   <state id="outer" initial="completed">
-    <final id="completed"><donedata><content expr="result"/></donedata></final>
-    <transition event="done.state.outer" target="pass"/>
+    <final id="completed">
+      <donedata>
+        <content expr="result"/>
+      </donedata>
+    </final>
+
+    <transition event="done.state.outer"
+                cond="_event.data === 294"
+                target="pass"/>
+
+    <transition event="done.state.outer"
+                target="fail"/>
   </state>
-  <final id="pass"/><final id="fail"/>
+
+  <final id="pass"/>
+  <final id="fail"/>
 </scxml>
