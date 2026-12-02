@@ -57,3 +57,8 @@ The C backend adds fixed-storage `ESCX_Value` tags for Number, Boolean, Null and
 ## Stage 103 String values
 
 ASCII string literals are represented as tagged immutable values and copied into per-variable fixed C90 buffers. String truthiness is false only for the empty string. Same-type strict and abstract equality compare content. Binary concatenation is supported when a direct operand is a string literal and the other operand is a supported String value. Default capacity is 64 bytes per datamodel variable and is configurable with `ESCX_VALUE_STRING_CAPACITY`; overflow does not truncate. Unicode escape decoding, Number/Boolean-to-String coercion, templates, nested arbitrary concatenation, objects, and mutable string APIs remain unsupported.
+
+
+## Stage 104 Unicode and UTF-16
+
+String storage and length now use UTF-16 code units. Supplementary characters occupy a high/low surrogate pair, so an emoji contributes two to `string_length`, matching ECMAScript String length behavior. Literal equality compares exact code-unit sequences, with no Unicode normalization. Generated comparison literals are static UTF-16 arrays; initialization literals are validated UTF-8 decoded into fixed UTF-16 buffers. Capacity is measured in UTF-16 code units including one terminator slot. Lone-surrogate source literals, normalization, locale collation, grapheme segmentation, String methods, indexing, and escape-source preservation remain unsupported.

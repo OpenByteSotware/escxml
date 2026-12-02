@@ -1,0 +1,5 @@
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" name="stage104_utf16" datamodel="ecmascript" initial="running">
+  <datamodel><data id="greeting" expr="'Hi 😀'"/><data id="accent" expr="'é'"/><data id="message" expr="''"/><data id="result" expr="0"/></datamodel>
+  <state id="running"><onentry><script>message = greeting + accent; result = (message === 'Hi 😀é') + (greeting === 'Hi 😀') * 10;</script></onentry><transition cond="message" target="passed"/></state>
+  <final id="passed"/>
+</scxml>

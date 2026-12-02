@@ -97,34 +97,19 @@ python converter\escxmlc.py C:\projects\SourceCode\git_repos\open_source\escxml\
 python converter\escxmlc.py C:\projects\SourceCode\git_repos\open_source\escxml\converter\tests\fixtures\stage87_datamodel_in.scxml --backend c --output generated --name datamodel_in
 python converter\escxmlc.py converter\tests\fixtures\structural.scxml --backend c --output generated --name structural
 python converter\escxmlc.py C:\projects\SourceCode\git_repos\open_source\escxml\converter\tests\fixtures\stage89_initial_transition_content.scxml --backend c --output generated --name initial_transition
-
-
 python converter\escxmlc.py converter\tests\fixtures\stage91_eventless_fallback.scxml --backend c --output generated --name eventless_fallback
-
 python converter\escxmlc.py converter\tests\fixtures\stage91_guard_fallback.scxml --backend c --output generated --name guard_fallback
 python converter\escxmlc.py converter\tests\fixtures\stage94_semantic_validation.scxml --backend c --output generated --name stage94_semantic_validation
 python converter\escxmlc.py converter\tests\fixtures\stage95_limits.scxml --backend c --output generated --name stage95_limits
-
 python converter\escxmlc.py converter\tests\fixtures\stage96_ecmascript.scxml --backend c --output generated --name ecmascript96
-
 python converter\escxmlc.py converter\tests\fixtures\stage97_ecmascript.scxml --backend c --output generated --name ecmascript97
-
-
 python converter\escxmlc.py converter\tests\fixtures\stage98_typed_numeric.scxml --backend c --output generated --name ecmascript98
-
 python converter\escxmlc.py converter\tests\fixtures\stage99_number.scxml --backend c --output generated --name stage99_number
-
 python converter\escxmlc.py converter\tests\fixtures\stage100_typed_comparisons.scxml --backend c --output generated --name stage100_typed_comparisons
-
 python converter\escxmlc.py converter\tests\fixtures\stage101_tagged_values.scxml --backend c --output generated --name stage101_tagged_values
-
-
-### v1.5.0 Stage 103 fixed string values and concatenation
-
-The bounded ECMAScript profile now supports single- and double-quoted ASCII string literals, fixed-storage String tags, string truthiness, strict/abstract same-type equality, and bounded binary String concatenation. Each generated datamodel variable receives `ESCX_VALUE_STRING_CAPACITY` bytes (default 64). Literal overflow and unsupported string expressions fail closed; runtime concatenation overflow produces Undefined rather than truncating.
-
-```powershell
+python converter\escxmlc.py converter\tests\fixtures\stage102_null_undefined_truthiness.scxml --backend c --output generated --name stage102_null_undefined_truthiness
 python converter\escxmlc.py converter\tests\fixtures\stage103_strings.scxml --backend c --output generated --name stage103_strings
-cmake -S . -B build-vs -DESCX_BUILD_GENERATED=ON
-cmake --build build-vs --config Debug
-```
+python converter\escxmlc.py converter\tests\fixtures\stage104_utf16.scxml --backend c --output generated --name stage104_utf16
+
+
+

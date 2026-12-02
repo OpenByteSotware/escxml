@@ -7,6 +7,7 @@ from ..expressions import parse_expression
 
 def ident(value): return "".join(c if c.isalnum() else "_" for c in value)
 def enum_lines(items): return ",\n".join(items)
+def c_utf8_literal(value): return '"'+''.join(('\\%03o'%b) for b in value.encode('utf-8'))+'"'
 def c_array(ctype,name,values,zero="0U"):
     body=", ".join(str(v) for v in values) if values else zero
     return "static const %s %s[%d] = { %s };\n"%(ctype,name,max(1,len(values)),body)
@@ -33,6 +34,11 @@ class CBackend(Backend):
         ecma=(machine.datamodel or "").lower()=="ecmascript"
         data_names=[item.id for item in machine.data]
         data_index={name:index for index,name in enumerate(data_names)}
+        string_data_names=set(item.id for item in machine.data if item.expression and isinstance(parse_expression(item.expression).tree,ast.Constant) and isinstance(parse_expression(item.expression).tree.value,str))
+        utf16_literals={}
+        def utf16_literal_value(value):
+            if value not in utf16_literals: utf16_literals[value]=len(utf16_literals)
+            return '%s_utf16_literal_%d_value()'%(safe,utf16_literals[value])
         def expression_c(text):
             expression=parse_expression(text)
             def emit(node):
@@ -77,7 +83,7 @@ class CBackend(Backend):
                             if isinstance(n,ast.Name) and n.id=='ESCX_NULL': return 'ESCX_ValueNull()'
                             if isinstance(n,ast.Constant) and isinstance(n.value,bool): return 'ESCX_ValueBoolean(%s)'%emit(n)
                             if isinstance(n,ast.Constant) and isinstance(n.value,(int,float)): return 'ESCX_ValueNumber(%s)'%emit(n)
-                            if isinstance(n,ast.Constant) and isinstance(n.value,str): return 'ESCX_ValueStringLiteral(%s)'%json.dumps(n.value)
+                            if isinstance(n,ast.Constant) and isinstance(n.value,str): return utf16_literal_value(n.value)
                             return None
                         left_tag=tagged(left); right_tag=tagged(right)
                         if ecma and isinstance(op,(ast.Is,ast.IsNot)) and left_tag and right_tag:
@@ -118,8 +124,8 @@ class CBackend(Backend):
                 if isinstance(n,ast.Constant) and isinstance(n.value,(int,float)): return 'ESCX_ValueNumber(%s)'%(repr(float(n.value)))
                 if isinstance(n,ast.Constant) and isinstance(n.value,str):
                     if destination_index is None: raise ValueError('ESCX1493: string destination storage is required')
-                    if len(n.value.encode('ascii')) >= 64: raise ValueError('ESCX1493: string literal exceeds ESCX_VALUE_STRING_CAPACITY')
-                    return 'ESCX_ValueStringCopy(%s,ESCX_VALUE_STRING_CAPACITY,%s)'%(destination,json.dumps(n.value))
+                    if len(n.value.encode('utf-16-le')) // 2 >= 64: raise ValueError('ESCX1493: string literal exceeds ESCX_VALUE_STRING_CAPACITY')
+                    return 'ESCX_ValueStringCopyUtf8(%s,ESCX_VALUE_STRING_CAPACITY,%s)'%(destination,c_utf8_literal(n.value))
                 if isinstance(n,ast.BinOp) and isinstance(n.op,ast.Add):
                     if destination_index is None: raise ValueError('ESCX1493: concatenation destination storage is required')
                     left=tagged_value(n.left); right=tagged_value(n.right)
@@ -127,12 +133,13 @@ class CBackend(Backend):
                 raise ValueError('ESCX1493: expression is not a supported tagged string value')
             if isinstance(node,ast.Constant) and isinstance(node.value,str): return tagged_value(node)
             if isinstance(node,ast.BinOp) and isinstance(node.op,ast.Add):
-                direct_string=isinstance(node.left,ast.Constant) and isinstance(node.left.value,str) or isinstance(node.right,ast.Constant) and isinstance(node.right.value,str)
-                if direct_string: return tagged_value(node)
+                def known_string(n):
+                    return (isinstance(n,ast.Constant) and isinstance(n.value,str)) or (isinstance(n,ast.Name) and n.id in string_data_names)
+                if known_string(node.left) and known_string(node.right): return tagged_value(node)
             if isinstance(node,ast.Constant) and node.value is None: return 'ESCX_ValueUndefined()'
             if isinstance(node,ast.Name) and node.id=='ESCX_NULL': return 'ESCX_ValueNull()'
             if isinstance(node,ast.Name) and node.id in data_index:
-                if destination_index is not None: return 'ESCX_ValueStringCopy(%s,ESCX_VALUE_STRING_CAPACITY,%s->values[%dU].string_value)'%(destination,context_name,data_index[node.id])
+                if destination_index is not None: return 'ESCX_ValueStringCopy(%s,ESCX_VALUE_STRING_CAPACITY,%s->values[%dU])'%(destination,context_name,data_index[node.id])
                 return '%s->values[%dU]'%(context_name,data_index[node.id])
             is_boolean=isinstance(node,(ast.Compare,ast.BoolOp)) or (isinstance(node,ast.UnaryOp) and isinstance(node.op,ast.Not)) or isinstance(node,ast.Call) or (isinstance(node,ast.Constant) and isinstance(node.value,bool))
             rendered=expression_c(text)
@@ -329,7 +336,7 @@ class CBackend(Backend):
         active=max(1,(state_count+7)//8); completion=active; exits=max(1,a.storage.max_microstep_exits); entries=max(1,a.storage.max_microstep_entries)
         history_bytes=max(1,a.storage.history_bytes_per_slot); history_slots=max(1,len(histories)); history_total=history_bytes*history_slots; states=states_enum; data_count=len(data_names); data_storage=max(1,data_count); data_enum=enum_lines(['    %s_DATA_%s = %d'%(up,ident(name).upper(),index) for index,name in enumerate(data_names)] or ['    %s_DATA_NONE = 0'%up])
         data_type='double' if ecma else 'long'
-        value_storage=(' ESCX_Value values[%d]; char string_data[%d][ESCX_VALUE_STRING_CAPACITY];'%(data_storage,data_storage)) if ecma else ''
+        value_storage=(' ESCX_Value values[%d]; ESCX_UINT16_T string_data[%d][ESCX_VALUE_STRING_CAPACITY];'%(data_storage,data_storage)) if ecma else ''
         value_include='#include "ESCXNumber.h"\n#include "ESCXValue.h"' if ecma else ''
         header='''#ifndef {guard}\n#define {guard}\n#include "StateMachine.h"
 {value_include}\n#ifdef __cplusplus\nextern "C" {{\n#endif\ntypedef enum {safe}_StateId {{\n{states}\n}} {safe}_StateId;\ntypedef enum {safe}_EventId {{\n{event_lines}\n}} {safe}_EventId;\n#define {up}_VARIABLE_COUNT {data_count}U\ntypedef enum {safe}_DataId {{\n{data_enum}\n}} {safe}_DataId;\ntypedef int (*{safe}_ConditionCallback)(ESCX_StateMachine*, ESCX_UINT16_T, void*);\ntypedef int (*{safe}_ExecutableCallback)(ESCX_StateMachine*, ESCX_UINT16_T, void*);\ntypedef struct {safe}_Context {{ void* user_context; {data_type} data[{data_storage}];{value_storage} {safe}_ConditionCallback condition; {safe}_ExecutableCallback execute; }} {safe}_Context;\ntypedef struct {safe}_Storage {{\n ESCX_BYTE_T active_bits[{active}]; ESCX_BYTE_T completion_bits[{completion}];\n ESCX_BYTE_T data_initialized_bits[{active}];\n ESCX_BYTE_T exit_buffer[{exits}]; ESCX_BYTE_T entry_buffer[{entries}];\n ESCX_BYTE_T exit_seen[{active}]; ESCX_BYTE_T entry_seen[{active}];\n ESCX_BYTE_T history_valid[{history_slots}]; ESCX_BYTE_T history_bits[{history_total}];\n ESCX_HistoryStorage history; ESCX_MicrostepWorkspace workspace;\n}} {safe}_Storage;\nextern const ESCX_StateMachineDefinition {safe}_definition;\nESCX_ProcessStatus {safe}_initialize(ESCX_StateMachine*, {safe}_Storage*, {safe}_Context*);\n#ifdef __cplusplus\n}}\n#endif\n#endif\n'''.format(**locals())
@@ -567,7 +574,17 @@ target_link_libraries(%s PRIVATE %s_machine)
 set_target_properties(%s PROPERTIES C_STANDARD 90 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
 '''%(safe,safe,safe,safe,safe,safe,safe,safe,safe,safe)
         (output/(safe+'_machine.h')).write_text(header,encoding='ascii')
-        (output/(safe+'_machine.c')).write_text(''.join(out),encoding='ascii')
+        literal_source=[]
+        for literal,literal_id in sorted(utf16_literals.items(),key=lambda item:item[1]):
+            encoded=literal.encode('utf-16-le')
+            units=[encoded[i]|(encoded[i+1]<<8) for i in range(0,len(encoded),2)]
+            values=', '.join('0x%04XU'%unit for unit in units+[0])
+            literal_source.append('static const ESCX_UINT16_T %s_utf16_literal_%d[%d] = { %s };\n'%(safe,literal_id,len(units)+1,values))
+            literal_source.append('static ESCX_Value %s_utf16_literal_%d_value(void) { return ESCX_ValueStringView(%s_utf16_literal_%d,%dU); }\n'%(safe,literal_id,safe,literal_id,len(units)))
+        source_text=''.join(out)
+        include_end=source_text.find('\n')+1
+        source_text=source_text[:include_end]+''.join(literal_source)+source_text[include_end:]
+        (output/(safe+'_machine.c')).write_text(source_text,encoding='ascii')
         operations=[]
         for key,index in sorted(operation_ids.items(),key=lambda item:item[1]):
             kind,attributes,text=key; operations.append({'id':index,'kind':kind,'attributes':dict(attributes),'text':text})
