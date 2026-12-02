@@ -36,6 +36,8 @@ def validate(machine):
                 for node in nodes:
                     if node.kind in ("foreach", "script"):
                         diagnostics.append(Diagnostic("ESCX1094", "unsupported executable '%s': semantics would be discarded" % node.kind, node.location))
+                    if node.kind == "assign" and node.attributes.get("location") in ("_sessionid", "_name", "_event", "_ioprocessors"):
+                        diagnostics.append(Diagnostic("ESCX2394", "system variable '%s' is read-only" % node.attributes.get("location"), node.location))
                     check_nodes(node.children)
             check_nodes(block)
         if state.kind == "parallel" and not state.states:

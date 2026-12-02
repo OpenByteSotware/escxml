@@ -58,6 +58,7 @@ class CBackend(Backend):
                     if ecma and node.id=='ESCX_NULL': return 'ESCX_ValueToNumber(ESCX_ValueNull())'
                     if ecma and node.id=='_sessionid': return '(double)ESCX_StateMachineGetSystemContext(m)->session_id'
                     if ecma and node.id=='_name': return '(double)ESCX_StateMachineGetSystemContext(m)->machine_name_id'
+                    if ecma and node.id=='_ioprocessors': return '(ESCX_StateMachineGetSystemContext(m)->io_processors!=(const void*)0)'
                     if node.id not in data_index: raise ValueError("unknown datamodel variable '%s'"%node.id)
                     return 'ctx->data[%dU]'%data_index[node.id]
                 if isinstance(node,ast.Attribute):
@@ -113,6 +114,7 @@ class CBackend(Backend):
                             if isinstance(n,ast.Attribute) and isinstance(n.value,ast.Name) and n.value.id=='_event' and n.attr=='data': return '%s_current_event_data(m)'%safe
                             if isinstance(n,ast.Name) and n.id=='_sessionid': return 'ESCX_ValueNumber((double)ESCX_StateMachineGetSystemContext(m)->session_id)'
                             if isinstance(n,ast.Name) and n.id=='_name': return 'ESCX_ValueNumber((double)ESCX_StateMachineGetSystemContext(m)->machine_name_id)'
+                            if isinstance(n,ast.Name) and n.id=='_ioprocessors': return 'ESCX_ValueBoolean(ESCX_StateMachineGetSystemContext(m)->io_processors!=(const void*)0)'
                             if isinstance(n,ast.Name) and n.id in data_index: return 'ctx->values[%dU]'%data_index[n.id]
                             if isinstance(n,ast.Constant) and n.value is None: return 'ESCX_ValueUndefined()'
                             if isinstance(n,ast.Name) and n.id=='ESCX_NULL': return 'ESCX_ValueNull()'
@@ -433,6 +435,7 @@ class CBackend(Backend):
         header='''#ifndef {guard}\n#define {guard}\n#include "StateMachine.h"
 {value_include}\n#ifdef __cplusplus\nextern "C" {{\n#endif\ntypedef enum {safe}_StateId {{\n{states}\n}} {safe}_StateId;\ntypedef enum {safe}_EventId {{\n{event_lines}\n}} {safe}_EventId;\n#define {up}_VARIABLE_COUNT {data_count}U\ntypedef enum {safe}_DataId {{\n{data_enum}\n}} {safe}_DataId;\ntypedef int (*{safe}_ConditionCallback)(ESCX_StateMachine*, ESCX_UINT16_T, void*);\ntypedef int (*{safe}_ExecutableCallback)(ESCX_StateMachine*, ESCX_UINT16_T, void*);\ntypedef struct {safe}_Context {{ void* user_context; {data_type} data[{data_storage}];{value_storage} {safe}_ConditionCallback condition; {safe}_ExecutableCallback execute; }} {safe}_Context;\ntypedef struct {safe}_Storage {{\n ESCX_BYTE_T active_bits[{active}]; ESCX_BYTE_T completion_bits[{completion}];\n ESCX_BYTE_T data_initialized_bits[{active}];\n ESCX_BYTE_T exit_buffer[{exits}]; ESCX_BYTE_T entry_buffer[{entries}];\n ESCX_BYTE_T exit_seen[{active}]; ESCX_BYTE_T entry_seen[{active}];\n ESCX_BYTE_T history_valid[{history_slots}]; ESCX_BYTE_T history_bits[{history_total}];\n ESCX_HistoryStorage history; ESCX_MicrostepWorkspace workspace;\n}} {safe}_Storage;\nextern const ESCX_StateMachineDefinition {safe}_definition;\nESCX_ProcessStatus {safe}_initialize(ESCX_StateMachine*, {safe}_Storage*, {safe}_Context*);\n#ifdef __cplusplus\n}}\n#endif\n#endif\n'''.format(**locals())
         out=['#include "%s_machine.h"\n'%safe]
+        out.append('static const ESCX_BYTE_T %s_io_processors[2] = { ESCX_IO_PROCESSOR_SCXML, ESCX_IO_PROCESSOR_INTERNAL };\n'%safe)
         if ecma:
             out.append('#include "ESCXNumber.h"\n')
             out.append('static ESCX_Value %s_current_event_data(ESCX_StateMachine* m) { const ESCX_Event* e; e=ESCX_StateMachineGetCurrentEvent(m); if((e==(const ESCX_Event*)0)||(e->data==(void*)0))return ESCX_ValueUndefined(); return *((const ESCX_Value*)e->data); }\n'%safe)
@@ -627,7 +630,7 @@ class CBackend(Backend):
             out.append((' instance->values[%dU]=%s; instance->data[%dU]=ESCX_ValueToNumber(instance->values[%dU]);\n'%(index,value_constructor(item.expression,index,'instance') if item.expression else 'ESCX_ValueUndefined()',index,index)) if ecma else (' instance->data[%dU]=%s;\n'%(index,value)))
         for index,item in enumerate(machine.data):
             if item.owner_state is not None: out.append((' instance->values[%dU]=ESCX_ValueUndefined(); instance->data[%dU]=ESCX_ValueToNumber(instance->values[%dU]);\n'%(index,index,index)) if ecma else (' instance->data[%dU]=0L;\n'%index))
-        out.append(' { ESCX_SystemContext system_context; system_context.session_id=1U; system_context.machine_name_id=%dU; system_context.io_processors=(const void*)0; system_context.platform_data=(void*)0; r=ESCX_StateMachineConfigureSystemContext(m,&system_context); if(r!=ESCX_STATUS_PROCESSED)return r; }\n'%machine_name_id)
+        out.append(' { ESCX_SystemContext system_context; system_context.session_id=1U; system_context.machine_name_id=%dU; system_context.io_processors=(const void*)%s_io_processors; system_context.platform_data=(void*)0; r=ESCX_StateMachineConfigureSystemContext(m,&system_context); if(r!=ESCX_STATUS_PROCESSED)return r; }\n'%(machine_name_id,safe))
         configs=['ESCX_StateMachineConfigureCompletionStorage(m,s->completion_bits,%dU)'%completion,'ESCX_StateMachineConfigureDataBinding(m,%s,s->data_initialized_bits,%dU)'%('ESCX_DATA_BINDING_LATE' if machine.binding=='late' else 'ESCX_DATA_BINDING_EARLY',active),'ESCX_StateMachineConfigureEventMatching(m,%s_event_parent,%dU,%s)'%(safe,event_count,'ESCX_NO_EVENT' if wildcard_event is None else '(ESCX_BYTE_T)%dU'%wildcard_event),'ESCX_StateMachineConfigureErrorEvents(m,%s,%s)'%(('(ESCX_BYTE_T)%dU'%events['error.execution']) if 'error.execution' in events else 'ESCX_NO_EVENT',('(ESCX_BYTE_T)%dU'%events['error.communication']) if 'error.communication' in events else 'ESCX_NO_EVENT'),'ESCX_StateMachineConfigureFastDispatch(m,&%s_fast)'%safe,'ESCX_StateMachineConfigureConflictMap(m,&%s_conflicts)'%safe,'ESCX_StateMachineConfigurePreemptionMap(m,&%s_preemption)'%safe,'ESCX_StateMachineConfigureWorkspace(m,&s->workspace)','ESCX_StateMachineConfigureTransitionDomainMap(m,&%s_domain_map)'%safe,'ESCX_StateMachineConfigureExitOrder(m,&%s_exit_order_map)'%safe]
         if histories: configs.append('ESCX_StateMachineConfigureHistoryMap(m,&%s_history_map)'%safe)
         configs.append('ESCX_StateMachineConfigureRuntimeProfile(m,ESCX_RUNTIME_PROFILE_STRICT_O1)')

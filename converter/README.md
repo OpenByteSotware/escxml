@@ -125,3 +125,8 @@ Generated ECMAScript conditions may compare `_event.data` as a tagged value. Nul
 ############# Stage 120 generated system context
 
 Generated standalone machines configure a stable session ID and deterministic nonzero machine-name ID before start. Bounded ECMAScript conditions may read `_sessionid` and `_name` as tagged numeric identifiers.
+
+
+############## Stage 121 I/O processors and immutable system variables
+
+Generated standalone machines bind a fixed SCXML/internal I/O processor descriptor table. Assignments to `_sessionid`, `_name`, `_event`, or `_ioprocessors` fail generation with ESCX2394.

@@ -41,6 +41,6 @@ assertion_id,test_id,spec_section,requirement,conformance,test_type,responsibili
 319,test319,5.10,event variable unbound at initialization,mandatory,automatic,generator+runtime,MAPPED,stage37_current_event_scoping_test.cpp|converter/tests/test_stage119.py,Vendor official W3C template before PASS
 321,test321,5.10,session id bound at load time,mandatory,automatic,generator+runtime,MAPPED,stage29_system_context_test.cpp|converter/tests/test_stage120.py,Vendor official W3C template before PASS
 323,test323,5.10,machine name bound at load time,mandatory,automatic,generator+runtime,MAPPED,stage29_system_context_test.cpp|converter/tests/test_stage120.py,Vendor official W3C template before PASS
-325,test325,5.10,ioprocessors system variable,mandatory,automatic,platform+runtime,MAPPED,stage29_system_context_test.cpp,IRP import
-329,test329,5.10,system variables immutable,mandatory,automatic,runtime,MAPPED,stage29_system_context_test.cpp,IRP import
+325,test325,5.10,ioprocessors system variable,mandatory,automatic,generator+runtime,MAPPED,stage29_system_context_test.cpp|converter/tests/test_stage121.py,Vendor official W3C template before PASS
+329,test329,5.10,system variables immutable,mandatory,automatic,generator+runtime,MAPPED,stage29_system_context_test.cpp|converter/tests/test_stage121.py,Vendor official W3C template before PASS
 330,test330,5.10,event fields always present,mandatory,automatic,runtime,MAPPED,stage13_event_descriptor_test.cpp|stage32_invoke_event_metadata_test.cpp,IRP import

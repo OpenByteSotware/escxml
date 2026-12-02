@@ -31,5 +31,7 @@ python converter\escxmlc.py converter/tests/fixtures/stage118_w3c_donedata.scxml
 
 python converter\escxmlc.py converter/tests/fixtures/stage119_w3c_event_scope.scxml --backend c --output generated --name stage119_w3c_event_scope
 
+python converter\escxmlc.py converter\tests\fixtures\stage121_w3c_system_variables.scxml --backend c --output generated --name stage121_w3c_system_variables
+
 python converter\escxmlc.py converter/tests/fixtures/stage120_w3c_system_context.scxml --backend c --output generated --name stage120_w3c_system_context
 
