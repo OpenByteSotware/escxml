@@ -90,3 +90,7 @@ The C backend fails with ESCX1195 instead of silently narrowing generated state/
 ##### Stage 113 W3C raise ordering
 
 Generated `<raise>` content uses direct interned IDs and the fixed internal FIFO. The Stage 113 native ANSI C90 adapter covers W3C assertions 144 and 421 while preserving strict O(1) selector dispatch.
+
+##### Stage 114 executable failure ordering
+
+Generated C90 action functions stop at the first failed operation. Runtime startup defers queued `error.execution` handling until initial entry has produced a complete active configuration.

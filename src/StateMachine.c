@@ -275,7 +275,7 @@ static ESCX_ProcessStatus CallState(ESCX_StateMachine* m, ESCX_BYTE_T s, void* d
 	}
 	checked = (which == 0) ? ReadStatusState(&x->on_entry_status) : ((which == 1) ? ReadStatusState(&x->on_exit_status) : ReadStatusState(&x->on_state_status));
 	if (checked != (ESCX_StatusStateFunction)0) {
-		status = checked(m, d); if (status != (int)ESCX_STATUS_PROCESSED)return ReportErrorInternal(m, ESCX_ERROR_EXECUTION, (ESCX_ProcessStatus)status);
+		status = checked(m, d); if (status != (int)ESCX_STATUS_PROCESSED) { ESCX_ProcessStatus reported; reported = ReportErrorInternal(m, ESCX_ERROR_EXECUTION, (ESCX_ProcessStatus)status); if ((m->error_execution_event != ESCX_NO_EVENT) && (m->running != ESCX_FALSE))return ESCX_STATUS_PROCESSED; return reported; }
 	}
 	else {
 		legacy = (which == 0) ? ReadStateFn(&x->on_entry) : ((which == 1) ? ReadStateFn(&x->on_exit) : ReadStateFn(&x->on_state)); if (legacy != (ESCX_StateFunction)0)legacy(m, d);
@@ -285,7 +285,7 @@ static ESCX_ProcessStatus CallState(ESCX_StateMachine* m, ESCX_BYTE_T s, void* d
 }
 static ESCX_ProcessStatus ExecuteGeneratedAction(ESCX_StateMachine* m, const ESCX_StatusActionFunction* p, void* d)
 {
-	ESCX_StatusActionFunction action; int status; action = ReadStatusAction(p); if (action == (ESCX_StatusActionFunction)0)return ESCX_STATUS_PROCESSED; status = action(m, d); if (status != (int)ESCX_STATUS_PROCESSED)return ReportErrorInternal(m, ESCX_ERROR_EXECUTION, (ESCX_ProcessStatus)status); return ESCX_STATUS_PROCESSED;
+	ESCX_StatusActionFunction action; int status; action = ReadStatusAction(p); if (action == (ESCX_StatusActionFunction)0)return ESCX_STATUS_PROCESSED; status = action(m, d); if (status != (int)ESCX_STATUS_PROCESSED) { ESCX_ProcessStatus reported; reported = ReportErrorInternal(m, ESCX_ERROR_EXECUTION, (ESCX_ProcessStatus)status); if ((m->error_execution_event != ESCX_NO_EVENT) && (m->running != ESCX_FALSE))return ESCX_STATUS_PROCESSED; return reported; } return ESCX_STATUS_PROCESSED;
 }
 static ESCX_ProcessStatus InitializeStateData(ESCX_StateMachine*, ESCX_BYTE_T, void*);
 static ESCX_ProcessStatus NotifyFinalEntered(ESCX_StateMachine* m, ESCX_BYTE_T final_state);
@@ -1281,7 +1281,7 @@ static void RollbackFailedStart(ESCX_StateMachine* m)
 ESCX_ProcessStatus ESCX_StateMachineStart(ESCX_StateMachine* m)
 {
 	ESCX_ProcessStatus r; if ((m == (ESCX_StateMachine*)0) || (m->definition == (const ESCX_StateMachineDefinition*)0))return ESCX_STATUS_INVALID_ARGUMENT; if (m->running != ESCX_FALSE)return ESCX_STATUS_IGNORED; r = ValidateStrictRuntimeMetadata(m); if (r != ESCX_STATUS_PROCESSED)return r; memset(m->active_bits, 0, m->active_byte_count); if (m->completion_bits != (ESCX_BYTE_T*)0)memset(m->completion_bits, 0, m->completion_byte_count); ResetCompletionTracking(m); ResetAtomicConfiguration(m);
-	ResetInvokeWorkLists(m); ESCX_EventQueueInit(&m->internal_queue); ESCX_EventQueueInit(&m->external_queue); SetNeutralCurrentEvent(m); m->triggering_event_descriptor = m->current_event_descriptor; m->has_triggering_event = ESCX_FALSE; m->last_macrostep_result.event_accepted = ESCX_FALSE; m->last_macrostep_result.transition_taken = ESCX_FALSE; m->last_macrostep_result.microstep_count = 0U; m->finished = ESCX_FALSE; m->finish_pending = ESCX_FALSE; m->reporting_error = ESCX_FALSE; m->pending_error_delivery = ESCX_FALSE; m->running = ESCX_TRUE; if (m->data_initialized_bits != (ESCX_BYTE_T*)0) {
+	ResetInvokeWorkLists(m); ESCX_EventQueueInit(&m->internal_queue); ESCX_EventQueueInit(&m->external_queue); SetNeutralCurrentEvent(m); m->triggering_event_descriptor = m->current_event_descriptor; m->has_triggering_event = ESCX_FALSE; m->last_macrostep_result.event_accepted = ESCX_FALSE; m->last_macrostep_result.transition_taken = ESCX_FALSE; m->last_macrostep_result.microstep_count = 0U; m->finished = ESCX_FALSE; m->finish_pending = ESCX_FALSE; m->reporting_error = ESCX_FALSE; m->pending_error_delivery = ESCX_FALSE; m->running = ESCX_TRUE; m->processing = ESCX_TRUE; if (m->data_initialized_bits != (ESCX_BYTE_T*)0) {
 		memset(m->data_initialized_bits, 0, m->data_initialized_byte_count); if (m->data_binding == ESCX_DATA_BINDING_EARLY) {
 			r = InitializeAllData(m); if (r != ESCX_STATUS_PROCESSED) {
 				RollbackFailedStart(m); return r;
@@ -1289,7 +1289,7 @@ ESCX_ProcessStatus ESCX_StateMachineStart(ESCX_StateMachine* m)
 		}
 	}r = EnterInitial(m, m->definition->initial_state, (void*)0); if (r != ESCX_STATUS_PROCESSED) {
 		RollbackFailedStart(m); return r;
-	}m->processing = ESCX_TRUE; r = Stabilize(m); m->processing = ESCX_FALSE; if (r != ESCX_STATUS_PROCESSED) {
+	}r = Stabilize(m); m->processing = ESCX_FALSE; if (r != ESCX_STATUS_PROCESSED) {
 		RollbackFailedStart(m); return r;
 	}if (m->finish_pending != ESCX_FALSE)FinishInterpreter(m); return r;
 }

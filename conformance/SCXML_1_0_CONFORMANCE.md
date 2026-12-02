@@ -92,3 +92,7 @@ The C generator configures error event IDs whenever `error.execution` or `error.
 ##### Stage 113 assertions 144 and 421
 
 A focused generated machine proves that consecutive `<raise>` operations append to the fixed internal FIFO in document order and that stabilization drains those events before returning control for external input. Generated raises use direct interned event IDs and `ESCX_StateMachineRaiseInternal`; the event loop and strict selector path are unchanged. Assertions remain MAPPED pending official W3C artifact import.
+
+#### Stage 114 assertions 158 and 159
+
+Generated executable blocks preserve document order and return immediately after a failed operation. When `error.execution` is configured, the runtime records and queues the platform error while allowing the enclosing SCXML algorithm to stabilize. Startup marks itself processing before initial entry, preventing recursive error-event consumption before the initial atomic state is active. The fixed FIFO and strict O(1) selector path are unchanged.

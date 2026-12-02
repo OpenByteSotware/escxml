@@ -29,8 +29,8 @@ assertion_id,test_id,spec_section,requirement,conformance,test_type,responsibili
 506,test506,3.13,invalid internal transition treated as external,mandatory,automatic,generator+runtime,MAPPED,stage51_transition_domain_map_test.cpp|stage74_transition_normalization_conformance_test.cpp,IRP import
 533,test533,3.13,internal transition from non-compound treated as external,mandatory,automatic,generator+runtime,MAPPED,stage51_transition_domain_map_test.cpp|stage74_transition_normalization_conformance_test.cpp,IRP import
 144,test144,4.2,raise appends to internal queue,mandatory,automatic,generator+runtime,MAPPED,stage28_executable_content_test.cpp|converter/tests/test_stage113.py,Vendor official W3C template before PASS
-158,test158,4.9,executable content document order,mandatory,automatic,runtime,MAPPED,stage28_executable_content_test.cpp,IRP import
-159,test159,4.9,error stops remaining executable block,mandatory,automatic,runtime,MAPPED,stage28_executable_content_test.cpp,IRP import
+158,test158,4.9,executable content document order,mandatory,automatic,generator+runtime,MAPPED,stage28_executable_content_test.cpp|converter/tests/test_stage114.py,Vendor official W3C template before PASS
+159,test159,4.9,error stops remaining executable block,mandatory,automatic,generator+runtime,MAPPED,stage28_executable_content_test.cpp|converter/tests/test_stage114.py,Vendor official W3C template before PASS
 279,test279,5.3,early binding initializes at document initialization,mandatory,automatic,generator+runtime,MAPPED,stage17_datamodel_binding_test.cpp,IRP import
 280,test280,5.3,late binding initializes before first onentry,mandatory,automatic,generator+runtime,MAPPED,stage17_datamodel_binding_test.cpp,IRP import
 294,test294,5.5,done event carries donedata,mandatory,automatic,generator+runtime,MAPPED,stage18_donedata_test.cpp,completion corpus

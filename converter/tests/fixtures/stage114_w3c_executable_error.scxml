@@ -1,0 +1,12 @@
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" name="stage114_w3c_executable_error" datamodel="ecmascript" initial="waiting">
+  <datamodel><data id="result" expr="0"/></datamodel>
+  <state id="waiting">
+    <onentry>
+      <assign location="result" expr="158"/>
+      <log label="forced-error" expr="result"/>
+      <assign location="result" expr="999"/>
+    </onentry>
+    <transition event="error.execution" target="pass"><assign location="result" expr="result + 1"/></transition>
+  </state>
+  <final id="pass"/>
+</scxml>

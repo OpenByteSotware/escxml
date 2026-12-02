@@ -24,4 +24,6 @@ python converter\escxmlc.py converter\tests\fixtures\stage110_regex_replace.scxm
 python converter\escxmlc.py converter\tests\fixtures\stage111_w3c_test310.scxml --backend c --output generated --name stage111_w3c_test310
 python converter\escxmlc.py converter/tests/fixtures/stage112_w3c_condition_error.scxml --backend c --output generated --name stage112_w3c_condition_error
 python converter\escxmlc.py converter/tests/fixtures/stage113_w3c_raise_order.scxml --backend c --output generated --name stage113_w3c_raise_order
+python converter\escxmlc.py converter/tests/fixtures/stage114_w3c_executable_error.scxml --backend c --output generated --name stage114_w3c_executable_error
+
 
