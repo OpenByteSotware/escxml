@@ -160,10 +160,19 @@ class CBackend(Backend):
                     if len(n.value.encode('utf-16-le')) // 2 >= 64: raise ValueError('ESCX1493: string literal exceeds ESCX_VALUE_STRING_CAPACITY')
                     return 'ESCX_ValueStringCopyUtf8(%s,ESCX_VALUE_STRING_CAPACITY,%s)'%(destination,c_utf8_literal(n.value))
                 if isinstance(n,ast.Call) and isinstance(n.func,ast.Attribute) and isinstance(n.func.value,ast.Name):
-                    argument=expression_c(ast.unparse(n.args[0]) if hasattr(ast,'unparse') else str(n.args[0].value))
+                    argument='0.0' if n.func.attr in ('replace','replaceAll') else expression_c(ast.unparse(n.args[0]) if hasattr(ast,'unparse') else str(n.args[0].value))
                     if n.func.value.id in data_index and n.func.attr=='charAt':
                         value='ESCX_ValueStringCharAt(%s->values[%dU],%s)'%(context_name,data_index[n.func.value.id],argument)
                         return value if destination_index is None else 'ESCX_ValueStringCopy(%s,ESCX_VALUE_STRING_CAPACITY,%s)'%(destination,value)
+                    if n.func.value.id in data_index and n.func.attr in ('replace','replaceAll'):
+                        if destination_index is None: raise ValueError('ESCX2099: replace destination storage is required')
+                        referenced=[n.func.value.id]+[arg.id for arg in n.args if isinstance(arg,ast.Name)]
+                        if data_names[destination_index] in referenced: raise ValueError('ESCX2099: in-place replace aliases fixed string storage')
+                        def replacement_value(arg):
+                            if isinstance(arg,ast.Name) and arg.id in data_index:return '%s->values[%dU]'%(context_name,data_index[arg.id])
+                            if isinstance(arg,ast.Constant) and isinstance(arg.value,str):return utf16_literal_value(arg.value)
+                            raise ValueError('ESCX2099: replace arguments must be String variables or literals')
+                        return 'ESCX_ValueStringReplace(%s,ESCX_VALUE_STRING_CAPACITY,%s->values[%dU],%s,%s,%s)'%(destination,context_name,data_index[n.func.value.id],replacement_value(n.args[0]),replacement_value(n.args[1]),'ESCX_TRUE' if n.func.attr=='replaceAll' else 'ESCX_FALSE')
                     if n.func.value.id in data_index and n.func.attr in ('substring','slice','substr'):
                         if destination_index is None: raise ValueError('ESCX1897: string range destination storage is required')
                         second=expression_c(ast.unparse(n.args[1]) if len(n.args)==2 and hasattr(ast,'unparse') else (str(n.args[1].value) if len(n.args)==2 else '0'))
@@ -183,7 +192,7 @@ class CBackend(Backend):
                 raise ValueError('ESCX1493: expression is not a supported tagged string value')
             if isinstance(node,ast.Constant) and isinstance(node.value,str): return tagged_value(node)
             if isinstance(node,ast.Subscript): return tagged_value(node)
-            if isinstance(node,ast.Call) and isinstance(node.func,ast.Attribute) and node.func.attr in ('charAt','fromCharCode','substring','slice','substr'): return tagged_value(node)
+            if isinstance(node,ast.Call) and isinstance(node.func,ast.Attribute) and node.func.attr in ('charAt','fromCharCode','substring','slice','substr','replace','replaceAll'): return tagged_value(node)
             if isinstance(node,ast.BinOp) and isinstance(node.op,ast.Add):
                 def known_string(n):
                     return (isinstance(n,ast.Constant) and isinstance(n.value,str)) or (isinstance(n,ast.Name) and n.id in string_data_names)
