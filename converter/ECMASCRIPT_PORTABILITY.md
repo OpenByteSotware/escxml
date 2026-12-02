@@ -72,3 +72,8 @@ String storage and length now use UTF-16 code units. Supplementary characters oc
 ## Stage 106 character methods
 
 `charAt` and `charCodeAt` address UTF-16 code units and truncate ordinary finite fractional indices toward zero. Out-of-range `charAt` returns the empty String; out-of-range `charCodeAt` returns NaN. Single-argument `String.fromCharCode` creates exactly one code unit in destination-owned fixed storage and wraps signed/unsigned values modulo 65536 when the input is representable as C `long`. Values outside the target `long` range fail closed to code unit zero, an explicit low-level portability boundary. Multi-argument `fromCharCode`, `fromCodePoint`, substring/search/case methods, locale behavior, and allocation remain unsupported.
+
+
+## Stage 107 substring, slice, and substr
+
+One- and two-argument `substring`, `slice`, and `substr` operate on UTF-16 code-unit offsets. Arguments use the existing bounded Number-to-integer path. `substring` clamps into `[0,length]` and swaps reversed endpoints. `slice` interprets negative endpoints relative to length and never swaps. Legacy `substr` interprets its second argument as a length and supports negative start. Output remains fixed-capacity and returns Undefined on destination overflow. General coercion from Strings/objects, infinities beyond the low-level integer boundary, chained receivers, and multi-dimensional temporary values remain unsupported.

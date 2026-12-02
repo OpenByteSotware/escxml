@@ -152,6 +152,11 @@ class CBackend(Backend):
                     if n.func.value.id in data_index and n.func.attr=='charAt':
                         value='ESCX_ValueStringCharAt(%s->values[%dU],%s)'%(context_name,data_index[n.func.value.id],argument)
                         return value if destination_index is None else 'ESCX_ValueStringCopy(%s,ESCX_VALUE_STRING_CAPACITY,%s)'%(destination,value)
+                    if n.func.value.id in data_index and n.func.attr in ('substring','slice','substr'):
+                        if destination_index is None: raise ValueError('ESCX1897: string range destination storage is required')
+                        second=expression_c(ast.unparse(n.args[1]) if len(n.args)==2 and hasattr(ast,'unparse') else (str(n.args[1].value) if len(n.args)==2 else '0'))
+                        helper={'substring':'ESCX_ValueStringSubstring','slice':'ESCX_ValueStringSlice','substr':'ESCX_ValueStringSubstr'}[n.func.attr]
+                        return '%s(%s,ESCX_VALUE_STRING_CAPACITY,%s->values[%dU],%s,%s,%s)'%(helper,destination,context_name,data_index[n.func.value.id],argument,second,'ESCX_TRUE' if len(n.args)==2 else 'ESCX_FALSE')
                     if n.func.value.id=='String' and n.func.attr=='fromCharCode':
                         if destination_index is None: raise ValueError('ESCX1796: fromCharCode destination storage is required')
                         return 'ESCX_ValueStringFromCharCode(%s,ESCX_VALUE_STRING_CAPACITY,%s)'%(destination,argument)
@@ -166,7 +171,7 @@ class CBackend(Backend):
                 raise ValueError('ESCX1493: expression is not a supported tagged string value')
             if isinstance(node,ast.Constant) and isinstance(node.value,str): return tagged_value(node)
             if isinstance(node,ast.Subscript): return tagged_value(node)
-            if isinstance(node,ast.Call) and isinstance(node.func,ast.Attribute) and node.func.attr in ('charAt','fromCharCode'): return tagged_value(node)
+            if isinstance(node,ast.Call) and isinstance(node.func,ast.Attribute) and node.func.attr in ('charAt','fromCharCode','substring','slice','substr'): return tagged_value(node)
             if isinstance(node,ast.BinOp) and isinstance(node.op,ast.Add):
                 def known_string(n):
                     return (isinstance(n,ast.Constant) and isinstance(n.value,str)) or (isinstance(n,ast.Name) and n.id in string_data_names)
