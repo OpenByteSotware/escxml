@@ -1,0 +1,27 @@
+<scxml xmlns="http://www.w3.org/2005/07/scxml"
+       version="1.0"
+       name="stage110_regex_replace"
+       datamodel="ecmascript"
+       initial="running">
+  <datamodel>
+    <data id="text" expr="'cat CAT cot'"/>
+    <data id="first"/>
+    <data id="all"/>
+    <data id="whole"/>
+    <data id="result" expr="0"/>
+  </datamodel>
+
+  <state id="running">
+    <onentry>
+      <script>
+        first = text.replace(/c.t/, 'X');
+        all = text.replace(/c.t/gi, 'X');
+        whole = text.replace(/^cat/, '[$&amp;]');
+        result =
+            (first === 'X CAT cot') +
+            (all === 'X X X') * 10 +
+            (whole === '[cat] CAT cot') * 100;
+      </script>
+    </onentry>
+  </state>
+</scxml>

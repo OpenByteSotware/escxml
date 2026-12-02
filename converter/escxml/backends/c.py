@@ -36,6 +36,11 @@ class CBackend(Backend):
         data_index={name:index for index,name in enumerate(data_names)}
         string_data_names=set(item.id for item in machine.data if item.expression and isinstance(parse_expression(item.expression).tree,ast.Constant) and isinstance(parse_expression(item.expression).tree.value,str))
         utf16_literals={}
+        regex_literals={}
+        def regex_literal_value(pattern,flags):
+            key=(pattern,flags)
+            if key not in regex_literals: regex_literals[key]=len(regex_literals)
+            return '&%s_regex_%d'%(safe,regex_literals[key])
         def utf16_literal_value(value):
             if value not in utf16_literals: utf16_literals[value]=len(utf16_literals)
             return '%s_utf16_literal_%d_value()'%(safe,utf16_literals[value])
@@ -172,6 +177,11 @@ class CBackend(Backend):
                             if isinstance(arg,ast.Name) and arg.id in data_index:return '%s->values[%dU]'%(context_name,data_index[arg.id])
                             if isinstance(arg,ast.Constant) and isinstance(arg.value,str):return utf16_literal_value(arg.value)
                             raise ValueError('ESCX2099: replace arguments must be String variables or literals')
+                        if isinstance(n.args[0],ast.Call) and isinstance(n.args[0].func,ast.Name) and n.args[0].func.id=='RegExp':
+                            pattern=n.args[0].args[0].value; flags=n.args[0].args[1].value
+                            if any(ch not in 'gi' for ch in flags) or len(set(flags))!=len(flags): raise ValueError('ESCX2199: unsupported regex flags')
+                            if any(ch in pattern for ch in '*+?[]{}|()'): raise ValueError('ESCX2199: bounded regex supports literals, dot, anchors, and escapes only')
+                            return 'ESCX_ValueRegexReplace(%s,ESCX_VALUE_STRING_CAPACITY,%s->values[%dU],%s,%s)'%(destination,context_name,data_index[n.func.value.id],regex_literal_value(pattern,flags),replacement_value(n.args[1]))
                         return 'ESCX_ValueStringReplace(%s,ESCX_VALUE_STRING_CAPACITY,%s->values[%dU],%s,%s,%s)'%(destination,context_name,data_index[n.func.value.id],replacement_value(n.args[0]),replacement_value(n.args[1]),'ESCX_TRUE' if n.func.attr=='replaceAll' else 'ESCX_FALSE')
                     if n.func.value.id in data_index and n.func.attr in ('substring','slice','substr'):
                         if destination_index is None: raise ValueError('ESCX1897: string range destination storage is required')
@@ -635,6 +645,7 @@ target_link_libraries(%s PRIVATE %s_machine)
 set_target_properties(%s PROPERTIES C_STANDARD 90 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
 '''%(safe,safe,safe,safe,safe,safe,safe,safe,safe,safe)
         (output/(safe+'_machine.h')).write_text(header,encoding='ascii')
+        for pattern,flags in regex_literals: utf16_literal_value(pattern)
         literal_source=[]
         for literal,literal_id in sorted(utf16_literals.items(),key=lambda item:item[1]):
             encoded=literal.encode('utf-16-le')
@@ -642,6 +653,9 @@ set_target_properties(%s PROPERTIES C_STANDARD 90 C_STANDARD_REQUIRED YES C_EXTE
             values=', '.join('0x%04XU'%unit for unit in units+[0])
             literal_source.append('static const ESCX_UINT16_T %s_utf16_literal_%d[%d] = { %s };\n'%(safe,literal_id,len(units)+1,values))
             literal_source.append('static ESCX_Value %s_utf16_literal_%d_value(void) { return ESCX_ValueStringView(%s_utf16_literal_%d,%dU); }\n'%(safe,literal_id,safe,literal_id,len(units)))
+        for (pattern,flags),regex_id in sorted(regex_literals.items(),key=lambda item:item[1]):
+            literal_id=utf16_literals[pattern]; units=len(pattern.encode('utf-16-le'))//2
+            literal_source.append('static const ESCX_Regex %s_regex_%d = { { ESCX_VALUE_STRING, ESCX_TRUE, 0.0, %s_utf16_literal_%d, %dU }, %s, %s, %s, %s };\n'%(safe,regex_id,safe,literal_id,units,'ESCX_TRUE' if 'g' in flags else 'ESCX_FALSE','ESCX_TRUE' if 'i' in flags else 'ESCX_FALSE','ESCX_TRUE' if pattern.startswith('^') else 'ESCX_FALSE','ESCX_TRUE' if pattern.endswith('$') else 'ESCX_FALSE'))
         source_text=''.join(out)
         include_end=source_text.find('\n')+1
         source_text=source_text[:include_end]+''.join(literal_source)+source_text[include_end:]
@@ -663,6 +677,7 @@ set_target_properties(%s PROPERTIES C_STANDARD 90 C_STANDARD_REQUIRED YES C_EXTE
                 if isinstance(node,ast.Subscript): return {'kind':'index','value':tree(node.value),'index':tree(node.slice),'value_type':'StringOrUndefined'}
                 if isinstance(node,ast.Call):
                     if isinstance(node.func,ast.Name) and node.func.id=='In': return {'kind':'In','state':node.args[0].value}
+                    if isinstance(node.func,ast.Name) and node.func.id=='RegExp': return {'kind':'regex','pattern':node.args[0].value,'flags':node.args[1].value,'value_type':'RegExp'}
                     return {'kind':'call','method':node.func.attr,'receiver':tree(node.func.value),'arguments':[tree(v) for v in node.args],'value_type':('Number' if node.func.attr in ('charCodeAt','indexOf','lastIndexOf') else 'Boolean' if node.func.attr in ('includes','startsWith','endsWith') else 'String')}
                 if isinstance(node,ast.UnaryOp): return {'kind':'unary','operator':type(node.op).__name__,'operand':tree(node.operand)}
                 if isinstance(node,ast.BinOp): return {'kind':'binary','operator':type(node.op).__name__,'left':tree(node.left),'right':tree(node.right)}

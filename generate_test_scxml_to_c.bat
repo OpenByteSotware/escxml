@@ -20,4 +20,5 @@ python converter\escxmlc.py converter\tests\fixtures\stage106_string_methods.scx
 python converter\escxmlc.py converter\tests\fixtures\stage107_string_ranges.scxml --backend c --output generated --name stage107_string_ranges
 python converter\escxmlc.py converter\tests\fixtures\stage108_string_search.scxml --backend c --output generated --name stage108_string_search
 python converter\escxmlc.py converter\tests\fixtures\stage109_replace.scxml --backend c --output generated --name stage109_replace
+python converter\escxmlc.py converter\tests\fixtures\stage110_regex_replace.scxml --backend c --output generated --name stage110_regex_replace
 

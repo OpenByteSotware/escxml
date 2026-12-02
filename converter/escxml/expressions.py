@@ -8,6 +8,7 @@ class Expression:
     tree: object
 
 def _normalize(text):
+    text=re.sub(r'(?<=[(,])\s*/((?:\\.|[^/])*)/([gi]*)',lambda m:'RegExp('+repr(m.group(1))+','+repr(m.group(2))+')',text)
     text=re.sub(r'\btrue\b','True',text,flags=re.I)
     text=re.sub(r'\bfalse\b','False',text,flags=re.I)
     text=re.sub(r'\bundefined\b','None',text,flags=re.I)
@@ -29,10 +30,11 @@ def validate(node):
     if not isinstance(node,allowed): raise ValueError("unsupported expression construct: %s"%type(node).__name__)
     if isinstance(node,ast.Constant) and node.value is not None and not isinstance(node.value,(bool,int,float,str)): raise ValueError("unsupported literal")
     if isinstance(node,ast.Call):
+        valid_regex=isinstance(node.func,ast.Name) and node.func.id=='RegExp' and len(node.args)==2 and all(isinstance(a,ast.Constant) and isinstance(a.value,str) for a in node.args)
         valid_in=isinstance(node.func,ast.Name) and node.func.id=='In' and len(node.args)==1 and isinstance(node.args[0],ast.Constant) and isinstance(node.args[0].value,str)
         valid_method=isinstance(node.func,ast.Attribute) and isinstance(node.func.value,ast.Name) and node.func.attr in ('charAt','charCodeAt') and len(node.args)==1 or isinstance(node.func,ast.Attribute) and isinstance(node.func.value,ast.Name) and node.func.attr in ('substring','slice','substr','indexOf','lastIndexOf','includes','startsWith','endsWith','replace','replaceAll') and len(node.args) in (1,2) or isinstance(node.func,ast.Attribute) and isinstance(node.func.value,ast.Name) and node.func.attr in ('replace','replaceAll') and len(node.args)==2
         valid_static=isinstance(node.func,ast.Attribute) and isinstance(node.func.value,ast.Name) and node.func.value.id=='String' and node.func.attr=='fromCharCode' and len(node.args)==1
-        if not (valid_in or valid_method or valid_static): raise ValueError("only bounded ESCXML string methods are supported")
+        if not (valid_regex or valid_in or valid_method or valid_static): raise ValueError("only bounded ESCXML string methods are supported")
     if isinstance(node,ast.Attribute):
         is_length=node.attr=='length' and isinstance(node.value,ast.Name)
         is_method=node.attr in ('charAt','charCodeAt','fromCharCode','substring','slice','substr','indexOf','lastIndexOf','includes','startsWith','endsWith','replace','replaceAll') and isinstance(node.value,ast.Name)

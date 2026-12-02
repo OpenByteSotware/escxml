@@ -87,3 +87,7 @@ One- and two-argument `substring`, `slice`, and `substr` operate on UTF-16 code-
 ## Stage 109 replace and replaceAll
 
 `replace` and `replaceAll` support exact String search values only, not regular expressions. Search and replacement operands are String literals or datamodel String variables. Matching uses UTF-16 code units; replacement strings are copied literally, so `$&`, `$1`, named captures, and replacement callbacks are not interpreted. Empty-search `replace` prepends once; empty-search `replaceAll` inserts at every code-unit boundary. Output overflow returns Undefined without truncation. Because each variable owns one fixed buffer and no hidden scratch storage is allowed, assignments that alias the destination with the receiver, search variable, or replacement variable fail generation with ESCX2099.
+
+### Stage 110 bounded regex replacement
+
+`replace(/pattern/flags,replacement)` supports an allocation-free UTF-16 profile: literals, `.`, `^`, `$`, escapes, `g` and ASCII-only `i`. `$&` expands the whole match. Quantifiers, groups, alternation, character classes, backreferences, lookaround, Unicode properties, callbacks, capture substitutions, and other flags fail generation with ESCX2199.
