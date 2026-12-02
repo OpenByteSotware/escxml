@@ -1,0 +1,6 @@
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" name="stage108_string_search" datamodel="ecmascript" initial="running"><datamodel><data id="text" expr="'A😀BC😀D'"/>
+<data id="needle" expr="'😀'"/><data id="result" expr="0"/>
+</datamodel>
+<state id="running">
+<onentry><script>result=(text.indexOf(needle)===1)+(text.indexOf('😀',2)===5)*10+(text.lastIndexOf('😀')===5)*100+(text.includes('BC'))*1000+(text.startsWith('A'))*10000+(text.endsWith('D'))*100000;</script>
+</onentry></state></scxml>

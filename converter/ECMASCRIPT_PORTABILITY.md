@@ -77,3 +77,8 @@ String storage and length now use UTF-16 code units. Supplementary characters oc
 ## Stage 107 substring, slice, and substr
 
 One- and two-argument `substring`, `slice`, and `substr` operate on UTF-16 code-unit offsets. Arguments use the existing bounded Number-to-integer path. `substring` clamps into `[0,length]` and swaps reversed endpoints. `slice` interprets negative endpoints relative to length and never swaps. Legacy `substr` interprets its second argument as a length and supports negative start. Output remains fixed-capacity and returns Undefined on destination overflow. General coercion from Strings/objects, infinities beyond the low-level integer boundary, chained receivers, and multi-dimensional temporary values remain unsupported.
+
+
+## Stage 108 string search methods
+
+`indexOf`, `lastIndexOf`, `includes`, `startsWith`, and `endsWith` search exact UTF-16 code units. Optional positions use the bounded integer/clamping helpers. Empty search strings follow the corresponding bounded position result. Matching is a deterministic naive scan with O(source-length × search-length) worst-case work and O(1) auxiliary storage; it is not part of the state-machine event-loop dispatch path. String/Object coercion, regular expressions, locale collation, normalization, chained receivers, and dynamic search values outside String variables/literals remain unsupported.

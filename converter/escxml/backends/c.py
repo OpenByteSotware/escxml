@@ -65,6 +65,17 @@ class CBackend(Backend):
                         return '(ESCX_StateMachineIsInState(m,(ESCX_BYTE_T)%dU)!=ESCX_FALSE)'%sid[state]
                     if isinstance(node.func,ast.Attribute) and isinstance(node.func.value,ast.Name) and node.func.value.id in data_index and node.func.attr=='charCodeAt':
                         return 'ESCX_ValueStringCharCodeAt(ctx->values[%dU],%s)'%(data_index[node.func.value.id],emit(node.args[0]))
+                    if isinstance(node.func,ast.Attribute) and isinstance(node.func.value,ast.Name) and node.func.value.id in data_index and node.func.attr in ('indexOf','lastIndexOf','includes','startsWith','endsWith'):
+                        def search_value(n):
+                            if isinstance(n,ast.Name) and n.id in data_index:return 'ctx->values[%dU]'%data_index[n.id]
+                            if isinstance(n,ast.Constant) and isinstance(n.value,str):return utf16_literal_value(n.value)
+                            raise ValueError('ESCX1998: search value must be a String variable or literal')
+                        search=search_value(node.args[0]); position=emit(node.args[1]) if len(node.args)==2 else '0.0'; method=node.func.attr
+                        if method=='indexOf':return 'ESCX_ValueStringIndexOf(ctx->values[%dU],%s,%s)'%(data_index[node.func.value.id],search,position)
+                        if method=='lastIndexOf':return 'ESCX_ValueStringLastIndexOf(ctx->values[%dU],%s,%s,%s)'%(data_index[node.func.value.id],search,position,'ESCX_TRUE' if len(node.args)==2 else 'ESCX_FALSE')
+                        if method=='includes':return '(ESCX_ValueStringIncludes(ctx->values[%dU],%s,%s)!=ESCX_FALSE)'%(data_index[node.func.value.id],search,position)
+                        if method=='startsWith':return '(ESCX_ValueStringStartsWith(ctx->values[%dU],%s,%s)!=ESCX_FALSE)'%(data_index[node.func.value.id],search,position)
+                        return '(ESCX_ValueStringEndsWith(ctx->values[%dU],%s,%s,%s)!=ESCX_FALSE)'%(data_index[node.func.value.id],search,position,'ESCX_TRUE' if len(node.args)==2 else 'ESCX_FALSE')
                     raise ValueError('ESCX1796: string method requires tagged lowering')
                 if isinstance(node,ast.UnaryOp):
                     op='!' if isinstance(node.op,ast.Not) else ('-' if isinstance(node.op,ast.USub) else '+')
@@ -84,7 +95,8 @@ class CBackend(Backend):
                     ops={ast.Eq:'==',ast.NotEq:'!=',ast.Is:'==',ast.IsNot:'!=',ast.Lt:'<',ast.LtE:'<=',ast.Gt:'>',ast.GtE:'>='}; parts=[];left=node.left
                     def value_type(n):
                         if isinstance(n,ast.Constant): return 'Boolean' if isinstance(n.value,bool) else 'Number'
-                        if isinstance(n,(ast.Compare,ast.BoolOp)) or (isinstance(n,ast.UnaryOp) and isinstance(n.op,ast.Not)) or isinstance(n,ast.Call): return 'Boolean'
+                        if isinstance(n,ast.Call): return 'Number' if isinstance(n.func,ast.Attribute) and n.func.attr in ('charCodeAt','indexOf','lastIndexOf') else 'Boolean'
+                        if isinstance(n,(ast.Compare,ast.BoolOp)) or (isinstance(n,ast.UnaryOp) and isinstance(n.op,ast.Not)): return 'Boolean'
                         return 'Number'
                     for op,right in zip(node.ops,node.comparators):
                         def tagged(n):
@@ -642,7 +654,7 @@ set_target_properties(%s PROPERTIES C_STANDARD 90 C_STANDARD_REQUIRED YES C_EXTE
                 if isinstance(node,ast.Subscript): return {'kind':'index','value':tree(node.value),'index':tree(node.slice),'value_type':'StringOrUndefined'}
                 if isinstance(node,ast.Call):
                     if isinstance(node.func,ast.Name) and node.func.id=='In': return {'kind':'In','state':node.args[0].value}
-                    return {'kind':'call','method':node.func.attr,'receiver':tree(node.func.value),'arguments':[tree(v) for v in node.args],'value_type':('Number' if node.func.attr=='charCodeAt' else 'String')}
+                    return {'kind':'call','method':node.func.attr,'receiver':tree(node.func.value),'arguments':[tree(v) for v in node.args],'value_type':('Number' if node.func.attr in ('charCodeAt','indexOf','lastIndexOf') else 'Boolean' if node.func.attr in ('includes','startsWith','endsWith') else 'String')}
                 if isinstance(node,ast.UnaryOp): return {'kind':'unary','operator':type(node.op).__name__,'operand':tree(node.operand)}
                 if isinstance(node,ast.BinOp): return {'kind':'binary','operator':type(node.op).__name__,'left':tree(node.left),'right':tree(node.right)}
                 if isinstance(node,ast.BoolOp): return {'kind':'boolean','operator':type(node.op).__name__,'values':[tree(v) for v in node.values]}
