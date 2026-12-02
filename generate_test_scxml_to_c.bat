@@ -43,3 +43,4 @@ python converter\escxmlc.py converter\tests\fixtures\stage123_w3c_late_binding.s
 
 python converter\escxmlc.py converter\tests\fixtures\stage124_w3c_transition_domains.scxml --backend c --output generated --name stage124_w3c_transition_domains
 
+python converter\escxmlc.py converter\tests\fixtures\stage125_w3c_history.scxml --backend c --output generated --name stage125_w3c_history

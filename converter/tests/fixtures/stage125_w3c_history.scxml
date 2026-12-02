@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" name="stage125_w3c_history" datamodel="ecmascript" initial="unvisited">
+  <datamodel><data id="defaultOrder" expr="0"/><data id="shallowRestored" expr="0"/><data id="deepRestored" expr="0"/></datamodel>
+  <state id="unvisited"><transition target="shallowHistory"/></state>
+  <state id="shallowOwner" initial="shallowA">
+    <history id="shallowHistory" type="shallow"><transition target="shallowA"><assign location="defaultOrder" expr="1"/></transition></history>
+    <state id="shallowA"><onentry><assign location="defaultOrder" expr="defaultOrder * 10 + 2"/></onentry><transition cond="defaultOrder === 12" target="shallowB"/><transition target="fail"/></state>
+    <state id="shallowB" initial="shallowB1"><transition target="outsideShallow"/><state id="shallowB1"><onentry><assign location="shallowRestored" expr="shallowRestored + 1"/></onentry><transition cond="shallowRestored === 2" target="deepOwner"/></state></state>
+  </state>
+  <state id="outsideShallow"><transition target="shallowHistory"/></state>
+  <state id="deepOwner" initial="deepA">
+    <history id="deepHistory" type="deep"><transition target="deepA"/></history>
+    <state id="deepA"><transition target="deepMid"/></state>
+    <state id="deepMid" initial="deepInner"><state id="deepInner" initial="deepLeaf"><state id="deepLeaf"><onentry><assign location="deepRestored" expr="deepRestored + 1"/></onentry><transition cond="deepRestored === 1" target="outsideDeep"/><transition cond="deepRestored === 2" target="pass"/><transition target="fail"/></state></state></state>
+  </state>
+  <state id="outsideDeep"><transition target="deepHistory"/></state>
+  <final id="pass"/><final id="fail"/>
+</scxml>

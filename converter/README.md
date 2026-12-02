@@ -148,3 +148,8 @@ Generated adapters cover assertions 279 and 280. Early binding initializes state
 ################## Stage 124 W3C transition domains
 
 Generated adapters cover assertions 504, 505, 506, and 533. External domains now use the least common proper compound ancestor, so external self and source-to-descendant transitions exit and re-enter their source. Internal semantics require a compound source and proper descendant targets; atomic, self-targeting, and outside-target internal declarations normalize to external. Generated domain maps and runtime validation use the same rules.
+
+
+################### Stage 125 W3C history conformance
+
+Generated adapters cover assertions 387, 388, 579, and 580. Shallow history maps exactly the owner's direct non-history children. Deep history maps the complete recursive non-history descendant closure in depth/document order, including descendants beyond two levels and configurations beneath parallel ancestors. Default history executable content runs before default target entry, visited configurations restore deterministically, and history pseudo-states never become active.

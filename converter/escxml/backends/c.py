@@ -319,13 +319,24 @@ class CBackend(Backend):
         for p in plans: plan_desc.append((len(plan_states),len(p))); plan_states.extend(p)
         if len(plan_states) > 65535:
             raise ValueError("ESCX1195: generated plan-state storage exceeds 65535")
-        # History slots/maps.
+        # History slots/maps. Shallow maps direct children; deep maps the
+        # complete recursive descendant closure in document order.
+        def history_descendant(state_id,ancestor_id):
+            by_id={node.id:node for node in flat}; current=by_id.get(state_id)
+            while current is not None and current.parent is not None:
+                if current.parent==ancestor_id:return True
+                current=by_id.get(current.parent)
+            return False
         histories=[(i,s) for i,s in enumerate(flat) if s.kind=="history"]
         history_slot={i:n for n,(i,_) in enumerate(histories)}; history_states=[]; history_first=[]; history_counts=[]
         if len(histories) > 254:
             raise ValueError("ESCX1195: generated history slots exceed 254")
         for i,st in histories:
-            owner=sid.get(st.parent,0)-1; owner_id=flat[owner].id if owner>=0 else None; relevant=[j+1 for j,x in enumerate(flat) if owner>=0 and j!=owner and x.kind!='history' and (x.parent==owner_id or any(y.id==x.parent and (y.id==owner_id or y.parent==owner_id) for y in flat))]
+            owner=sid.get(st.parent,0)-1; owner_id=flat[owner].id if owner>=0 else None
+            if st.history_type=='shallow': relevant=[j+1 for j,x in enumerate(flat) if owner>=0 and x.kind!='history' and x.parent==owner_id]
+            elif owner>=0 and any(x.kind=='parallel' and history_descendant(owner_id,x.id) for x in flat): relevant=[j+1 for j,x in enumerate(flat) if j!=owner and x.kind!='history' and history_descendant(x.id,owner_id)]
+            else: relevant=[j+1 for j,x in enumerate(flat) if owner>=0 and j!=owner and x.kind!='history' and history_descendant(x.id,owner_id)]
+            if st.history_type=='deep': relevant.sort(key=lambda state_id:(flat[state_id-1].depth,flat[state_id-1].order))
             history_first.append(len(history_states)); history_counts.append(len(relevant)); history_states.extend(relevant)
         if len(history_states) > 65535 or any(count > 255 for count in history_counts):
             raise ValueError("ESCX1195: generated history map exceeds runtime representation")

@@ -146,3 +146,8 @@ Self-checking generated C90 adapters verify early and late datamodel binding. Th
 ############# Stage 124 assertions 504, 505, 506, and 533
 
 A self-checking generated C90 adapter verifies external LCCA domains, legal internal compound-to-descendant transitions, invalid outside-target internal normalization, and atomic-source internal normalization. The analyzer and runtime validator now compute external domains from the least common proper compound ancestor. Internal eligibility requires a compound source and proper descendant targets. Assertions remain MAPPED pending official W3C artifact import.
+
+
+############## Stage 125 assertions 387, 388, 579, and 580
+
+A self-checking generated C90 adapter verifies unvisited history defaults, executable-content-before-entry ordering, visited shallow direct-child restoration, visited deep atomic-configuration restoration through three nested levels, and inactive history pseudo-states. Deep generated maps now use the complete recursive descendant closure sorted by depth and document order. Assertions remain MAPPED pending official W3C artifact import.
