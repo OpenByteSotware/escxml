@@ -1,0 +1,13 @@
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" name="stage119_w3c_event_scope" datamodel="ecmascript" initial="initialCheck">
+  <datamodel><data id="payload" expr="318"/></datamodel>
+  <state id="initialCheck">
+    <transition cond="_event.data === undefined" target="outer"/>
+    <transition target="fail"/>
+  </state>
+  <state id="outer" initial="completed">
+    <final id="completed"><donedata><content expr="payload"/></donedata></final>
+    <transition event="done.state.outer" cond="_event.data === 318" target="pass"/>
+    <transition event="done.state.outer" target="fail"/>
+  </state>
+  <final id="pass"/><final id="fail"/>
+</scxml>

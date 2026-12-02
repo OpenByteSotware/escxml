@@ -37,8 +37,8 @@ assertion_id,test_id,spec_section,requirement,conformance,test_type,responsibili
 309,test309,5.9,condition evaluation error is treated as false,mandatory,automatic,generator+runtime,MAPPED,converter/tests/test_stage112.py,Vendor official W3C template before PASS
 344,test344,5.9,condition evaluation error queues error.execution,mandatory,automatic,generator+runtime,MAPPED,converter/tests/test_stage112.py,Vendor official W3C template before PASS
 310,test310,5.9,In predicate reports active state,mandatory,automatic,generator+runtime,MAPPED,StateMachineIsInState|converter/tests/test_stage111.py,Vendor official W3C template before PASS
-318,test318,5.10,event variable bound while event processed,mandatory,automatic,runtime,MAPPED,stage13_event_descriptor_test.cpp|stage37_current_event_scoping_test.cpp,IRP import
-319,test319,5.10,event variable unbound at initialization,mandatory,automatic,runtime,MAPPED,stage37_current_event_scoping_test.cpp,IRP import
+318,test318,5.10,event variable bound while event processed,mandatory,automatic,generator+runtime,MAPPED,stage13_event_descriptor_test.cpp|stage37_current_event_scoping_test.cpp|converter/tests/test_stage119.py,Vendor official W3C template before PASS
+319,test319,5.10,event variable unbound at initialization,mandatory,automatic,generator+runtime,MAPPED,stage37_current_event_scoping_test.cpp|converter/tests/test_stage119.py,Vendor official W3C template before PASS
 321,test321,5.10,session id bound at load time,mandatory,automatic,generator+runtime,MAPPED,stage29_system_context_test.cpp,IRP import
 323,test323,5.10,machine name bound at load time,mandatory,automatic,generator+runtime,MAPPED,stage29_system_context_test.cpp,IRP import
 325,test325,5.10,ioprocessors system variable,mandatory,automatic,platform+runtime,MAPPED,stage29_system_context_test.cpp,IRP import

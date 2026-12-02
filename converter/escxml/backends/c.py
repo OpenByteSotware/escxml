@@ -58,6 +58,8 @@ class CBackend(Backend):
                     if node.id not in data_index: raise ValueError("unknown datamodel variable '%s'"%node.id)
                     return 'ctx->data[%dU]'%data_index[node.id]
                 if isinstance(node,ast.Attribute):
+                    if ecma and isinstance(node.value,ast.Name) and node.value.id=='_event' and node.attr=='data':
+                        return 'ESCX_ValueToNumber(%s_current_event_data(m))'%safe
                     if ecma and isinstance(node.value,ast.Name) and node.value.id in data_index and node.attr=='length':
                         return 'ESCX_ValueStringLength(ctx->values[%dU])'%data_index[node.value.id]
                     raise ValueError('ESCX1695: unsupported property access')
@@ -105,6 +107,7 @@ class CBackend(Backend):
                         return 'Number'
                     for op,right in zip(node.ops,node.comparators):
                         def tagged(n):
+                            if isinstance(n,ast.Attribute) and isinstance(n.value,ast.Name) and n.value.id=='_event' and n.attr=='data': return '%s_current_event_data(m)'%safe
                             if isinstance(n,ast.Name) and n.id in data_index: return 'ctx->values[%dU]'%data_index[n.id]
                             if isinstance(n,ast.Constant) and n.value is None: return 'ESCX_ValueUndefined()'
                             if isinstance(n,ast.Name) and n.id=='ESCX_NULL': return 'ESCX_ValueNull()'
@@ -425,7 +428,9 @@ class CBackend(Backend):
         header='''#ifndef {guard}\n#define {guard}\n#include "StateMachine.h"
 {value_include}\n#ifdef __cplusplus\nextern "C" {{\n#endif\ntypedef enum {safe}_StateId {{\n{states}\n}} {safe}_StateId;\ntypedef enum {safe}_EventId {{\n{event_lines}\n}} {safe}_EventId;\n#define {up}_VARIABLE_COUNT {data_count}U\ntypedef enum {safe}_DataId {{\n{data_enum}\n}} {safe}_DataId;\ntypedef int (*{safe}_ConditionCallback)(ESCX_StateMachine*, ESCX_UINT16_T, void*);\ntypedef int (*{safe}_ExecutableCallback)(ESCX_StateMachine*, ESCX_UINT16_T, void*);\ntypedef struct {safe}_Context {{ void* user_context; {data_type} data[{data_storage}];{value_storage} {safe}_ConditionCallback condition; {safe}_ExecutableCallback execute; }} {safe}_Context;\ntypedef struct {safe}_Storage {{\n ESCX_BYTE_T active_bits[{active}]; ESCX_BYTE_T completion_bits[{completion}];\n ESCX_BYTE_T data_initialized_bits[{active}];\n ESCX_BYTE_T exit_buffer[{exits}]; ESCX_BYTE_T entry_buffer[{entries}];\n ESCX_BYTE_T exit_seen[{active}]; ESCX_BYTE_T entry_seen[{active}];\n ESCX_BYTE_T history_valid[{history_slots}]; ESCX_BYTE_T history_bits[{history_total}];\n ESCX_HistoryStorage history; ESCX_MicrostepWorkspace workspace;\n}} {safe}_Storage;\nextern const ESCX_StateMachineDefinition {safe}_definition;\nESCX_ProcessStatus {safe}_initialize(ESCX_StateMachine*, {safe}_Storage*, {safe}_Context*);\n#ifdef __cplusplus\n}}\n#endif\n#endif\n'''.format(**locals())
         out=['#include "%s_machine.h"\n'%safe]
-        if ecma: out.append('#include "ESCXNumber.h"\n')
+        if ecma:
+            out.append('#include "ESCXNumber.h"\n')
+            out.append('static ESCX_Value %s_current_event_data(ESCX_StateMachine* m) { const ESCX_Event* e; e=ESCX_StateMachineGetCurrentEvent(m); if((e==(const ESCX_Event*)0)||(e->data==(void*)0))return ESCX_ValueUndefined(); return *((const ESCX_Value*)e->data); }\n'%safe)
         state_data={state.id:[] for state in flat}
         root_data=[]
         for index,item in enumerate(machine.data):

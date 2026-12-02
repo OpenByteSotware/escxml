@@ -113,3 +113,8 @@ A bounded generator adapter carries a context-owned tagged value from final-stat
 #### Stage 118.1 corrective generator release
 
 Generated transition entry plans now include the complete initial closure of compound and parallel targets. Generated exit plans exclude the transition domain itself. Stage 118 standalone execution no longer depends on a host log callback. Runtime transition-domain validation remains unchanged.
+
+
+###### Stage 119 assertions 318 and 319
+
+The ECMAScript generator now lowers bounded `_event.data` access through `ESCX_StateMachineGetCurrentEvent`. A neutral event scope maps null event data to tagged Undefined during initialization and eventless stabilization. While an event is being processed, `_event.data` reads the context-owned tagged payload from the current event descriptor. The generated self-checking fixture proves both scopes and retains a fail fallback. No payload copy, allocation, runtime expression parsing, or event-loop search is introduced.

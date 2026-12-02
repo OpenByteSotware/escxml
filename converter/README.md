@@ -115,3 +115,8 @@ Final states may use `<donedata><content expr="variable"/></donedata>` in the EC
 ########### Stage 118.1 transition-plan corrective update
 
 Transition entry plans recursively include compound initial descendants and all parallel regions. Exit plans contain descendants of the transition domain, not the domain itself. This satisfies strict runtime transition-domain validation without weakening engine checks.
+
+
+############ Stage 119 bounded `_event.data` scope
+
+Generated ECMAScript conditions may compare `_event.data` as a tagged value. Null current-event data is exposed as Undefined; an active event exposes its context-owned `ESCX_Value` payload.
