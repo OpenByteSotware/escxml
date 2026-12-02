@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" name="stage127_w3c_error_queue" datamodel="ecmascript" initial="waiting">
+  <datamodel><data id="result" expr="0"/></datamodel>
+  <state id="waiting">
+    <onentry><raise event="queued.first"/><log label="force-error" expr="result"/></onentry>
+    <transition event="queued.first" target="afterInternal"><assign location="result" expr="1"/></transition>
+    <transition event="external.later" target="fail"/>
+  </state>
+  <state id="afterInternal">
+    <transition event="error.execution" cond="_event.type === 'platform' &amp;&amp; _event.origintype === 'platform'" target="afterError"><assign location="result" expr="result * 10 + 2"/></transition>
+    <transition event="external.later" target="fail"/>
+  </state>
+  <state id="afterError">
+    <transition event="external.later" cond="result === 12" target="pass"/>
+    <transition event="external.later" target="fail"/>
+  </state>
+  <final id="pass"/><final id="fail"/>
+</scxml>

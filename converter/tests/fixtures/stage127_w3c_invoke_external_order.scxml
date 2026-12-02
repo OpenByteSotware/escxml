@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" name="stage127_w3c_invoke_external_order" datamodel="ecmascript" initial="waiting">
+  <state id="waiting">
+    <transition event="invoke.external" target="pass"/>
+    <transition event="kick"/>
+  </state>
+  <final id="pass"/><final id="fail"/>
+</scxml>

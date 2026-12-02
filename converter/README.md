@@ -158,3 +158,8 @@ Generated adapters cover assertions 387, 388, 579, and 580. Shallow history maps
 #################### Stage 126 W3C optimal sets and microstep ordering
 
 Generated C90 adapters cover assertions 403, 404, 405, 406, 411, and 419. Descendant transitions preempt conflicting ancestors while independent parallel-region transitions remain selected. The runtime merges all selected exits before transition content, sorts content by document order, and performs entries afterward with active bits set before onentry. Eventless optimal sets execute before the internal FIFO. Generated microstep workspaces now use a full machine-state upper bound so simultaneous parallel plans cannot overflow storage sized from a single transition. Runtime dispatch remains strict generated-table O(1) per active atomic-state lookup, with fixed compile-time-bounded conflict/preemption work and no allocation.
+
+
+##################### Stage 127 W3C error and queue semantics
+
+Generated/native ANSI C90 adapters cover assertions 401, 402, 421, and 423. Platform error events are published on the fixed internal FIFO, retain platform type/origin metadata, and are selected through the ordinary generated dispatch path. Eventless stabilization and all internal events complete before a queued external event. A bounded invoke adapter proves pending invokes start after internal stability and before queued external processing. The same semantics pass with ESCX_QUEUE_SIZE=2; no allocation, lookup scan, or dispatch-path complexity was added.

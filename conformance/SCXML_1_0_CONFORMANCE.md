@@ -156,3 +156,8 @@ A self-checking generated C90 adapter verifies unvisited history defaults, execu
 ############### Stage 126 assertions 403, 404, 405, 406, 411, and 419
 
 Three self-checking generated ANSI C90 adapters verify the optimal conflict-free transition set, descendant-over-ancestor preemption, retention of independent parallel transitions, global exit-before-content ordering, transition-content document order, entry-after-content ordering, activation-before-onentry, and the optimal eventless set before queued internal events. Multi-transition microsteps exposed that workspace sizing based on a single transition plan was insufficient; generated exit and entry buffers now use the complete explicit-state count as a safe fixed upper bound. Assertions remain MAPPED pending official W3C artifact import.
+
+
+################ Stage 127 assertions 401, 402, 421, and 423
+
+A self-checking generated C90 error fixture queues a raised internal event, reports error.execution from failed executable content, and queues an external event reentrantly. It proves FIFO internal processing, ordinary generated transition handling of the platform error event, complete internal draining, and deferred external processing. A generated machine with a bounded native invoke descriptor proves StartPendingInvokes runs after eventless/internal stability and before queued external events are consumed. A second build uses ESCX_QUEUE_SIZE=2 to retain small-processor coverage. Assertions remain MAPPED pending official W3C artifact import.
