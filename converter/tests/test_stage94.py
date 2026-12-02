@@ -13,7 +13,7 @@ class Stage94Tests(unittest.TestCase):
   with self.assertRaises(DiagnosticError) as error:parse_text(xml)
   self.assertIn(code,[d.code for d in error.exception.diagnostics])
  def test_reject_ignored_invoke(self):
-  self.rejected(doc('<state id="s"><invoke type="scxml" src="child.scxml"/></state>'),'ESCX1094')
+  self.rejected(doc('<state id="s"><invoke type="scxml" src="child.scxml"/></state>'),'ESCX2494')
  def test_reject_ignored_donedata(self):
   self.rejected(doc('<final id="f"><donedata><param name="x" expr="42"/></donedata></final>'),'ESCX2294')
  def test_reject_foreach(self):

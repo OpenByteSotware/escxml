@@ -55,3 +55,5 @@ python converter\escxmlc.py converter\tests\fixtures\stage127_w3c_error_queue.sc
 
 python converter\escxmlc.py converter\tests\fixtures\stage127_w3c_invoke_external_order.scxml --backend c --output generated --name stage127_w3c_invoke_external_order
 
+python converter\escxmlc.py converter\tests\fixtures\stage128_parent.scxml --backend c --output generated --name stage128_parent
+

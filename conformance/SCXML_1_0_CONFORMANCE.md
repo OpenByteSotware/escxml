@@ -161,3 +161,8 @@ Three self-checking generated ANSI C90 adapters verify the optimal conflict-free
 ################ Stage 127 assertions 401, 402, 421, and 423
 
 A self-checking generated C90 error fixture queues a raised internal event, reports error.execution from failed executable content, and queues an external event reentrantly. It proves FIFO internal processing, ordinary generated transition handling of the platform error event, complete internal draining, and deferred external processing. A generated machine with a bounded native invoke descriptor proves StartPendingInvokes runs after eventless/internal stability and before queued external events are consumed. A second build uses ESCX_QUEUE_SIZE=2 to retain small-processor coverage. Assertions remain MAPPED pending official W3C artifact import.
+
+
+################# Stage 128 bounded generated invoke
+
+Local source SCXML invokes are now generator-owned composition. Parent and child definitions are compiled together with fixed nested storage and generated invoke maps. Child top-level completion queues `done.invoke.<id>` on the parent internal FIFO, and stabilization drains completion events created while pending invokes start. HTTP and HTTPS invokes are explicitly outside the ESCXML profile and are rejected at generation time, along with all dynamic invoke source/type forms.

@@ -2,7 +2,7 @@ import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from .diagnostics import Diagnostic, DiagnosticError, SourceLocation
-from .model import DataItem, Executable, Initial, Machine, State, Transition
+from .model import DataItem, Executable, Initial, Invoke, Machine, State, Transition
 from .validate import validate
 
 SCXML_NS = "http://www.w3.org/2005/07/scxml"
@@ -109,6 +109,7 @@ class Parser:
         onentry, onexit = [], []
         initial_node = None
         done_data_expression = None
+        invokes = []
         for child in list(element):
             child_ns, child_local = split_tag(child.tag)
             if child_local in STATE_TAGS:
@@ -137,7 +138,10 @@ class Parser:
                 else:
                     done_data_expression = content[0].get("expr")
             elif child_local == "invoke":
-                self.diagnostics.append(Diagnostic("ESCX1094", "unsupported SCXML element '%s': semantics would be discarded" % child_local, self.location(child_local)))
+                iloc=self.location(child_local); invoke_id=child.get("id"); src=child.get("src"); invoke_type=child.get("type")
+                if (not invoke_id) or (not src) or list(child) or child.get("srcexpr") or child.get("typeexpr") or child.get("idlocation") or (invoke_type not in (None,"scxml","http://www.w3.org/TR/scxml")) or src.lower().startswith(("http://","https://")):
+                    self.diagnostics.append(Diagnostic("ESCX2494", "bounded invoke requires literal id, local SCXML src, optional SCXML type, and no child content", iloc))
+                else: invokes.append(Invoke(invoke_id,src,child.get("autoforward","false").lower()=="true",iloc))
             else:
                 self.diagnostics.append(Diagnostic("ESCX1004", "unsupported element '%s' in state" % child_local, self.location(child_local)))
             self.require_namespace(child_ns, location)
@@ -146,7 +150,7 @@ class Parser:
             initial = list(initial_node.transition.targets)
         history_type = element.get("type", "shallow") if local == "history" else None
         return State(state_id, generated, local, order, depth, parent, initial, history_type, children, transitions,
-                     onentry, onexit, initial_node, done_data_expression, location)
+                     onentry, onexit, initial_node, done_data_expression, invokes, location)
 
     def parse(self):
         try:

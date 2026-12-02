@@ -1244,7 +1244,7 @@ static ESCX_ProcessStatus Stabilize(ESCX_StateMachine* m)
 				return ESCX_STATUS_MICROSTEP_LIMIT;
 			}
 			continue;
-		}r = StartPendingInvokes(m); if (r != ESCX_STATUS_PROCESSED)return r; return ESCX_STATUS_PROCESSED;
+		}r = StartPendingInvokes(m); if (r != ESCX_STATUS_PROCESSED)return r; if(ESCX_EventQueueIsEmpty(&m->internal_queue)==ESCX_FALSE)continue; return ESCX_STATUS_PROCESSED;
 	}
 }
 static ESCX_ProcessStatus Macrostep(ESCX_StateMachine* m, ESCX_BYTE_T e, void* d)
@@ -1263,9 +1263,12 @@ static void CancelDelayedSends(ESCX_StateMachine* m)
 }
 static void FinishInterpreter(ESCX_StateMachine* m)
 {
+	ESCX_StateMachine* parent; ESCX_InvokeToken token;
 	if ((m == (ESCX_StateMachine*)0) || (m->finish_pending == ESCX_FALSE))return;
+	parent=m->parent_machine; token=m->parent_invoke_token;
 	ExitCompleteConfiguration(m, (void*)0); ResetInvokeWorkLists(m); CancelDelayedSends(m); ESCX_EventQueueInit(&m->internal_queue); ESCX_EventQueueInit(&m->external_queue);
 	memset(m->active_bits, 0, m->active_byte_count); if (m->completion_bits != (ESCX_BYTE_T*)0)memset(m->completion_bits, 0, m->completion_byte_count); ResetCompletionTracking(m); ResetAtomicConfiguration(m); m->running = ESCX_FALSE; m->processing = ESCX_FALSE; m->finished = ESCX_TRUE; m->finish_pending = ESCX_FALSE; m->pending_error_delivery = ESCX_FALSE;
+	if((parent!=(ESCX_StateMachine*)0)&&(token.descriptor_index!=ESCX_NO_INVOKE))(void)ESCX_StateMachineCompleteInvoke(parent,token,(void*)0);
 }
 static void RollbackFailedStart(ESCX_StateMachine* m)
 {

@@ -11,6 +11,8 @@ def c_utf8_literal(value): return '"'+''.join(('\\%03o'%b) for b in value.encode
 def c_array(ctype,name,values,zero="0U"):
     body=", ".join(str(v) for v in values) if values else zero
     return "static const %s %s[%d] = { %s };\n"%(ctype,name,max(1,len(values)),body)
+class ValueOptions:
+ def __init__(self,name):self.name=name
 def state_type(kind,history_type=None):
     if kind=="parallel": return "ESCX_STATE_PARALLEL"
     if kind=="final": return "ESCX_STATE_FINAL"
@@ -21,6 +23,17 @@ class CBackend(Backend):
     name="c"
     def emit(self,machine,output,options):
         a=analyze(machine); output=Path(output)
+        all_states=[]
+        def collect_nodes(nodes):
+            for node in nodes:all_states.append(node);collect_nodes(node.states)
+        collect_nodes(machine.states);child_specs=[]
+        if any(st.invokes for st in all_states):
+            from ..parser import parse_file
+            for owner in all_states:
+                for invoke in owner.invokes:
+                    child_path=(Path(machine.source).parent/invoke.src).resolve()
+                    if child_path.suffix.lower() not in ('.scxml','.xml'):raise ValueError('ESCX2494: invoke src must name a local SCXML file')
+                    child=parse_file(child_path);child_name=ident(child.name or child_path.stem);self.emit(child,output,ValueOptions(child_name));child_specs.append((owner,invoke,child_name,child_path.stem))
         source_stem=Path(machine.source).stem if machine.source else "machine"
         safe=ident(getattr(options,"name",None) or machine.name or source_stem or "machine")
         folder=ident(source_stem or safe)
@@ -249,6 +262,9 @@ class CBackend(Backend):
             collect_events(state.onentry); collect_events(state.onexit)
             if state.initial_transition: collect_events(state.initial_transition.transition.executable)
             for transition in state.transitions: collect_events(transition.executable)
+        for owner,invoke,child_name,child_folder in child_specs:
+            done_name='done.invoke.'+invoke.id
+            if done_name not in event_names:event_names.append(done_name)
         completion_event_names={}
         def can_complete(state):
             if state.kind=='final': return True
@@ -448,11 +464,17 @@ class CBackend(Backend):
         active=max(1,(state_count+7)//8); completion=active; exits=max(1,len(flat)); entries=max(1,len(flat))
         history_bytes=max(1,a.storage.history_bytes_per_slot); history_slots=max(1,len(histories)); history_total=history_bytes*history_slots; states=states_enum; data_count=len(data_names); data_storage=max(1,data_count); data_enum=enum_lines(['    %s_DATA_%s = %d'%(up,ident(name).upper(),index) for index,name in enumerate(data_names)] or ['    %s_DATA_NONE = 0'%up])
         data_type='double' if ecma else 'long'
+        invoke_context=''.join(' %s_Context invoke_context_%d;'%(x[2],i) for i,x in enumerate(child_specs))
+        invoke_storage=''.join(' %s_Storage invoke_storage_%d; ESCX_StateMachine invoke_machine_%d;'%(x[2],i,i) for i,x in enumerate(child_specs))
+        invoke_array=max(1,len(child_specs))
         value_storage=(' ESCX_Value values[%d]; ESCX_UINT16_T string_data[%d][ESCX_VALUE_STRING_CAPACITY]; ESCX_UINT16_T event_sendid_string[6]; ESCX_UINT16_T event_invokeid_string[4];'%(data_storage,data_storage)) if ecma else ''
         value_include='#include "ESCXNumber.h"\n#include "ESCXValue.h"' if ecma else ''
         header='''#ifndef {guard}\n#define {guard}\n#include "StateMachine.h"
-{value_include}\n#ifdef __cplusplus\nextern "C" {{\n#endif\ntypedef enum {safe}_StateId {{\n{states}\n}} {safe}_StateId;\ntypedef enum {safe}_EventId {{\n{event_lines}\n}} {safe}_EventId;\n#define {up}_VARIABLE_COUNT {data_count}U\ntypedef enum {safe}_DataId {{\n{data_enum}\n}} {safe}_DataId;\ntypedef int (*{safe}_ConditionCallback)(ESCX_StateMachine*, ESCX_UINT16_T, void*);\ntypedef int (*{safe}_ExecutableCallback)(ESCX_StateMachine*, ESCX_UINT16_T, void*);\ntypedef struct {safe}_Context {{ void* user_context; {data_type} data[{data_storage}];{value_storage} {safe}_ConditionCallback condition; {safe}_ExecutableCallback execute; }} {safe}_Context;\ntypedef struct {safe}_Storage {{\n ESCX_BYTE_T active_bits[{active}]; ESCX_BYTE_T completion_bits[{completion}];\n ESCX_BYTE_T data_initialized_bits[{active}];\n ESCX_BYTE_T exit_buffer[{exits}]; ESCX_BYTE_T entry_buffer[{entries}];\n ESCX_BYTE_T exit_seen[{active}]; ESCX_BYTE_T entry_seen[{active}];\n ESCX_BYTE_T history_valid[{history_slots}]; ESCX_BYTE_T history_bits[{history_total}];\n ESCX_HistoryStorage history; ESCX_MicrostepWorkspace workspace;\n}} {safe}_Storage;\nextern const ESCX_StateMachineDefinition {safe}_definition;\nESCX_ProcessStatus {safe}_initialize(ESCX_StateMachine*, {safe}_Storage*, {safe}_Context*);\n#ifdef __cplusplus\n}}\n#endif\n#endif\n'''.format(**locals())
+{value_include}\n#ifdef __cplusplus\nextern "C" {{\n#endif\ntypedef enum {safe}_StateId {{\n{states}\n}} {safe}_StateId;\ntypedef enum {safe}_EventId {{\n{event_lines}\n}} {safe}_EventId;\n#define {up}_VARIABLE_COUNT {data_count}U\ntypedef enum {safe}_DataId {{\n{data_enum}\n}} {safe}_DataId;\ntypedef int (*{safe}_ConditionCallback)(ESCX_StateMachine*, ESCX_UINT16_T, void*);\ntypedef int (*{safe}_ExecutableCallback)(ESCX_StateMachine*, ESCX_UINT16_T, void*);\ntypedef struct {safe}_Context {{ void* user_context; {data_type} data[{data_storage}];{value_storage}{invoke_context} {safe}_ConditionCallback condition; {safe}_ExecutableCallback execute; }} {safe}_Context;\ntypedef struct {safe}_Storage {{\n ESCX_BYTE_T active_bits[{active}]; ESCX_BYTE_T completion_bits[{completion}];\n ESCX_BYTE_T data_initialized_bits[{active}];\n ESCX_BYTE_T exit_buffer[{exits}]; ESCX_BYTE_T entry_buffer[{entries}];\n ESCX_BYTE_T exit_seen[{active}]; ESCX_BYTE_T entry_seen[{active}];\n ESCX_BYTE_T history_valid[{history_slots}]; ESCX_BYTE_T history_bits[{history_total}];\n{invoke_storage}
+ ESCX_InvokeInstance invoke_instances[{invoke_array}];
+ ESCX_HistoryStorage history; ESCX_MicrostepWorkspace workspace;\n}} {safe}_Storage;\nextern const ESCX_StateMachineDefinition {safe}_definition;\nESCX_ProcessStatus {safe}_initialize(ESCX_StateMachine*, {safe}_Storage*, {safe}_Context*);\n#ifdef __cplusplus\n}}\n#endif\n#endif\n'''.format(**locals())
         out=['#include "%s_machine.h"\n'%safe]
+        for owner,invoke,child_name,child_folder in child_specs:out.append('#include "../%s/%s_machine.h"\n'%(child_folder,child_name))
         out.append('static const ESCX_BYTE_T %s_io_processors[2] = { ESCX_IO_PROCESSOR_SCXML, ESCX_IO_PROCESSOR_INTERNAL };\n'%safe)
         if ecma:
             out.append('#include "ESCXNumber.h"\n')
@@ -650,6 +672,16 @@ class CBackend(Backend):
         out.append('static const ESCX_ExitOrder %s_exit_order_map = { %s_exit_order, %dU };\n'%(safe,safe,len(exit_order)))
         if histories:
             out.append(c_array('ESCX_UINT16_T',safe+'_history_first',[str(x) for x in history_first]));out.append(c_array('ESCX_BYTE_T',safe+'_history_count',[str(x) for x in history_counts]));out.append(c_array('ESCX_BYTE_T',safe+'_history_states',[str(x) for x in history_states]));out.append('static const ESCX_HistoryMap %s_history_map = { %s_history_first, %s_history_count, %s_history_states, %dU, %dU };\n'%(safe,safe,safe,safe,len(history_states),len(histories)))
+        if child_specs:
+            invoke_first=[0]*state_count;invoke_counts=[0]*state_count;rows=[]
+            for i,(owner,invoke,child_name,child_folder) in enumerate(child_specs):
+                owner_id=sid[owner.id];invoke_first[owner_id]=i;invoke_counts[owner_id]+=1
+                out.append('static int %s_invoke_initialize_%d(ESCX_StateMachine*p,void*v,ESCX_InvokeToken t){%s_Storage*s;%s_Context*c;ESCX_ProcessStatus r;s=(%s_Storage*)v;c=&((%s_Context*)p->instance)->invoke_context_%d;c->user_context=0;c->condition=0;c->execute=0;r=%s_initialize(&s->invoke_machine_%d,&s->invoke_storage_%d,c);if(r!=ESCX_STATUS_PROCESSED)return(int)r;return(int)ESCX_StateMachineConfigureParent(&s->invoke_machine_%d,p,t);}\n'%(safe,i,safe,child_name,safe,safe,i,child_name,i,i,i))
+                out.append('static int %s_invoke_start_%d(ESCX_StateMachine*p,void*v,ESCX_InvokeToken t){%s_Storage*s;(void)p;(void)t;s=(%s_Storage*)v;return(int)ESCX_StateMachineStart(&s->invoke_machine_%d);}\n'%(safe,i,safe,safe,i))
+                out.append('static int %s_invoke_cancel_%d(ESCX_StateMachine*p,void*v,ESCX_InvokeToken t){%s_Storage*s;(void)p;(void)t;s=(%s_Storage*)v;ESCX_StateMachineStop(&s->invoke_machine_%d);return(int)ESCX_STATUS_PROCESSED;}\n'%(safe,i,safe,safe,i))
+                out.append('static int %s_invoke_forward_%d(ESCX_StateMachine*p,void*v,const ESCX_Event*e){%s_Storage*s;(void)p;s=(%s_Storage*)v;return(int)ESCX_StateMachineSendEvent(&s->invoke_machine_%d,e);}\n'%(safe,i,safe,safe,i))
+                rows.append('{%dU,(ESCX_BYTE_T)%dU,%s,(void*)0,%s_invoke_start_%d,%s_invoke_cancel_%d,0,0,0,0,%s_invoke_initialize_%d,%s_invoke_forward_%d}'%(owner_id,events['done.invoke.'+invoke.id],'ESCX_TRUE' if invoke.autoforward else 'ESCX_FALSE',safe,i,safe,i,safe,i,safe,i))
+            out.append(c_array('ESCX_UINT16_T',safe+'_invoke_first',[str(x) for x in invoke_first]));out.append(c_array('ESCX_BYTE_T',safe+'_invoke_count',[str(x) for x in invoke_counts]));out.append('static const ESCX_InvokeMap %s_invoke_map={%s_invoke_first,%s_invoke_count,%dU,%dU};\n'%(safe,safe,safe,state_count,len(child_specs)));out.append('static ESCX_InvokeDescriptor %s_invokes[%d]={%s};\n'%(safe,len(rows),','.join(rows)))
         definition='const ESCX_StateMachineDefinition %s_definition = { %s_states, %s_children, %s_transitions, %s_plans, %s_plan_states, %s_selectors, %s_state_base, %s_slot_owner, %s_slot_selector, %dU,%dU,%dU,%dU,%dU,%dU,%dU,%dU,%dU };\n'%(safe,safe,safe,safe,safe,safe,safe,safe,safe,safe,state_count,len(children),len(trans),len(plan_desc),len(plan_states),max(1,len(selector_groups)),slot_count,initial,event_count)
         out.append(definition)
         out.append('ESCX_ProcessStatus %s_initialize(ESCX_StateMachine* m, %s_Storage* s, %s_Context* instance) { ESCX_ProcessStatus r;\n'%(safe,safe,safe))
@@ -663,7 +695,10 @@ class CBackend(Backend):
         for index,item in enumerate(machine.data):
             if item.owner_state is not None: out.append((' instance->values[%dU]=ESCX_ValueUndefined(); instance->data[%dU]=ESCX_ValueToNumber(instance->values[%dU]);\n'%(index,index,index)) if ecma else (' instance->data[%dU]=0L;\n'%index))
         out.append(' { ESCX_SystemContext system_context; system_context.session_id=1U; system_context.machine_name_id=%dU; system_context.io_processors=(const void*)%s_io_processors; system_context.platform_data=(void*)0; r=ESCX_StateMachineConfigureSystemContext(m,&system_context); if(r!=ESCX_STATUS_PROCESSED)return r; }\n'%(machine_name_id,safe))
+        if child_specs:
+            for i in range(len(child_specs)):out.append(' %s_invokes[%d].child_storage=(void*)s;\n'%(safe,i))
         configs=['ESCX_StateMachineConfigureCompletionStorage(m,s->completion_bits,%dU)'%completion,'ESCX_StateMachineConfigureDataBinding(m,%s,s->data_initialized_bits,%dU)'%('ESCX_DATA_BINDING_LATE' if machine.binding=='late' else 'ESCX_DATA_BINDING_EARLY',active),'ESCX_StateMachineConfigureEventMatching(m,%s_event_parent,%dU,%s)'%(safe,event_count,'ESCX_NO_EVENT' if wildcard_event is None else '(ESCX_BYTE_T)%dU'%wildcard_event),'ESCX_StateMachineConfigureErrorEvents(m,%s,%s)'%(('(ESCX_BYTE_T)%dU'%events['error.execution']) if 'error.execution' in events else 'ESCX_NO_EVENT',('(ESCX_BYTE_T)%dU'%events['error.communication']) if 'error.communication' in events else 'ESCX_NO_EVENT'),'ESCX_StateMachineConfigureFastDispatch(m,&%s_fast)'%safe,'ESCX_StateMachineConfigureConflictMap(m,&%s_conflicts)'%safe,'ESCX_StateMachineConfigurePreemptionMap(m,&%s_preemption)'%safe,'ESCX_StateMachineConfigureWorkspace(m,&s->workspace)','ESCX_StateMachineConfigureTransitionDomainMap(m,&%s_domain_map)'%safe,'ESCX_StateMachineConfigureExitOrder(m,&%s_exit_order_map)'%safe]
+        if child_specs:configs.extend(['ESCX_StateMachineConfigureInvokes(m,%s_invokes,s->invoke_instances,%dU)'%(safe,len(child_specs)),'ESCX_StateMachineConfigureInvokeMap(m,&%s_invoke_map)'%safe])
         if histories: configs.append('ESCX_StateMachineConfigureHistoryMap(m,&%s_history_map)'%safe)
         configs.append('ESCX_StateMachineConfigureRuntimeProfile(m,ESCX_RUNTIME_PROFILE_STRICT_O1)')
         for cfg in configs: out.append(' r=%s; if(r!=ESCX_STATUS_PROCESSED)return r;\n'%cfg)
@@ -699,6 +734,7 @@ int main(void)
     return 0;
 }
 '''%(safe,safe,safe,safe,safe,safe,fail_check)
+        child_cmake=''.join('target_sources(%s_machine PRIVATE ../%s/%s_machine.c)\ntarget_include_directories(%s_machine PRIVATE ../%s)\n'%(safe,x[3],x[2],safe,x[3]) for x in child_specs)
         cmake='''cmake_minimum_required(VERSION 3.15)
 project(%s_generated LANGUAGES C)
 
@@ -709,13 +745,14 @@ endif()
 
 add_library(%s_machine STATIC %s_machine.c)
 target_link_libraries(%s_machine PUBLIC ESCXML::Runtime)
-target_include_directories(%s_machine PUBLIC ${CMAKE_CURRENT_LIST_DIR})
+%starget_include_directories(%s_machine PUBLIC ${CMAKE_CURRENT_LIST_DIR})
 set_target_properties(%s_machine PROPERTIES C_STANDARD 90 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
 
 add_executable(%s main.c)
 target_link_libraries(%s PRIVATE %s_machine)
 set_target_properties(%s PROPERTIES C_STANDARD 90 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
-'''%(safe,safe,safe,safe,safe,safe,safe,safe,safe,safe)
+'''%(safe,safe,safe,safe,child_cmake,safe,safe,safe,safe,safe,safe)
+        if child_specs:header=header.replace('#include "StateMachine.h"','#include "StateMachine.h"\n'+''.join('#include "../%s/%s_machine.h"\n'%(x[3],x[2]) for x in child_specs))
         (output/(safe+'_machine.h')).write_text(header,encoding='ascii')
         for pattern,flags in regex_literals: utf16_literal_value(pattern)
         literal_source=[]

@@ -29,6 +29,12 @@ class Initial:
     location: SourceLocation
 
 @dataclass
+class Invoke:
+    id: str
+    src: str
+    autoforward: bool
+    location: SourceLocation
+@dataclass
 class State:
     id: str
     generated_id: bool
@@ -44,6 +50,7 @@ class State:
     onexit: List[Executable]
     initial_transition: Optional[Initial]
     done_data_expression: Optional[str]
+    invokes: List[Invoke]
     location: SourceLocation
 
 @dataclass

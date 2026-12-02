@@ -163,3 +163,8 @@ Generated C90 adapters cover assertions 403, 404, 405, 406, 411, and 419. Descen
 ##################### Stage 127 W3C error and queue semantics
 
 Generated/native ANSI C90 adapters cover assertions 401, 402, 421, and 423. Platform error events are published on the fixed internal FIFO, retain platform type/origin metadata, and are selected through the ordinary generated dispatch path. Eventless stabilization and all internal events complete before a queued external event. A bounded invoke adapter proves pending invokes start after internal stability and before queued external processing. The same semantics pass with ESCX_QUEUE_SIZE=2; no allocation, lookup scan, or dispatch-path complexity was added.
+
+
+###################### Stage 128 bounded generated invoke
+
+The C generator accepts bounded local `<invoke id="..." src="child.scxml">` elements for the SCXML processor. It recursively generates the child machine, embeds child machine/context/storage and invoke instances in caller-owned parent storage, emits fixed invoke descriptors and state ranges, starts children after parent stabilization, cancels them on owner exit, optionally autoforwards external events, and publishes `done.invoke.<id>` when a child reaches a top-level final state. HTTP/HTTPS, srcexpr/typeexpr, inline content, dynamic IDs, and non-SCXML invoke types fail closed with ESCX2494. No allocator, filesystem access, URI retrieval, or runtime machine discovery is added.
