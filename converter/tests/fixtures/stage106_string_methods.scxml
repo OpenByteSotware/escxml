@@ -1,0 +1,5 @@
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" name="stage106_string_methods" datamodel="ecmascript" initial="running">
+  <datamodel><data id="text" expr="'A😀Z'"/><data id="first"/><data id="high"/><data id="empty"/><data id="made"/><data id="code" expr="0"/><data id="missingCode" expr="0"/><data id="result" expr="0"/></datamodel>
+  <state id="running"><onentry><script>first = text.charAt(0); high = text.charAt(1); empty = text.charAt(99); made = String.fromCharCode(90); code = text.charCodeAt(3); missingCode = text.charCodeAt(99); result = (first === 'A') + (high.charCodeAt(0) === 55357) * 10 + (empty === '') * 100 + (made === 'Z') * 1000 + (code === 90) * 10000 + (missingCode != missingCode) * 100000;</script></onentry><transition cond="made.charAt(0)" target="passed"/></state>
+  <final id="passed"/>
+</scxml>

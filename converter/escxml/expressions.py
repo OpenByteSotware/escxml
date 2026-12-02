@@ -29,9 +29,14 @@ def validate(node):
     if not isinstance(node,allowed): raise ValueError("unsupported expression construct: %s"%type(node).__name__)
     if isinstance(node,ast.Constant) and node.value is not None and not isinstance(node.value,(bool,int,float,str)): raise ValueError("unsupported literal")
     if isinstance(node,ast.Call):
-        if not isinstance(node.func,ast.Name) or node.func.id!='In' or len(node.args)!=1 or not isinstance(node.args[0],ast.Constant) or not isinstance(node.args[0].value,str): raise ValueError("only In('stateId') is supported")
+        valid_in=isinstance(node.func,ast.Name) and node.func.id=='In' and len(node.args)==1 and isinstance(node.args[0],ast.Constant) and isinstance(node.args[0].value,str)
+        valid_method=isinstance(node.func,ast.Attribute) and isinstance(node.func.value,ast.Name) and node.func.attr in ('charAt','charCodeAt') and len(node.args)==1
+        valid_static=isinstance(node.func,ast.Attribute) and isinstance(node.func.value,ast.Name) and node.func.value.id=='String' and node.func.attr=='fromCharCode' and len(node.args)==1
+        if not (valid_in or valid_method or valid_static): raise ValueError("only In(), charAt(), charCodeAt(), and String.fromCharCode() are supported")
     if isinstance(node,ast.Attribute):
-        if node.attr != 'length' or not isinstance(node.value,ast.Name): raise ValueError("only string .length is supported")
+        is_length=node.attr=='length' and isinstance(node.value,ast.Name)
+        is_method=node.attr in ('charAt','charCodeAt','fromCharCode') and isinstance(node.value,ast.Name)
+        if not (is_length or is_method): raise ValueError("unsupported string property or method")
     if isinstance(node,ast.Subscript):
         if not isinstance(node.value,ast.Name): raise ValueError("only variable string indexing is supported")
         if not isinstance(node.slice,(ast.Constant,ast.Name,ast.UnaryOp,ast.BinOp)): raise ValueError("unsupported string index expression")

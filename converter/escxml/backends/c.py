@@ -59,9 +59,13 @@ class CBackend(Backend):
                 if isinstance(node,ast.Subscript):
                     raise ValueError('ESCX1695: string indexing requires tagged lowering')
                 if isinstance(node,ast.Call):
-                    state=node.args[0].value
-                    if state not in sid: raise ValueError("unknown state in In(): '%s'"%state)
-                    return '(ESCX_StateMachineIsInState(m,(ESCX_BYTE_T)%dU)!=ESCX_FALSE)'%sid[state]
+                    if isinstance(node.func,ast.Name) and node.func.id=='In':
+                        state=node.args[0].value
+                        if state not in sid: raise ValueError("unknown state in In(): '%s'"%state)
+                        return '(ESCX_StateMachineIsInState(m,(ESCX_BYTE_T)%dU)!=ESCX_FALSE)'%sid[state]
+                    if isinstance(node.func,ast.Attribute) and isinstance(node.func.value,ast.Name) and node.func.value.id in data_index and node.func.attr=='charCodeAt':
+                        return 'ESCX_ValueStringCharCodeAt(ctx->values[%dU],%s)'%(data_index[node.func.value.id],emit(node.args[0]))
+                    raise ValueError('ESCX1796: string method requires tagged lowering')
                 if isinstance(node,ast.UnaryOp):
                     op='!' if isinstance(node.op,ast.Not) else ('-' if isinstance(node.op,ast.USub) else '+')
                     return '(%s%s)'%(op,emit(node.operand))
@@ -94,6 +98,9 @@ class CBackend(Backend):
                                 return 'ESCX_ValueStringAt(ctx->values[%dU],%s)'%(data_index[n.value.id],emit(n.slice))
                             if isinstance(n,ast.Attribute) and isinstance(n.value,ast.Name) and n.value.id in data_index and n.attr=='length':
                                 return 'ESCX_ValueNumber(ESCX_ValueStringLength(ctx->values[%dU]))'%data_index[n.value.id]
+                            if isinstance(n,ast.Call) and isinstance(n.func,ast.Attribute) and isinstance(n.func.value,ast.Name) and n.func.value.id in data_index:
+                                if n.func.attr=='charAt': return 'ESCX_ValueStringCharAt(ctx->values[%dU],%s)'%(data_index[n.func.value.id],emit(n.args[0]))
+                                if n.func.attr=='charCodeAt': return 'ESCX_ValueNumber(ESCX_ValueStringCharCodeAt(ctx->values[%dU],%s))'%(data_index[n.func.value.id],emit(n.args[0]))
                             return None
                         left_tag=tagged(left); right_tag=tagged(right)
                         if ecma and isinstance(op,(ast.Is,ast.IsNot)) and left_tag and right_tag:
@@ -117,6 +124,8 @@ class CBackend(Backend):
                 return 'ESCX_ValueToBoolean(ctx->values[%dU])'%data_index[node.id]
             if ecma and isinstance(node,ast.Subscript) and isinstance(node.value,ast.Name) and node.value.id in data_index:
                 return 'ESCX_ValueToBoolean(ESCX_ValueStringAt(ctx->values[%dU],%s))'%(data_index[node.value.id],expression_c(ast.unparse(node.slice) if hasattr(ast,'unparse') else str(node.slice.value)))
+            if ecma and isinstance(node,ast.Call) and isinstance(node.func,ast.Attribute) and isinstance(node.func.value,ast.Name) and node.func.value.id in data_index and node.func.attr=='charAt':
+                return 'ESCX_ValueToBoolean(ESCX_ValueStringCharAt(ctx->values[%dU],%s))'%(data_index[node.func.value.id],expression_c(ast.unparse(node.args[0]) if hasattr(ast,'unparse') else str(node.args[0].value)))
             if ecma and isinstance(node,ast.Constant) and node.value is None:
                 return 'ESCX_FALSE'
             if ecma and isinstance(node,ast.Name) and node.id=='ESCX_NULL':
@@ -138,6 +147,14 @@ class CBackend(Backend):
                     if destination_index is None: raise ValueError('ESCX1493: string destination storage is required')
                     if len(n.value.encode('utf-16-le')) // 2 >= 64: raise ValueError('ESCX1493: string literal exceeds ESCX_VALUE_STRING_CAPACITY')
                     return 'ESCX_ValueStringCopyUtf8(%s,ESCX_VALUE_STRING_CAPACITY,%s)'%(destination,c_utf8_literal(n.value))
+                if isinstance(n,ast.Call) and isinstance(n.func,ast.Attribute) and isinstance(n.func.value,ast.Name):
+                    argument=expression_c(ast.unparse(n.args[0]) if hasattr(ast,'unparse') else str(n.args[0].value))
+                    if n.func.value.id in data_index and n.func.attr=='charAt':
+                        value='ESCX_ValueStringCharAt(%s->values[%dU],%s)'%(context_name,data_index[n.func.value.id],argument)
+                        return value if destination_index is None else 'ESCX_ValueStringCopy(%s,ESCX_VALUE_STRING_CAPACITY,%s)'%(destination,value)
+                    if n.func.value.id=='String' and n.func.attr=='fromCharCode':
+                        if destination_index is None: raise ValueError('ESCX1796: fromCharCode destination storage is required')
+                        return 'ESCX_ValueStringFromCharCode(%s,ESCX_VALUE_STRING_CAPACITY,%s)'%(destination,argument)
                 if isinstance(n,ast.Subscript) and isinstance(n.value,ast.Name) and n.value.id in data_index:
                     indexed='ESCX_ValueStringAt(%s->values[%dU],%s)'%(context_name,data_index[n.value.id],expression_c(ast.unparse(n.slice) if hasattr(ast,'unparse') else str(n.slice.value)))
                     if destination_index is None: return indexed
@@ -149,6 +166,7 @@ class CBackend(Backend):
                 raise ValueError('ESCX1493: expression is not a supported tagged string value')
             if isinstance(node,ast.Constant) and isinstance(node.value,str): return tagged_value(node)
             if isinstance(node,ast.Subscript): return tagged_value(node)
+            if isinstance(node,ast.Call) and isinstance(node.func,ast.Attribute) and node.func.attr in ('charAt','fromCharCode'): return tagged_value(node)
             if isinstance(node,ast.BinOp) and isinstance(node.op,ast.Add):
                 def known_string(n):
                     return (isinstance(n,ast.Constant) and isinstance(n.value,str)) or (isinstance(n,ast.Name) and n.id in string_data_names)
@@ -158,7 +176,7 @@ class CBackend(Backend):
             if isinstance(node,ast.Name) and node.id in data_index:
                 if destination_index is not None: return 'ESCX_ValueStringCopy(%s,ESCX_VALUE_STRING_CAPACITY,%s->values[%dU])'%(destination,context_name,data_index[node.id])
                 return '%s->values[%dU]'%(context_name,data_index[node.id])
-            is_boolean=isinstance(node,(ast.Compare,ast.BoolOp)) or (isinstance(node,ast.UnaryOp) and isinstance(node.op,ast.Not)) or isinstance(node,ast.Call) or (isinstance(node,ast.Constant) and isinstance(node.value,bool))
+            is_boolean=isinstance(node,(ast.Compare,ast.BoolOp)) or (isinstance(node,ast.UnaryOp) and isinstance(node.op,ast.Not)) or (isinstance(node,ast.Call) and isinstance(node.func,ast.Name) and node.func.id=='In') or (isinstance(node,ast.Constant) and isinstance(node.value,bool))
             rendered=expression_c(text)
             return ('ESCX_ValueBoolean(%s)' if is_boolean else 'ESCX_ValueNumber(%s)') % rendered
         # Stage 93: SCXML event descriptor "prefix.*" is a prefix match,
@@ -617,7 +635,9 @@ set_target_properties(%s PROPERTIES C_STANDARD 90 C_STANDARD_REQUIRED YES C_EXTE
                 if isinstance(node,ast.Name): return {'kind':'variable','name':node.id}
                 if isinstance(node,ast.Attribute): return {'kind':'property','property':node.attr,'value':tree(node.value),'value_type':'Number'}
                 if isinstance(node,ast.Subscript): return {'kind':'index','value':tree(node.value),'index':tree(node.slice),'value_type':'StringOrUndefined'}
-                if isinstance(node,ast.Call): return {'kind':'In','state':node.args[0].value}
+                if isinstance(node,ast.Call):
+                    if isinstance(node.func,ast.Name) and node.func.id=='In': return {'kind':'In','state':node.args[0].value}
+                    return {'kind':'call','method':node.func.attr,'receiver':tree(node.func.value),'arguments':[tree(v) for v in node.args],'value_type':('Number' if node.func.attr=='charCodeAt' else 'String')}
                 if isinstance(node,ast.UnaryOp): return {'kind':'unary','operator':type(node.op).__name__,'operand':tree(node.operand)}
                 if isinstance(node,ast.BinOp): return {'kind':'binary','operator':type(node.op).__name__,'left':tree(node.left),'right':tree(node.right)}
                 if isinstance(node,ast.BoolOp): return {'kind':'boolean','operator':type(node.op).__name__,'values':[tree(v) for v in node.values]}

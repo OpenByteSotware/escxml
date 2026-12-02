@@ -67,3 +67,8 @@ String storage and length now use UTF-16 code units. Supplementary characters oc
 ## Stage 105 String length and indexing
 
 `.length` returns the fixed UTF-16 code-unit count. Bracket indexing returns a tagged one-code-unit String, not a Unicode scalar or grapheme. Therefore indexing the two positions occupied by a supplementary character returns the high and low surrogate separately, matching ECMAScript String indexing. Invalid, fractional, negative, NaN, and out-of-range indices produce Undefined. The portable IR records `property` and `index` nodes. Array literals remain rejected. Computed property names, String objects, code-point iteration, methods, and assignment to a string index remain unsupported.
+
+
+## Stage 106 character methods
+
+`charAt` and `charCodeAt` address UTF-16 code units and truncate ordinary finite fractional indices toward zero. Out-of-range `charAt` returns the empty String; out-of-range `charCodeAt` returns NaN. Single-argument `String.fromCharCode` creates exactly one code unit in destination-owned fixed storage and wraps signed/unsigned values modulo 65536 when the input is representable as C `long`. Values outside the target `long` range fail closed to code unit zero, an explicit low-level portability boundary. Multi-argument `fromCharCode`, `fromCodePoint`, substring/search/case methods, locale behavior, and allocation remain unsupported.

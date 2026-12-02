@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.15)
-project(escxml_embedded_runtime VERSION 1.7.0 LANGUAGES C CXX)
+project(escxml_embedded_runtime VERSION 1.8.0 LANGUAGES C CXX)
 add_library(escxml_runtime src/AssertHandler.c src/StateMachine.c src/StateMachineEventQueue.c)
 add_library(ESCXML::Runtime ALIAS escxml_runtime)
 target_include_directories(escxml_runtime PUBLIC
