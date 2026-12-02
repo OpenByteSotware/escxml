@@ -151,3 +151,8 @@ A self-checking generated C90 adapter verifies external LCCA domains, legal inte
 ############## Stage 125 assertions 387, 388, 579, and 580
 
 A self-checking generated C90 adapter verifies unvisited history defaults, executable-content-before-entry ordering, visited shallow direct-child restoration, visited deep atomic-configuration restoration through three nested levels, and inactive history pseudo-states. Deep generated maps now use the complete recursive descendant closure sorted by depth and document order. Assertions remain MAPPED pending official W3C artifact import.
+
+
+############### Stage 126 assertions 403, 404, 405, 406, 411, and 419
+
+Three self-checking generated ANSI C90 adapters verify the optimal conflict-free transition set, descendant-over-ancestor preemption, retention of independent parallel transitions, global exit-before-content ordering, transition-content document order, entry-after-content ordering, activation-before-onentry, and the optimal eventless set before queued internal events. Multi-transition microsteps exposed that workspace sizing based on a single transition plan was insufficient; generated exit and entry buffers now use the complete explicit-state count as a safe fixed upper bound. Assertions remain MAPPED pending official W3C artifact import.

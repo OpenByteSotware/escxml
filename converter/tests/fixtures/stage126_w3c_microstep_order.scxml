@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" name="stage126_w3c_microstep_order" datamodel="ecmascript" initial="p">
+ <datamodel><data id="exitMask" expr="0"/><data id="actionOrder" expr="0"/><data id="entryChecks" expr="0"/></datamodel>
+ <parallel id="p">
+  <state id="left" initial="leftA">
+   <state id="leftA"><onexit><assign location="exitMask" expr="exitMask + 1"/></onexit><transition event="go" target="leftB"><assign location="actionOrder" expr="actionOrder * 10 + 4"/></transition></state>
+   <final id="leftB"><onentry><if cond="exitMask === 11 &amp;&amp; actionOrder === 45 &amp;&amp; In('leftB')"><assign location="entryChecks" expr="entryChecks + 1"/></if></onentry></final>
+  </state>
+  <state id="right" initial="rightA">
+   <state id="rightA"><onexit><assign location="exitMask" expr="exitMask + 10"/></onexit><transition event="go" target="rightB"><assign location="actionOrder" expr="actionOrder * 10 + 5"/></transition></state>
+   <final id="rightB"><onentry><if cond="exitMask === 11 &amp;&amp; actionOrder === 45 &amp;&amp; In('rightB')"><assign location="entryChecks" expr="entryChecks + 1"/></if></onentry></final>
+  </state>
+  <transition event="done.state.p" cond="entryChecks === 2" target="pass"/>
+  <transition event="done.state.p" target="fail"/>
+ </parallel>
+ <final id="pass"/><final id="fail"/>
+</scxml>

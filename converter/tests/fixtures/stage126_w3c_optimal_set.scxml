@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" name="stage126_w3c_optimal_set" datamodel="ecmascript" initial="p">
+  <datamodel><data id="result" expr="0"/></datamodel>
+  <parallel id="p">
+    <transition event="go" target="fail"><assign location="result" expr="1000"/></transition>
+    <state id="left" initial="leftA">
+      <state id="leftA"><transition event="go" target="leftB"><assign location="result" expr="result + 1"/></transition></state>
+      <final id="leftB"/>
+    </state>
+    <state id="right" initial="rightA">
+      <state id="rightA"><transition event="go" target="rightB"><assign location="result" expr="result + 10"/></transition></state>
+      <final id="rightB"/>
+    </state>
+    <transition event="done.state.p" cond="result === 11" target="pass"/>
+    <transition event="done.state.p" target="fail"/>
+  </parallel>
+  <final id="pass"/><final id="fail"/>
+</scxml>

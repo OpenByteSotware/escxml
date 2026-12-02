@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" name="stage126_w3c_eventless_first" datamodel="ecmascript" initial="p">
+ <datamodel><data id="result" expr="0"/></datamodel>
+ <parallel id="p">
+  <onentry><raise event="queued"/></onentry>
+  <state id="left" initial="leftA"><state id="leftA"><transition target="leftB"><assign location="result" expr="result + 1"/></transition></state><state id="leftB"/></state>
+  <state id="right" initial="rightA"><state id="rightA"><transition target="rightB"><assign location="result" expr="result + 10"/></transition></state><state id="rightB"/></state>
+  <transition event="queued" cond="result === 11" target="pass"/>
+  <transition event="queued" target="fail"/>
+ </parallel>
+ <final id="pass"/><final id="fail"/>
+</scxml>

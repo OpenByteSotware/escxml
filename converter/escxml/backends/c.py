@@ -445,7 +445,7 @@ class CBackend(Backend):
             domains.append(("ESCX_NO_STATE" if t.domain_index is None else str(t.domain_index+1),typ,first,len(t.target_indices)))
         exit_order=[i+1 for i in sorted(range(len(flat)),key=lambda i:(-flat[i].depth,-flat[i].order))]
         initial=sid[machine.initial[0]]
-        active=max(1,(state_count+7)//8); completion=active; exits=max(1,a.storage.max_microstep_exits); entries=max(1,a.storage.max_microstep_entries)
+        active=max(1,(state_count+7)//8); completion=active; exits=max(1,len(flat)); entries=max(1,len(flat))
         history_bytes=max(1,a.storage.history_bytes_per_slot); history_slots=max(1,len(histories)); history_total=history_bytes*history_slots; states=states_enum; data_count=len(data_names); data_storage=max(1,data_count); data_enum=enum_lines(['    %s_DATA_%s = %d'%(up,ident(name).upper(),index) for index,name in enumerate(data_names)] or ['    %s_DATA_NONE = 0'%up])
         data_type='double' if ecma else 'long'
         value_storage=(' ESCX_Value values[%d]; ESCX_UINT16_T string_data[%d][ESCX_VALUE_STRING_CAPACITY]; ESCX_UINT16_T event_sendid_string[6]; ESCX_UINT16_T event_invokeid_string[4];'%(data_storage,data_storage)) if ecma else ''
