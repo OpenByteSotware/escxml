@@ -1303,7 +1303,7 @@ ESCX_ProcessStatus ESCX_StateMachineRaiseEvent(ESCX_StateMachine* m, const ESCX_
 }
 ESCX_ProcessStatus ESCX_StateMachineRaiseInternal(ESCX_StateMachine* m, ESCX_BYTE_T e, void* d)
 {
-	ESCX_Event event; event.name_id = e; event.type = ESCX_EVENT_TYPE_INTERNAL; event.origin_type = ESCX_EVENT_ORIGIN_SCXML; event.invoke_id = ESCX_NO_INVOKE; event.send_id = ESCX_NO_SEND_ID; event.data = d; return ESCX_StateMachineRaiseEvent(m, &event);
+	ESCX_Event event; event.name_id = e; event.type = ESCX_EVENT_TYPE_INTERNAL; event.origin_type = ESCX_EVENT_ORIGIN_NONE; event.invoke_id = ESCX_NO_INVOKE; event.send_id = ESCX_NO_SEND_ID; event.data = d; return ESCX_StateMachineRaiseEvent(m, &event);
 }
 const ESCX_MacrostepResult* ESCX_StateMachineGetLastMacrostepResult(const ESCX_StateMachine* m)
 {

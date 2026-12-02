@@ -25,4 +25,7 @@ class CorrectiveTests(unittest.TestCase):
    runner=Path(d)/'runner.c';runner.write_text('#include "structural_machine.h"\nstatic int cond(ESCX_StateMachine*m,ESCX_UINT16_T i,void*u){(void)m;(void)i;(void)u;return 0;} static int exec(ESCX_StateMachine*m,ESCX_UINT16_T i,void*u){(void)m;(void)i;(void)u;return (int)ESCX_STATUS_PROCESSED;} int main(void){ESCX_StateMachine m;structural_Storage s;structural_Context c;ESCX_ProcessStatus r;c.user_context=0;c.condition=cond;c.execute=exec;r=structural_initialize(&m,&s,&c);return r==ESCX_STATUS_PROCESSED?0:(int)r;}\n')
    exe=Path(d)/'x';cmd=['gcc','-std=c90','-Wall','-Wextra','-Wpedantic','-I'+str(ROOT.parent/'include'),'-I'+str(g),str(runner),str(g/'structural_machine.c')]+[str(ROOT.parent/'src'/x) for x in ('StateMachine.c','StateMachineEventQueue.c','AssertHandler.c')]+['-o',str(exe)]
    b=subprocess.run(cmd,capture_output=True,text=True);self.assertEqual(0,b.returncode,b.stderr);self.assertEqual(0,subprocess.run([str(exe)]).returncode)
+ def test_structural_generated_main_runs_without_log_callback(self):
+  if not shutil.which('gcc'):self.skipTest('gcc unavailable')
+  self.build_run(ROOT/'tests/fixtures/structural.scxml','structural')
 if __name__=='__main__':unittest.main()

@@ -573,6 +573,10 @@ class CBackend(Backend):
         builtin_lines=['static int %s_builtin_execute(ESCX_StateMachine* m, ESCX_UINT16_T operation, void* user) { %s_Context* ctx; (void)user; if((m==(ESCX_StateMachine*)0)||(m->instance==(void*)0))return (int)ESCX_STATUS_CALLBACK_FAILED; ctx=(%s_Context*)m->instance; switch(operation){\n'%(safe,safe,safe)]
         for key,oid in sorted(operation_ids.items(),key=lambda item:item[1]):
             kind,attrs,text=key; attrs=dict(attrs)
+            if kind=='log' and attrs.get('expr'):
+                log_node=parse_expression(attrs['expr']).tree
+                if isinstance(log_node,ast.Constant) and isinstance(log_node.value,str):
+                    builtin_lines.append(' case %dU: return (int)ESCX_STATUS_PROCESSED;\n'%oid)
             if kind=='assign' and attrs.get('location') in data_index and attrs.get('expr'):
                 expr_node=parse_expression(attrs['expr']).tree
                 boolean_expr=isinstance(expr_node,(ast.Compare,ast.BoolOp)) or (isinstance(expr_node,ast.UnaryOp) and isinstance(expr_node.op,ast.Not)) or isinstance(expr_node,ast.Call) or (isinstance(expr_node,ast.Constant) and isinstance(expr_node.value,bool))

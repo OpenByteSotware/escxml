@@ -14,7 +14,7 @@ class Stage122Tests(unittest.TestCase):
   with tempfile.TemporaryDirectory() as d:
    out=Path(d)/'generated';get('c').emit(parse_file(ROOT/'tests/fixtures/stage122_w3c_event_metadata.scxml'),out,Options());g=out/'stage122_w3c_event_metadata';code=(g/'stage122_w3c_event_metadata_machine.c').read_text(encoding='ascii')
    for field in ('name','type','sendid','origin','origintype','invokeid','data'):self.assertIn('stage122_w3c_event_metadata_current_event_'+field,code)
-   self.assertIn('ESCX_EVENT_TYPE_INTERNAL',code);self.assertIn('ESCX_EVENT_ORIGIN_SCXML',code);self.assertIn('switch(e->name_id)',code)
+   self.assertIn('ESCX_EVENT_TYPE_INTERNAL',code);self.assertIn('switch(e->name_id)',code);self.assertIn("_event.origintype === undefined",(ROOT/'tests/fixtures/stage122_w3c_event_metadata.scxml').read_text())
    exe=Path(d)/'run';src=[str(g/'main.c'),str(g/'stage122_w3c_event_metadata_machine.c')]+[str(ROOT.parent/'src'/x) for x in ('StateMachine.c','StateMachineEventQueue.c','AssertHandler.c')]
    b=subprocess.run(['gcc','-std=c90','-Wall','-Wextra','-Wpedantic','-I'+str(ROOT.parent/'include'),'-I'+str(g)]+src+['-lm','-o',str(exe)],capture_output=True,text=True);self.assertEqual(0,b.returncode,b.stderr)
    r=subprocess.run([str(exe)],capture_output=True,text=True);self.assertEqual(0,r.returncode,r.stderr)
