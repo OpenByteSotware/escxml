@@ -1,0 +1,5 @@
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" name="stage102_null_undefined_truthiness" datamodel="ecmascript" initial="running">
+  <datamodel><data id="missing"/><data id="nothing" expr="null"/><data id="zero" expr="0"/><data id="nan" expr="0 / 0"/><data id="flag" expr="true"/><data id="result" expr="0"/></datamodel>
+  <state id="running"><onentry><script>result = (missing === undefined) + (nothing === null) * 10 + (nothing == undefined) * 100 + (missing == null) * 1000;</script></onentry><transition cond="flag" target="passed"/></state>
+  <final id="passed"/>
+</scxml>

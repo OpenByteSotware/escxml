@@ -36,11 +36,13 @@ class CBackend(Backend):
             expression=parse_expression(text)
             def emit(node):
                 if isinstance(node,ast.Constant):
+                    if node.value is None and ecma: return 'ESCX_ValueToNumber(ESCX_ValueUndefined())'
                     if isinstance(node.value,bool): return '1.0' if node.value and ecma else ('0.0' if ecma else ('1L' if node.value else '0L'))
                     if isinstance(node.value,int): return ('%.1f'%node.value) if ecma else '%dL'%node.value
                     if isinstance(node.value,float) and ecma: return repr(node.value)
                     raise ValueError('string literals are only valid in In()')
                 if isinstance(node,ast.Name):
+                    if ecma and node.id=='ESCX_NULL': return 'ESCX_ValueToNumber(ESCX_ValueNull())'
                     if node.id not in data_index: raise ValueError("unknown datamodel variable '%s'"%node.id)
                     return 'ctx->data[%dU]'%data_index[node.id]
                 if isinstance(node,ast.Call):
@@ -70,6 +72,8 @@ class CBackend(Backend):
                     for op,right in zip(node.ops,node.comparators):
                         def tagged(n):
                             if isinstance(n,ast.Name) and n.id in data_index: return 'ctx->values[%dU]'%data_index[n.id]
+                            if isinstance(n,ast.Constant) and n.value is None: return 'ESCX_ValueUndefined()'
+                            if isinstance(n,ast.Name) and n.id=='ESCX_NULL': return 'ESCX_ValueNull()'
                             if isinstance(n,ast.Constant) and isinstance(n.value,bool): return 'ESCX_ValueBoolean(%s)'%emit(n)
                             if isinstance(n,ast.Constant) and isinstance(n.value,(int,float)): return 'ESCX_ValueNumber(%s)'%emit(n)
                             return None
@@ -88,11 +92,24 @@ class CBackend(Backend):
                     return '('+' && '.join(parts)+')'
                 raise ValueError('unsupported expression')
             return emit(expression.tree)
+        def condition_expression_c(text):
+            expression=parse_expression(text)
+            node=expression.tree
+            if ecma and isinstance(node,ast.Name) and node.id in data_index:
+                return 'ESCX_ValueToBoolean(ctx->values[%dU])'%data_index[node.id]
+            if ecma and isinstance(node,ast.Constant) and node.value is None:
+                return 'ESCX_FALSE'
+            if ecma and isinstance(node,ast.Name) and node.id=='ESCX_NULL':
+                return 'ESCX_FALSE'
+            return expression_c(text)
         def try_expression_c(text):
-            try: return expression_c(text)
+            try: return condition_expression_c(text)
             except ValueError: return None
         def value_constructor(text):
             node=parse_expression(text).tree
+            if isinstance(node,ast.Constant) and node.value is None: return 'ESCX_ValueUndefined()'
+            if isinstance(node,ast.Name) and node.id=='ESCX_NULL': return 'ESCX_ValueNull()'
+            if isinstance(node,ast.Name) and node.id in data_index: return 'ctx->values[%dU]'%data_index[node.id]
             is_boolean=isinstance(node,(ast.Compare,ast.BoolOp)) or (isinstance(node,ast.UnaryOp) and isinstance(node.op,ast.Not)) or isinstance(node,ast.Call) or (isinstance(node,ast.Constant) and isinstance(node.value,bool))
             rendered=expression_c(text)
             return ('ESCX_ValueBoolean(%s)' if is_boolean else 'ESCX_ValueNumber(%s)') % rendered
@@ -406,7 +423,7 @@ class CBackend(Backend):
                 boolean_expr=isinstance(expr_node,(ast.Compare,ast.BoolOp)) or (isinstance(expr_node,ast.UnaryOp) and isinstance(expr_node.op,ast.Not)) or isinstance(expr_node,ast.Call) or (isinstance(expr_node,ast.Constant) and isinstance(expr_node.value,bool))
                 rendered=expression_c(attrs['expr'])
                 if ecma:
-                    constructor='ESCX_ValueBoolean(%s)'%rendered if boolean_expr else 'ESCX_ValueNumber(%s)'%rendered
+                    constructor=value_constructor(attrs['expr'])
                     builtin_lines.append(' case %dU: ctx->values[%dU]=%s; ctx->data[%dU]=ESCX_ValueToNumber(ctx->values[%dU]); return (int)ESCX_STATUS_PROCESSED;\n'%(oid,data_index[attrs['location']],constructor,data_index[attrs['location']],data_index[attrs['location']]))
                 else:
                     builtin_lines.append(' case %dU: ctx->data[%dU]=%s; return (int)ESCX_STATUS_PROCESSED;\n'%(oid,data_index[attrs['location']],rendered))
@@ -539,7 +556,7 @@ set_target_properties(%s PROPERTIES C_STANDARD 90 C_STANDARD_REQUIRED YES C_EXTE
             except (ValueError, SyntaxError):
                 return None
             def tree(node):
-                if isinstance(node,ast.Constant): return {'kind':'literal','value':node.value,'value_type':('Boolean' if isinstance(node.value,bool) else 'Number' if isinstance(node.value,(int,float)) else 'String')}
+                if isinstance(node,ast.Constant): return {'kind':'literal','value':node.value,'value_type':('Undefined' if node.value is None else 'Boolean' if isinstance(node.value,bool) else 'Number' if isinstance(node.value,(int,float)) else 'String')}
                 if isinstance(node,ast.Name): return {'kind':'variable','name':node.id}
                 if isinstance(node,ast.Call): return {'kind':'In','state':node.args[0].value}
                 if isinstance(node,ast.UnaryOp): return {'kind':'unary','operator':type(node.op).__name__,'operand':tree(node.operand)}

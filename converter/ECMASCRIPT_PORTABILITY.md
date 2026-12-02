@@ -47,3 +47,8 @@ Strict equality (`===`, `!==`) is retained as `Is`/`IsNot` in the language-neutr
 ## Stage 101 tagged values
 
 The C backend adds fixed-storage `ESCX_Value` tags for Number, Boolean, Null and Undefined. Stage 101 generation actively preserves Number and Boolean tags and uses tagged strict/abstract equality for variable-vs-literal comparisons. The parallel `double data[]` field remains as a compatibility/numeric execution view. Null/Undefined constructors and equality helpers exist, but source lowering for those literals and Strings is not yet complete. Objects, arrays, dynamic properties and garbage collection remain unsupported.
+
+
+## Stage 102 Null, Undefined, and truthiness
+
+`null` and `undefined` are represented by distinct fixed tags. Missing `<data expr>` initializes to Undefined. Strict equality compares tags; abstract equality treats Null and Undefined as equal. `ESCX_ValueToBoolean` implements false for Undefined, Null, false, +0, -0, and NaN; other Numbers and true are true. Stage 102 compiles simple tagged-variable transition conditions directly. General short-circuit expressions that must return an operand rather than a Boolean remain outside the bounded profile. Strings and objects are still unsupported.
