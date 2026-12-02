@@ -1,0 +1,9 @@
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" name="stage112_w3c_condition_error" datamodel="ecmascript" initial="waiting">
+  <datamodel><data id="result" expr="0"/></datamodel>
+  <state id="waiting">
+    <transition cond="unsupportedCondition" target="fail"/>
+    <transition event="error.execution" target="pass"><assign location="result" expr="344"/></transition>
+  </state>
+  <final id="pass"/>
+  <final id="fail"/>
+</scxml>

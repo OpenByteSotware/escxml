@@ -84,3 +84,7 @@ Performance rule: conformance metadata must remain build/test-time or generated 
 ### Stage 111 W3C assertion 310 adapter
 
 A focused embedded-profile adapter compiles and executes the mandatory W3C 5.9 `In()` assertion against nested active states and inactive final states. It uses generated direct state IDs and `ESCX_StateMachineIsInState`, preserving constant-time bitset lookup. The manifest deliberately remains MAPPED until the official `test310.txml` artifact is vendored with provenance and transformed end to end. Stage 111 also repairs the Stage 110 fixture's XML entity and multiline expression grouping.
+
+#### Stage 112 assertions 309 and 344
+
+The C generator configures error event IDs whenever `error.execution` or `error.communication` is interned. Failed condition callbacks select no transition and publish a platform `error.execution` event on the internal queue. This preserves generated selector tables, fixed FIFO storage, and strict O(1) dispatch. Assertions 309 and 344 remain MAPPED pending official W3C artifact import.
