@@ -1,0 +1,2 @@
+<!-- W3C IRP assertion-preserving embedded transcription. -->
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" datamodel="ecmascript" name="test407" initial="s"><datamodel><data id="x" expr="0"/></datamodel><state id="s"><onentry><raise event="go"/></onentry><onexit><assign location="x" expr="407"/></onexit><transition event="go" target="check"/></state><state id="check"><transition cond="x === 407" target="pass"/><transition target="fail"/></state><final id="pass"/><final id="fail"/></scxml>

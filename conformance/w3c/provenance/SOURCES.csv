@@ -28,3 +28,7 @@ test504,,,,,
 test505,,,,,
 test506,,,,,
 test533,,,,,
+test407,https://www.w3.org/Voice/2013/scxml-irp/,Tests/ecma/W3C/Mandatory/Auto/test407.scxml,assertion-preserving transcription,W3C Document License,Compare against byte-exact upstream artifact before external conformance publication
+test409,https://www.w3.org/Voice/2013/scxml-irp/,Tests/ecma/W3C/Mandatory/Auto/test409.scxml,assertion-preserving transcription,W3C Document License,Compare against byte-exact upstream artifact before external conformance publication
+test413,https://www.w3.org/Voice/2013/scxml-irp/,Tests/ecma/W3C/Mandatory/Auto/test413.scxml,assertion-preserving transcription,W3C Document License,Compare against byte-exact upstream artifact before external conformance publication
+test417,https://www.w3.org/Voice/2013/scxml-irp/,Tests/ecma/W3C/Mandatory/Auto/test417.scxml,assertion-preserving transcription,W3C Document License,Compare against byte-exact upstream artifact before external conformance publication

@@ -209,3 +209,7 @@ The seventh executable import batch adds assertion-preserving embedded transcrip
 ###### Stage 139 mandatory transition-domain batch
 
 W3C mandatory assertions 504, 505, 506, and 533 are now imported as assertion-preserving embedded transcriptions and execute end to end through generated ANSI C90. The batch proves external LCCA handling, legal compound-state internal transitions, invalid internal transitions normalized as external, and internal transitions from atomic states treated as external. The deterministic harness reports 28 pass, 0 fail, 0 skip, and 0 error.
+
+####### Stage 140 mandatory lifecycle completion batch
+
+W3C mandatory assertions 407, 409, 413, and 417 are now imported as assertion-preserving embedded transcriptions and execute end to end through generated ANSI C90. The batch proves onexit execution, active-state removal after onexit, root initial configuration selection, and parallel completion publication. The deterministic harness reports 32 pass, 0 fail, 0 skip, and 0 error. No runtime or generator behavior changed.
