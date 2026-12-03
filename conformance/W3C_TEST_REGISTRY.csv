@@ -1,2 +1,4 @@
 test_id,executable,expected_exit,profile,responsibility
-# Replace examples with generated W3C adapters; paths are relative to --root.,generated/w3c_test_example,0,core,runtime
+test355,conformance/bin/test355,0,core,generator+runtime
+test576,conformance/bin/test576,0,core,generator+runtime
+test364,conformance/bin/test364,0,core,generator+runtime

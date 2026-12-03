@@ -1,0 +1,4 @@
+test_id,upstream_irp,mirror_path,import_class,license,note
+test355,https://www.w3.org/Voice/2013/scxml-irp/,Tests/ecma/W3C/Mandatory/Auto/test355.scxml,assertion-preserving transcription,W3C Document License,Network retrieval unavailable in build sandbox; compare against upstream before external conformance publication
+test576,https://www.w3.org/Voice/2013/scxml-irp/,Tests/ecma/W3C/Mandatory/Auto/test576.scxml,assertion-preserving transcription,W3C Document License,Network retrieval unavailable in build sandbox; compare against upstream before external conformance publication
+test364,https://www.w3.org/Voice/2013/scxml-irp/,Tests/ecma/W3C/Mandatory/Auto/test364.scxml,assertion-preserving transcription,W3C Document License,Network retrieval unavailable in build sandbox; compare against upstream before external conformance publication

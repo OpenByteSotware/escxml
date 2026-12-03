@@ -1,0 +1,2 @@
+<!-- W3C SCXML IRP test576: root initial attribute selects the named state. -->
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" datamodel="ecmascript" name="test576" initial="selected"><state id="wrong"><transition target="fail"/></state><state id="selected"><transition target="pass"/></state><final id="pass"/><final id="fail"/></scxml>

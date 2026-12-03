@@ -171,3 +171,8 @@ Local source SCXML invokes are now generator-owned composition. Parent and child
 ################## Stage 129 invoke hardening
 
 Local generated child machines no longer assume that parent and child event IDs share a numeric namespace. Each invoke emits a ROM parent-to-child event map and performs one constant-time lookup before forwarding. Child top-level donedata is retained through interpreter shutdown and published on done.invoke. Cyclic local invoke graphs fail generation, same-owner invoke ranges remain contiguous and exact, and generated CMake uses target linkage rather than duplicate child compilation. HTTP/HTTPS and dynamic invoke forms remain outside the bounded profile.
+
+
+################### Stage 130 W3C initial import
+
+The first executable import batch covers assertions 355, 576, and 364. Each assertion-preserving transcription is stored separately from its adapted copy, has a provenance row and SHA-256 ledger, is generated through the production C backend, compiled as ANSI C90, and executed by the W3C JSON/JUnit harness. The manifest uses PASS-ADAPTED rather than PASS because sandbox policy prevented byte-exact retrieval of the upstream artifacts; external conformance publication requires replacement by verified upstream bytes.

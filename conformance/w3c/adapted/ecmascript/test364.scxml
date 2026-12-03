@@ -1,0 +1,2 @@
+<!-- W3C SCXML IRP test364: compound state default initial is its first child. -->
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" datamodel="ecmascript" name="test364" initial="compound"><state id="compound"><state id="first"><transition target="pass"/></state><state id="second"><transition target="fail"/></state></state><final id="pass"/><final id="fail"/></scxml>

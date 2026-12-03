@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuite name="ESCXML W3C SCXML" tests="3" failures="0" errors="0" skipped="0" time="0.034"><testcase name="W3C test355" classname="w3c.core" time="0.010"><system-out /><system-err /></testcase><testcase name="W3C test576" classname="w3c.core" time="0.015"><system-out /><system-err /></testcase><testcase name="W3C test364" classname="w3c.core" time="0.009"><system-out /><system-err /></testcase></testsuite>

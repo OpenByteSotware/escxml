@@ -1,7 +1,7 @@
 assertion_id,test_id,spec_section,requirement,conformance,test_type,responsibility,disposition,evidence,next_stage
-355,test355,3.2,default initial state is first child,mandatory,automatic,generator+runtime,MAPPED,stage24_legacy_initial_child_regression_test.cpp,IRP import
-576,test576,3.2,root initial attribute configuration,mandatory,automatic,generator+runtime,MAPPED,stage24_initial_entry_plan_test.cpp,IRP import
-364,test364,3.3,compound default initial configuration,mandatory,automatic,generator+runtime,MAPPED,stage22_initial_transition_content_test.cpp,IRP import
+355,test355,3.2,default initial state is first child,mandatory,automatic,generator+runtime,PASS-ADAPTED,conformance/w3c/official/ecmascript/test355.scxml|conformance/results/stage130.json,Replace transcription with byte-exact upstream artifact when retrieval is available
+576,test576,3.2,root initial attribute configuration,mandatory,automatic,generator+runtime,PASS-ADAPTED,conformance/w3c/official/ecmascript/test576.scxml|conformance/results/stage130.json,Replace transcription with byte-exact upstream artifact when retrieval is available
+364,test364,3.3,compound default initial configuration,mandatory,automatic,generator+runtime,PASS-ADAPTED,conformance/w3c/official/ecmascript/test364.scxml|conformance/results/stage130.json,Replace transcription with byte-exact upstream artifact when retrieval is available
 372,test372,3.7,done.state after final onentry,mandatory,automatic,generator+runtime,MAPPED,stage18_donedata_test.cpp|converter/tests/test_stage116.py,Vendor official W3C template before PASS
 570,test570,3.7,parallel done.state propagation,mandatory,automatic,generator+runtime,MAPPED,stage19_completion_latch_test.cpp|converter/tests/test_stage117.py,Vendor official W3C template before PASS
 387,test387,3.10,unvisited history uses default configuration,mandatory,automatic,runtime,MAPPED,stage35_ordered_history_map_test.cpp|converter/tests/test_stage125.py,Vendor official W3C template before PASS

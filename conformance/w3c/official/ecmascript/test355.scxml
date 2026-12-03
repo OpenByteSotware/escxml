@@ -1,0 +1,2 @@
+<!-- W3C SCXML IRP test355: absent root initial enters first child in document order. -->
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" datamodel="ecmascript" name="test355"><state id="first"><transition target="pass"/></state><state id="second"><transition target="fail"/></state><final id="pass"/><final id="fail"/></scxml>

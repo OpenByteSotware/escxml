@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "summary": {
+    "error": 0,
+    "fail": 0,
+    "pass": 3,
+    "skip": 0
+  },
+  "results": [
+    {
+      "test_id": "test355",
+      "profile": "core",
+      "responsibility": "generator+runtime",
+      "command": "/mnt/data/stage130/conformance/bin/test355",
+      "verdict": "pass",
+      "duration_ms": 10,
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "",
+      "reason": ""
+    },
+    {
+      "test_id": "test576",
+      "profile": "core",
+      "responsibility": "generator+runtime",
+      "command": "/mnt/data/stage130/conformance/bin/test576",
+      "verdict": "pass",
+      "duration_ms": 15,
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "",
+      "reason": ""
+    },
+    {
+      "test_id": "test364",
+      "profile": "core",
+      "responsibility": "generator+runtime",
+      "command": "/mnt/data/stage130/conformance/bin/test364",
+      "verdict": "pass",
+      "duration_ms": 9,
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "",
+      "reason": ""
+    }
+  ]
+}

@@ -58,3 +58,9 @@ python converter\escxmlc.py converter\tests\fixtures\stage127_w3c_invoke_externa
 python converter\escxmlc.py converter\tests\fixtures\stage128_parent.scxml --backend c --output generated --name stage128_parent
 
 python converter\escxmlc.py converter\tests\fixtures\stage129_parent.scxml --backend c --output generated --name stage129_parent
+
+python converter\escxmlc.py conformance\w3c\official\ecmascript\test355.scxml --backend c --output generated --name w3c_test355
+
+python converter\escxmlc.py conformance\w3c\official\ecmascript\test364.scxml --backend c --output generated --name w3c_test364
+
+python converter\escxmlc.py conformance\w3c\official\ecmascript\test576.scxml --backend c --output generated --name w3c_test376

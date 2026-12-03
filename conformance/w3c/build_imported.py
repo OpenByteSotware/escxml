@@ -1,0 +1,10 @@
+#!/usr/bin/env python3
+import shutil,subprocess,sys
+from pathlib import Path
+root=Path(__file__).resolve().parents[2];out=root/'generated';bindir=root/'conformance/bin';bindir.mkdir(parents=True,exist_ok=True)
+for test in ('test355','test576','test364'):
+ src=root/'conformance/w3c/adapted/ecmascript'/(test+'.scxml')
+ subprocess.run([sys.executable,str(root/'converter/escxmlc.py'),str(src),'--backend','c','-o',str(out),'--name',test],check=True)
+ g=out/test;exe=bindir/test
+ cmd=['gcc','-std=c90','-Wall','-Wextra','-Wpedantic','-I'+str(root/'include'),'-I'+str(g),str(g/'main.c'),str(g/(test+'_machine.c')),str(root/'src/StateMachine.c'),str(root/'src/StateMachineEventQueue.c'),str(root/'src/AssertHandler.c'),'-lm','-o',str(exe)]
+ subprocess.run(cmd,check=True)
