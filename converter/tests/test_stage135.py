@@ -5,7 +5,7 @@ class Stage135Tests(unittest.TestCase):
  def test_initial_and_targetless_imports_pass(self):
   subprocess.run([sys.executable,str(ROOT/'conformance/w3c/import_w3c.py'),'--root',str(ROOT),'--verify-only'],check=True)
   report=json.loads((ROOT/'conformance/results/stage135.json').read_text());self.assertEqual(15,report['summary']['pass']);self.assertEqual(0,report['summary']['fail']);self.assertEqual(0,report['summary']['error'])
-  rows=list(csv.DictReader((ROOT/'conformance/W3C_TEST_REGISTRY.csv').open()));self.assertEqual(['test412','test503'],[r['test_id'] for r in rows[-2:]])
+  rows=list(csv.DictReader((ROOT/'conformance/W3C_TEST_REGISTRY.csv').open()));self.assertEqual(['test412','test503'],[r['test_id'] for r in rows if r['test_id'] in ('test412','test503')])
  def test_generated_semantic_evidence(self):
   rows=list(csv.DictReader((ROOT/'conformance/W3C_IRP_MANIFEST.csv').open()))
   for n in ('412','503'):self.assertEqual('PASS-ADAPTED',next(r for r in rows if r['assertion_id']==n)['disposition'])

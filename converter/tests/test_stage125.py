@@ -24,5 +24,5 @@ int main(void){ESCX_StateMachine m;stage125_w3c_history_Storage s;stage125_w3c_h
  def test_manifest_tracks_history_cluster(self):
   with (ROOT.parent/'conformance/W3C_IRP_MANIFEST.csv').open(newline='',encoding='utf-8') as f:rows=list(csv.DictReader(f))
   for assertion in ('387','388','579','580'):
-   row=next(r for r in rows if r['assertion_id']==assertion);self.assertEqual('MAPPED',row['disposition']);self.assertIn('test_stage125.py',row['evidence'])
+   row=next(r for r in rows if r['assertion_id']==assertion);self.assertEqual('PASS-ADAPTED',row['disposition']);self.assertIn('conformance/w3c/official',row['evidence'])
 if __name__=='__main__':unittest.main()

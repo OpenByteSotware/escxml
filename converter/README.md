@@ -193,3 +193,7 @@ The executable W3C harness now includes adapted tests 396 and 399 for exact even
 ############################ Stage 135 W3C transition semantics import
 
 The executable W3C harness now includes adapted tests 412 and 503 for initial-transition executable ordering and targetless transitions with no state exit or entry. Generated targetless descriptors use ESCX_NO_PLAN for both plans.
+
+############################# Stage 136 W3C history import
+
+The executable W3C harness now includes adapted tests 387, 388, 579, and 580. Generated C90 machines exercise history ROM maps, fixed caller-owned history storage, default actions, restoration, and inactive pseudo-state semantics.

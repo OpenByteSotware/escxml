@@ -200,3 +200,7 @@ The fifth executable import batch adds assertion-preserving embedded transcripti
 ######################### Stage 135 initial and targetless transitions
 
 The sixth executable import batch adds assertion-preserving embedded transcriptions for tests 412 and 503. Test 412 proves parent onentry, initial-transition executable content, and child onentry ordering. Test 503 proves targetless transition content executes with empty exit and entry sets while the source configuration remains active. Both remain PASS-ADAPTED pending byte-exact upstream artifact verification.
+
+########################## Stage 136 W3C history import
+
+The seventh executable import batch adds assertion-preserving embedded transcriptions for tests 387, 388, 579, and 580. They prove unvisited history defaults, visited shallow restoration, default-transition content before target entry, and exclusion of history pseudo-states from active configuration. All remain PASS-ADAPTED pending byte-exact upstream artifact verification.
