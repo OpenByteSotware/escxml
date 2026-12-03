@@ -112,7 +112,6 @@ python converter\escxmlc.py conformance\w3c\adapted\ecmascript\test396.scxml --b
 
 python converter\escxmlc.py conformance\w3c\adapted\ecmascript\test399.scxml --backend c --output generated --name w3c_adapt_test399
 
-REM python converter\escxmlc.py --backend c --output generated --name 
 
 python converter\escxmlc.py conformance\w3c\official\ecmascript\test396.scxml --backend c --output generated --name w3c_test396
 
@@ -143,5 +142,22 @@ python converter\escxmlc.py conformance\w3c\official\ecmascript\test388.scxml --
 python converter\escxmlc.py conformance\w3c\official\ecmascript\test579.scxml --backend c --output generated --name w3c_test579
 
 python converter\escxmlc.py conformance\w3c\official\ecmascript\test580.scxml --backend c --output generated --name w3c_test580
+
+
+
+REM python converter\escxmlc.py --backend c --output generated --name 
+ 
+
+python converter\escxmlc.py conformance\w3c\official\ecmascript\test403.scxml --backend c --output generated --name w3c_test403
+
+python converter\escxmlc.py conformance\w3c\official\ecmascript\test404.scxml --backend c --output generated --name w3c_test404
+
+python converter\escxmlc.py conformance\w3c\official\ecmascript\test405.scxml --backend c --output generated --name w3c_test405
+
+python converter\escxmlc.py conformance\w3c\official\ecmascript\test406.scxml --backend c --output generated --name w3c_test406
+
+python converter\escxmlc.py conformance\w3c\official\ecmascript\test411.scxml --backend c --output generated --name w3c_test411
+
+python converter\escxmlc.py conformance\w3c\official\ecmascript\test419.scxml --backend c --output generated --name w3c_test419
 
 

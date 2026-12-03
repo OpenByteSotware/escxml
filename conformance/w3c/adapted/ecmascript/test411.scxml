@@ -1,0 +1,2 @@
+<!-- W3C IRP assertion-preserving embedded transcription. -->
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" datamodel="ecmascript" name="test411" initial="s"><state id="s"><transition target="t"/></state><state id="t"><onentry><if cond="In('t')"><raise event="ok"/><else><raise event="bad"/></else></if></onentry><transition event="ok" target="pass"/><transition event="bad" target="fail"/></state><final id="pass"/><final id="fail"/></scxml>

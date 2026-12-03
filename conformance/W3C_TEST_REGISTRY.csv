@@ -18,3 +18,8 @@ test387,conformance/bin/test387,0,core,generator+runtime
 test579,conformance/bin/test579,0,core,generator+runtime
 test580,conformance/bin/test580,0,core,generator+runtime
 test388,conformance/bin/test388,0,core,generator+runtime
+test403,conformance/bin/test403,0,core,generator+runtime
+test404,conformance/bin/test404,0,core,generator+runtime
+test405,conformance/bin/test405,0,core,generator+runtime
+test406,conformance/bin/test406,0,core,generator+runtime
+test411,conformance/bin/test411,0,core,generator+runtime
