@@ -6,7 +6,7 @@ class Stage134Tests(unittest.TestCase):
   subprocess.run([sys.executable,str(ROOT/'conformance/w3c/import_w3c.py'),'--root',str(ROOT),'--verify-only'],check=True)
   report=json.loads((ROOT/'conformance/results/stage134.json').read_text());self.assertEqual(13,report['summary']['pass']);self.assertEqual(0,report['summary']['fail']);self.assertEqual(0,report['summary']['error'])
   with (ROOT/'conformance/W3C_TEST_REGISTRY.csv').open() as f:rows=list(csv.DictReader(f))
-  self.assertEqual(['test396','test399'],[r['test_id'] for r in rows[-2:]])
+  self.assertEqual(['test396','test399'],[r['test_id'] for r in rows[11:13]])
  def test_exact_prefix_and_wildcard_generated_tables(self):
   with (ROOT/'conformance/W3C_IRP_MANIFEST.csv').open() as f:rows=list(csv.DictReader(f))
   for n in ('396','399'):

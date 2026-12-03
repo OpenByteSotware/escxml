@@ -5,7 +5,7 @@ class Stage133Tests(unittest.TestCase):
  def test_termination_imports_build_and_pass(self):
   subprocess.run([sys.executable,str(ROOT/'conformance/w3c/import_w3c.py'),'--root',str(ROOT),'--verify-only'],check=True)
   report=json.loads((ROOT/'conformance/results/stage133.json').read_text());self.assertEqual(11,report['summary']['pass']);self.assertEqual(0,report['summary']['fail']);self.assertEqual(0,report['summary']['error'])
-  rows=list(csv.DictReader((ROOT/'conformance/W3C_TEST_REGISTRY.csv').open()));self.assertEqual(['test415','test416'],[r['test_id'] for r in rows[-4:-2]])
+  rows=list(csv.DictReader((ROOT/'conformance/W3C_TEST_REGISTRY.csv').open()));self.assertEqual(['test415','test416'],[r['test_id'] for r in rows[9:11]])
  def test_manifest_tracks_lifecycle_batch(self):
   rows=list(csv.DictReader((ROOT/'conformance/W3C_IRP_MANIFEST.csv').open()))
   for n in ('415','416'):self.assertEqual('PASS-ADAPTED',next(r for r in rows if r['assertion_id']==n)['disposition'])

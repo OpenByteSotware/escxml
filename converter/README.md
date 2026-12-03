@@ -189,3 +189,7 @@ The executable W3C harness now includes adapted tests 415 and 416. Generated pos
 ########################### Stage 134 W3C event matching import
 
 The executable W3C harness now includes adapted tests 396 and 399 for exact event-name matching, dotted descriptor-prefix matching, and wildcard fallback priority. The generated ANSI C90 machines use ROM event-parent links and strict fast-dispatch selectors.
+
+############################ Stage 135 W3C transition semantics import
+
+The executable W3C harness now includes adapted tests 412 and 503 for initial-transition executable ordering and targetless transitions with no state exit or entry. Generated targetless descriptors use ESCX_NO_PLAN for both plans.

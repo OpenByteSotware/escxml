@@ -196,3 +196,7 @@ The fourth executable import batch adds assertion-preserving embedded transcript
 ######################## Stage 134 W3C event descriptor matching
 
 The fifth executable import batch adds assertion-preserving embedded transcriptions for tests 396 and 399. Test 396 proves exact event-name matching. Test 399 proves dotted descriptor-prefix matching and its priority over wildcard fallback. Both use generated event-parent closure and strict precomputed fast-dispatch tables, with no runtime string matching. They remain PASS-ADAPTED pending byte-exact upstream artifact verification.
+
+######################### Stage 135 initial and targetless transitions
+
+The sixth executable import batch adds assertion-preserving embedded transcriptions for tests 412 and 503. Test 412 proves parent onentry, initial-transition executable content, and child onentry ordering. Test 503 proves targetless transition content executes with empty exit and entry sets while the source configuration remains active. Both remain PASS-ADAPTED pending byte-exact upstream artifact verification.

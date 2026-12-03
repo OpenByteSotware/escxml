@@ -1,0 +1,11 @@
+<!-- W3C IRP assertion-preserving embedded transcription. -->
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" datamodel="ecmascript" name="test503" initial="s">
+<datamodel><data id="x" expr="0"/></datamodel>
+<state id="s">
+<onentry><assign location="x" expr="x + 1"/><raise event="go"/></onentry>
+<onexit><assign location="x" expr="999"/></onexit>
+<transition event="go">
+<assign location="x" expr="x + 10"/><raise event="check"/></transition>
+<transition event="check" cond="x === 11" target="pass"/>
+<transition event="check" target="fail"/></state><final id="pass"/>
+<final id="fail"/></scxml>
