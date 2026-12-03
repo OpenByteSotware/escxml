@@ -173,3 +173,7 @@ The C generator accepts bounded local `<invoke id="..." src="child.scxml">` elem
 ####################### Stage 129 invoke hardening
 
 Generated local SCXML invokes now use a fixed parent-event-to-child-event ID remap for autoforward and named invoke delivery, preventing unrelated independently interned numeric IDs from being delivered to the child. Unmapped event names are ignored without runtime string matching. Child top-level final donedata is latched in the child machine and propagated as the done.invoke payload. Recursive local invoke generation tracks canonical source paths and rejects direct or indirect cycles with ESCX2594. Multiple invokes owned by one state retain the first contiguous descriptor index and correct count. Generated CMake links the generated child library instead of compiling the child source into the parent target a second time.
+
+######################## Stage 131 W3C entry/exit ordering import
+
+The executable W3C harness now includes adapted tests 375-378 for ordered multiple onentry and onexit handlers. Each generated standalone executable requires the final pass state and is built through the production C backend as ANSI C90.

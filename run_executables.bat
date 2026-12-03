@@ -29,6 +29,7 @@ exit /b 0
 
 :RunOne
 set /a EXECUTED+=1
+echo Running: "%~1"
 "%~1"
 set "RUN_EXIT_CODE=%ERRORLEVEL%"
 if not "%RUN_EXIT_CODE%"=="0" (

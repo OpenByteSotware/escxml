@@ -70,3 +70,24 @@ python converter\escxmlc.py conformance\w3c\adapted\ecmascript\test355.scxml --b
 python converter\escxmlc.py conformance\w3c\adapted\ecmascript\test364.scxml --backend c --output generated --name w3c_adapt_test364
 
 python converter\escxmlc.py conformance\w3c\adapted\ecmascript\test576.scxml --backend c --output generated --name w3c_adapt_test576
+
+REM python converter\escxmlc.py <filename> --backend c --output generated --name <testname>
+
+python converter\escxmlc.py conformance\w3c\adapted\ecmascript\test375.scxml --backend c --output generated --name w3c_adapt_test375
+
+python converter\escxmlc.py conformance\w3c\adapted\ecmascript\test376.scxml --backend c --output generated --name w3c_adapt_test376
+
+python converter\escxmlc.py conformance\w3c\adapted\ecmascript\test377.scxml --backend c --output generated --name w3c_adapt_test377
+
+python converter\escxmlc.py conformance\w3c\adapted\ecmascript\test378.scxml --backend c --output generated --name w3c_adapt_test378
+
+python converter\escxmlc.py conformance\w3c\official\ecmascript\test375.scxml --backend c --output generated --name w3c_test375
+
+python converter\escxmlc.py conformance\w3c\official\ecmascript\test376.scxml --backend c --output generated --name w3c_test376
+
+python converter\escxmlc.py conformance\w3c\official\ecmascript\test377.scxml --backend c --output generated --name w3c_test377
+
+python converter\escxmlc.py conformance\w3c\official\ecmascript\test378.scxml --backend c --output generated --name w3c_test378
+
+
+

@@ -180,3 +180,7 @@ The first executable import batch covers assertions 355, 576, and 364. Each asse
 #################### Stage 130.1 generated verdict correction
 
 Generated main.c now uses a positive pass-state assertion only for conservative startup-autonomous verdict machines: both top-level pass and fail finals exist, and the initial active leaf or an ancestor has an unconditional eventless transition. Such executables return zero only when the latched top-level final is pass. Machines that may require an external event retain the negative fail-final check, so a valid waiting configuration is not reported as a failure. The runtime engine is unchanged.
+
+##################### Stage 131 W3C entry and exit executable ordering
+
+The second executable import batch adds assertion-preserving embedded transcriptions for tests 375, 376, 377, and 378. Generated self-checking C90 machines prove document-order execution across multiple onentry and onexit elements and preserve each handler's executable block ordering. All four are startup-autonomous and therefore use the Stage 130.1 positive pass-final verdict. They remain PASS-ADAPTED pending byte-exact upstream artifact verification.
