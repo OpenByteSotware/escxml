@@ -192,3 +192,7 @@ The third executable import batch adds assertion-preserving embedded transcripti
 ####################### Stage 133 termination and lifecycle
 
 The fourth executable import batch adds assertion-preserving embedded transcriptions for tests 415 and 416. They prove that entering a top-level final latches the pass verdict, exits the complete active configuration in reverse document/depth order, clears active atomic state and queues, leaves the interpreter finished but not running, and retains the terminal final-state verdict after shutdown. Both remain PASS-ADAPTED pending byte-exact upstream artifact verification.
+
+######################## Stage 134 W3C event descriptor matching
+
+The fifth executable import batch adds assertion-preserving embedded transcriptions for tests 396 and 399. Test 396 proves exact event-name matching. Test 399 proves dotted descriptor-prefix matching and its priority over wildcard fallback. Both use generated event-parent closure and strict precomputed fast-dispatch tables, with no runtime string matching. They remain PASS-ADAPTED pending byte-exact upstream artifact verification.

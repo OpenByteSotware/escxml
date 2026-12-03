@@ -1,0 +1,2 @@
+<!-- W3C IRP assertion-preserving embedded transcription. -->
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" datamodel="ecmascript" name="test396" initial="waiting"><state id="waiting"><onentry><raise event="alpha.beta.gamma"/></onentry><transition event="alpha.beta.gamma" target="pass"/><transition event="alpha" target="fail"/></state><final id="pass"/><final id="fail"/></scxml>

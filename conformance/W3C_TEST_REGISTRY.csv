@@ -10,3 +10,5 @@ test372,conformance/bin/test372,0,core,generator+runtime
 test570,conformance/bin/test570,0,core,generator+runtime
 test415,conformance/bin/test415,0,core,generator+runtime
 test416,conformance/bin/test416,0,core,generator+runtime
+test396,conformance/bin/test396,0,core,generator+runtime
+test399,conformance/bin/test399,0,core,generator+runtime

@@ -7,7 +7,7 @@ class Stage132Tests(unittest.TestCase):
   report=json.loads((ROOT/'conformance/results/stage132.json').read_text())
   self.assertEqual(9,report['summary']['pass']);self.assertEqual(0,report['summary']['fail']);self.assertEqual(0,report['summary']['error'])
   rows=list(csv.DictReader((ROOT/'conformance/W3C_TEST_REGISTRY.csv').open()))
-  self.assertEqual(['test372','test570'],[r['test_id'] for r in rows[-4:-2]])
+  self.assertEqual(['test372','test570'],[r['test_id'] for r in rows[-6:-4]])
  def test_manifest_and_positive_pass_verdicts(self):
   rows=list(csv.DictReader((ROOT/'conformance/W3C_IRP_MANIFEST.csv').open()))
   for n in ('372','570'):

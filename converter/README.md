@@ -185,3 +185,7 @@ The executable W3C harness now includes adapted tests 372 and 570 for final onen
 ########################## Stage 133 W3C termination lifecycle
 
 The executable W3C harness now includes adapted tests 415 and 416. Generated positive-verdict executables cover top-level-final termination, complete-configuration exit, finished/not-running lifecycle status, queue cleanup, and retained final-state verdict.
+
+########################### Stage 134 W3C event matching import
+
+The executable W3C harness now includes adapted tests 396 and 399 for exact event-name matching, dotted descriptor-prefix matching, and wildcard fallback priority. The generated ANSI C90 machines use ROM event-parent links and strict fast-dispatch selectors.
