@@ -31,3 +31,7 @@ test407,conformance/bin/test407,0,core,generator+runtime
 test409,conformance/bin/test409,0,core,generator+runtime
 test413,conformance/bin/test413,0,core,generator+runtime
 test417,conformance/bin/test417,0,core,generator+runtime
+test144,conformance/bin/test144,0,core,generator+runtime
+test310,conformance/bin/test310,0,core,generator+runtime
+test318,conformance/bin/test318,0,core,generator+runtime
+test319,conformance/bin/test319,0,core,generator+runtime

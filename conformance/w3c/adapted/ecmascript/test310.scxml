@@ -1,0 +1,2 @@
+<!-- Assertion-preserving embedded transcription; not byte-exact upstream. -->
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" name="test310" datamodel="ecmascript" initial="outer"><state id="outer" initial="inner"><state id="inner"><transition cond="In('outer') &amp;&amp; In('inner') &amp;&amp; !In('fail')" target="pass"/><transition target="fail"/></state></state><final id="pass"/><final id="fail"/></scxml>

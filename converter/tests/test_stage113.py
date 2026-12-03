@@ -20,5 +20,5 @@ int main(void){ESCX_StateMachine m;stage113_w3c_raise_order_Storage s;stage113_w
  def test_manifest_tracks_raise_and_internal_queue_order(self):
   with (ROOT.parent/'conformance/W3C_IRP_MANIFEST.csv').open(newline='',encoding='utf-8') as f: rows=list(csv.DictReader(f))
   for assertion in ('144','421'):
-   row=next(r for r in rows if r['assertion_id']==assertion);self.assertEqual('MAPPED',row['disposition']);self.assertIn('test_stage113.py',row['evidence'])
+   row=next(r for r in rows if r['assertion_id']==assertion);self.assertEqual('PASS-ADAPTED' if assertion=='144' else 'MAPPED',row['disposition']);self.assertIn('conformance/w3c/official' if assertion=='144' else 'test_stage113.py',row['evidence'])
 if __name__=='__main__':unittest.main()

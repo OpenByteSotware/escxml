@@ -197,3 +197,7 @@ The executable W3C harness now includes adapted tests 412 and 503 for initial-tr
 ############################# Stage 136 W3C history import
 
 The executable W3C harness now includes adapted tests 387, 388, 579, and 580. Generated C90 machines exercise history ROM maps, fixed caller-owned history storage, default actions, restoration, and inactive pseudo-state semantics.
+
+### Stage 141 mandatory assertion adapters
+
+The generated C90 harness includes assertion-preserving transcriptions for tests 144, 310, 318, and 319. Each has a reachable fail fallback and passes via the production generator. No runtime algorithm changes were needed. These are PASS-ADAPTED, not byte-exact W3C test artifacts.

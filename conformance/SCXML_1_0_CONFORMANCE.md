@@ -213,3 +213,7 @@ W3C mandatory assertions 504, 505, 506, and 533 are now imported as assertion-pr
 ####### Stage 140 mandatory lifecycle completion batch
 
 W3C mandatory assertions 407, 409, 413, and 417 are now imported as assertion-preserving embedded transcriptions and execute end to end through generated ANSI C90. The batch proves onexit execution, active-state removal after onexit, root initial configuration selection, and parallel completion publication. The deterministic harness reports 32 pass, 0 fail, 0 skip, and 0 error. No runtime or generator behavior changed.
+
+#### Stage 141 mandatory internal-event and datamodel-context batch
+
+Four assertion-preserving embedded transcriptions extend the executable registry: 144 (internal raise FIFO ordering), 310 (active-state `In()` predicate), 318 (current event name and donedata while processing), and 319 (unbound event data during initialization/eventless processing). All four are self-checking with pass/fail finals. They are PASS-ADAPTED, not verified upstream W3C artifacts. The engine and converter execution algorithms are unchanged, retaining ANSI C90 and fixed storage.

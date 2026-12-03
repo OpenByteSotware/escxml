@@ -18,5 +18,5 @@ class Stage111Tests(unittest.TestCase):
    b=subprocess.run(['gcc','-std=c90','-Wall','-Wextra','-Wpedantic','-I'+str(ROOT.parent/'include'),'-I'+str(g),str(runner)]+src+['-lm','-o',str(exe)],capture_output=True,text=True);self.assertEqual(0,b.returncode,b.stderr);self.assertEqual(0,subprocess.run([str(exe)]).returncode)
  def test_manifest_keeps_test310_mapped_until_official_template_is_vendored(self):
   with (ROOT.parent/'conformance/W3C_IRP_MANIFEST.csv').open(newline='',encoding='utf-8') as stream: rows=list(csv.DictReader(stream))
-  row=next(r for r in rows if r['assertion_id']=='310');self.assertEqual('MAPPED',row['disposition']);self.assertIn('test_stage111.py',row['evidence'])
+  row=next(r for r in rows if r['assertion_id']=='310');self.assertEqual('PASS-ADAPTED',row['disposition']);self.assertIn('conformance/w3c/official',row['evidence'])
 if __name__=='__main__':unittest.main()

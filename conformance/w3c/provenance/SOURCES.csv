@@ -32,3 +32,7 @@ test407,https://www.w3.org/Voice/2013/scxml-irp/,Tests/ecma/W3C/Mandatory/Auto/t
 test409,https://www.w3.org/Voice/2013/scxml-irp/,Tests/ecma/W3C/Mandatory/Auto/test409.scxml,assertion-preserving transcription,W3C Document License,Compare against byte-exact upstream artifact before external conformance publication
 test413,https://www.w3.org/Voice/2013/scxml-irp/,Tests/ecma/W3C/Mandatory/Auto/test413.scxml,assertion-preserving transcription,W3C Document License,Compare against byte-exact upstream artifact before external conformance publication
 test417,https://www.w3.org/Voice/2013/scxml-irp/,Tests/ecma/W3C/Mandatory/Auto/test417.scxml,assertion-preserving transcription,W3C Document License,Compare against byte-exact upstream artifact before external conformance publication
+test144,https://www.w3.org/Voice/2013/scxml-irp/,Tests/ecma/W3C/Mandatory/Auto/test144.scxml,assertion-preserving transcription,W3C Document License,Not a byte-exact upstream artifact
+test310,https://www.w3.org/Voice/2013/scxml-irp/,Tests/ecma/W3C/Mandatory/Auto/test310.scxml,assertion-preserving transcription,W3C Document License,Not a byte-exact upstream artifact
+test318,https://www.w3.org/Voice/2013/scxml-irp/,Tests/ecma/W3C/Mandatory/Auto/test318.scxml,assertion-preserving transcription,W3C Document License,Not a byte-exact upstream artifact
+test319,https://www.w3.org/Voice/2013/scxml-irp/,Tests/ecma/W3C/Mandatory/Auto/test319.scxml,assertion-preserving transcription,W3C Document License,Not a byte-exact upstream artifact

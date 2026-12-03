@@ -19,5 +19,5 @@ class Stage119Tests(unittest.TestCase):
  def test_manifest_tracks_318_and_319(self):
   with (ROOT.parent/'conformance/W3C_IRP_MANIFEST.csv').open(newline='',encoding='utf-8') as f: rows=list(csv.DictReader(f))
   for assertion in ('318','319'):
-   row=next(r for r in rows if r['assertion_id']==assertion);self.assertEqual('MAPPED',row['disposition']);self.assertIn('test_stage119.py',row['evidence'])
+   row=next(r for r in rows if r['assertion_id']==assertion);self.assertEqual('PASS-ADAPTED',row['disposition']);self.assertIn('conformance/w3c/official',row['evidence'])
 if __name__=='__main__':unittest.main()
