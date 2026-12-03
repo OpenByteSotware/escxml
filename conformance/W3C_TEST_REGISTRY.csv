@@ -8,3 +8,5 @@ test377,conformance/bin/test377,0,core,generator+runtime
 test378,conformance/bin/test378,0,core,generator+runtime
 test372,conformance/bin/test372,0,core,generator+runtime
 test570,conformance/bin/test570,0,core,generator+runtime
+test415,conformance/bin/test415,0,core,generator+runtime
+test416,conformance/bin/test416,0,core,generator+runtime

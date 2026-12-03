@@ -188,3 +188,7 @@ The second executable import batch adds assertion-preserving embedded transcript
 ###################### Stage 132 W3C completion events
 
 The third executable import batch adds assertion-preserving embedded transcriptions for tests 372 and 570. Test 372 proves that final-state onentry completes before done.state publication. Test 570 proves that a parallel done.state event is published only after every non-history region reaches final. Both generated C90 executables require the top-level pass final. They remain PASS-ADAPTED pending byte-exact upstream artifact verification.
+
+####################### Stage 133 termination and lifecycle
+
+The fourth executable import batch adds assertion-preserving embedded transcriptions for tests 415 and 416. They prove that entering a top-level final latches the pass verdict, exits the complete active configuration in reverse document/depth order, clears active atomic state and queues, leaves the interpreter finished but not running, and retains the terminal final-state verdict after shutdown. Both remain PASS-ADAPTED pending byte-exact upstream artifact verification.

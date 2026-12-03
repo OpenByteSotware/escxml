@@ -181,3 +181,7 @@ The executable W3C harness now includes adapted tests 375-378 for ordered multip
 ######################### Stage 132 W3C completion import
 
 The executable W3C harness now includes adapted tests 372 and 570 for final onentry/done.state ordering and complete parallel-region finalization. Both are generated through the production C backend and use positive pass-final verdicts.
+
+########################## Stage 133 W3C termination lifecycle
+
+The executable W3C harness now includes adapted tests 415 and 416. Generated positive-verdict executables cover top-level-final termination, complete-configuration exit, finished/not-running lifecycle status, queue cleanup, and retained final-state verdict.

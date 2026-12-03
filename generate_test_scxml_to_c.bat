@@ -101,3 +101,10 @@ python converter\escxmlc.py conformance\w3c\official\ecmascript\test372.scxml --
 
 python converter\escxmlc.py conformance\w3c\official\ecmascript\test570.scxml --backend c --output generated --name w3c_test570
 
+python converter\escxmlc.py conformance\w3c\adapted\ecmascript\test415.scxml --backend c --output generated --name w3c_adapt_test415
+
+python converter\escxmlc.py conformance\w3c\adapted\ecmascript\test416.scxml --backend c --output generated --name w3c_adapt_test416
+
+python converter\escxmlc.py conformance\w3c\official\ecmascript\test415.scxml --backend c --output generated --name w3c_test415
+
+python converter\escxmlc.py conformance\w3c\official\ecmascript\test416.scxml --backend c --output generated --name w3c_test416
