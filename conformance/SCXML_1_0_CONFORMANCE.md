@@ -176,3 +176,7 @@ Local generated child machines no longer assume that parent and child event IDs 
 ################### Stage 130 W3C initial import
 
 The first executable import batch covers assertions 355, 576, and 364. Each assertion-preserving transcription is stored separately from its adapted copy, has a provenance row and SHA-256 ledger, is generated through the production C backend, compiled as ANSI C90, and executed by the W3C JSON/JUnit harness. The manifest uses PASS-ADAPTED rather than PASS because sandbox policy prevented byte-exact retrieval of the upstream artifacts; external conformance publication requires replacement by verified upstream bytes.
+
+#################### Stage 130.1 generated verdict correction
+
+Generated main.c now uses a positive pass-state assertion only for conservative startup-autonomous verdict machines: both top-level pass and fail finals exist, and the initial active leaf or an ancestor has an unconditional eventless transition. Such executables return zero only when the latched top-level final is pass. Machines that may require an external event retain the negative fail-final check, so a valid waiting configuration is not reported as a failure. The runtime engine is unchanged.

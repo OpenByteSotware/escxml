@@ -715,8 +715,27 @@ class CBackend(Backend):
         configs.append('ESCX_StateMachineConfigureRuntimeProfile(m,ESCX_RUNTIME_PROFILE_STRICT_O1)')
         for cfg in configs: out.append(' r=%s; if(r!=ESCX_STATUS_PROCESSED)return r;\n'%cfg)
         out.append(' return ESCX_STATUS_PROCESSED; }\n')
+        pass_final=next((st for st in machine.states if st.kind=='final' and st.id=='pass'),None)
         fail_final=next((st for st in machine.states if st.kind=='final' and st.id=='fail'),None)
-        fail_check=('    if (ESCX_StateMachineGetFinalState(&machine) == (ESCX_BYTE_T)%s_STATE_FAIL)\n    {\n        (void)fprintf(stderr, \"ESCXML failure: final state fail was entered.\\\n\");\n        return 1;\n    }\n'%up) if fail_final is not None else ''
+        top_by_id={st.id:st for st in machine.states}
+        def startup_leaf(state):
+            while state.kind=='state' and state.states:
+                target=state.initial[0] if state.initial else state.states[0].id
+                state=next(child for child in state.states if child.id==target)
+            return state
+        def has_unconditional_eventless(state):
+            cursor=state
+            while cursor is not None:
+                if any((not t.events) and (not t.condition) and t.targets for t in cursor.transitions):return True
+                cursor=next((candidate for candidate in flat if candidate.id==cursor.parent),None) if cursor.parent else None
+            return False
+        initial_top=top_by_id.get(machine.initial[0])
+        automatic_verdict=bool(pass_final is not None and fail_final is not None and initial_top is not None and has_unconditional_eventless(startup_leaf(initial_top)))
+        if automatic_verdict:
+            fail_check=('    if (ESCX_StateMachineGetFinalState(&machine) != (ESCX_BYTE_T)%s_STATE_PASS)\n    {\n        (void)fprintf(stderr, \"ESCXML failure: final state fail or incomplete automatic verdict; expected final state pass.\\\n\");\n        return 1;\n    }\n'%up)
+        elif fail_final is not None:
+            fail_check=('    if (ESCX_StateMachineGetFinalState(&machine) == (ESCX_BYTE_T)%s_STATE_FAIL)\n    {\n        (void)fprintf(stderr, \"ESCXML failure: final state fail was entered.\\\n\");\n        return 1;\n    }\n'%up)
+        else:fail_check=''
         main_source='''#include "%s_machine.h"
 #include <stdio.h>
 

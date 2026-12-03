@@ -69,4 +69,4 @@ python converter\escxmlc.py conformance\w3c\adapted\ecmascript\test355.scxml --b
  
 python converter\escxmlc.py conformance\w3c\adapted\ecmascript\test364.scxml --backend c --output generated --name w3c_adapt_test364
 
-python converter\escxmlc.py conformance\w3c\adapted\ecmascript\test376.scxml --backend c --output generated --name w3c_adapt_test376
+python converter\escxmlc.py conformance\w3c\adapted\ecmascript\test576.scxml --backend c --output generated --name w3c_adapt_test576
