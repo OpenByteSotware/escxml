@@ -10,7 +10,10 @@ def main(argv=None):
     parser.add_argument("-o", "--output", type=Path, required=True)
     parser.add_argument("--backend", choices=names(), default="ir-json")
     parser.add_argument("--name", help="target-safe generated machine name")
+    parser.add_argument("--explicit-final", metavar="STATE_ID", help="require generated main.c to finish in this top-level final state (C backend only)")
     args = parser.parse_args(argv)
+    if args.explicit_final is not None and args.backend != "c":
+        parser.error("--explicit-final is supported only with --backend c")
     try:
         machine = parse_file(args.input)
         get(args.backend).emit(machine, args.output, args)

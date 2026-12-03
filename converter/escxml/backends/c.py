@@ -717,6 +717,10 @@ class CBackend(Backend):
         out.append(' return ESCX_STATUS_PROCESSED; }\n')
         pass_final=next((st for st in machine.states if st.kind=='final' and st.id=='pass'),None)
         fail_final=next((st for st in machine.states if st.kind=='final' and st.id=='fail'),None)
+        explicit_final=getattr(options,'explicit_final',None)
+        explicit_final_state=next((st for st in machine.states if st.kind=='final' and st.id==explicit_final),None) if explicit_final is not None else None
+        if explicit_final is not None and explicit_final_state is None:
+            raise ValueError("ESCX2694: --explicit-final '%s' must name a top-level final state"%explicit_final)
         top_by_id={st.id:st for st in machine.states}
         def startup_leaf(state):
             while state.kind=='state' and state.states:
@@ -739,7 +743,10 @@ class CBackend(Backend):
             return False
         automatic_completion=bool(initial_top is not None and startup_completes(initial_top) and any(t.events and all(event.startswith('done.state.') for event in t.events) and t.targets for t in initial_top.transitions))
         automatic_verdict=bool(pass_final is not None and fail_final is not None and initial_top is not None and (has_unconditional_eventless(startup_leaf(initial_top)) or automatic_completion))
-        if automatic_verdict:
+        if explicit_final_state is not None:
+            explicit_enum=ident(explicit_final_state.id).upper()
+            fail_check=('    if (ESCX_StateMachineGetFinalState(&machine) != (ESCX_BYTE_T)%s_STATE_%s)\n    {\n        (void)fprintf(stderr, "ESCXML failure: expected final state %s.\\n");\n        return 1;\n    }\n'%(up,explicit_enum,explicit_final_state.id))
+        elif automatic_verdict:
             fail_check=('    if (ESCX_StateMachineGetFinalState(&machine) != (ESCX_BYTE_T)%s_STATE_PASS)\n    {\n        (void)fprintf(stderr, \"ESCXML failure: final state fail or incomplete automatic verdict; expected final state pass.\\\n\");\n        return 1;\n    }\n'%up)
         elif fail_final is not None:
             fail_check=('    if (ESCX_StateMachineGetFinalState(&machine) == (ESCX_BYTE_T)%s_STATE_FAIL)\n    {\n        (void)fprintf(stderr, \"ESCXML failure: final state fail was entered.\\\n\");\n        return 1;\n    }\n'%up)
