@@ -166,3 +166,8 @@ A self-checking generated C90 error fixture queues a raised internal event, repo
 ################# Stage 128 bounded generated invoke
 
 Local source SCXML invokes are now generator-owned composition. Parent and child definitions are compiled together with fixed nested storage and generated invoke maps. Child top-level completion queues `done.invoke.<id>` on the parent internal FIFO, and stabilization drains completion events created while pending invokes start. HTTP and HTTPS invokes are explicitly outside the ESCXML profile and are rejected at generation time, along with all dynamic invoke source/type forms.
+
+
+################## Stage 129 invoke hardening
+
+Local generated child machines no longer assume that parent and child event IDs share a numeric namespace. Each invoke emits a ROM parent-to-child event map and performs one constant-time lookup before forwarding. Child top-level donedata is retained through interpreter shutdown and published on done.invoke. Cyclic local invoke graphs fail generation, same-owner invoke ranges remain contiguous and exact, and generated CMake uses target linkage rather than duplicate child compilation. HTTP/HTTPS and dynamic invoke forms remain outside the bounded profile.

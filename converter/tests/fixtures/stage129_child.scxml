@@ -1,0 +1,1 @@
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" name="stage129_child" datamodel="ecmascript" initial="wait"><datamodel><data id="result" expr="129"/></datamodel><state id="wait"><transition event="ping" target="done"/></state><final id="done"><donedata><content expr="result"/></donedata></final></scxml>

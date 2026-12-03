@@ -168,3 +168,8 @@ Generated/native ANSI C90 adapters cover assertions 401, 402, 421, and 423. Plat
 ###################### Stage 128 bounded generated invoke
 
 The C generator accepts bounded local `<invoke id="..." src="child.scxml">` elements for the SCXML processor. It recursively generates the child machine, embeds child machine/context/storage and invoke instances in caller-owned parent storage, emits fixed invoke descriptors and state ranges, starts children after parent stabilization, cancels them on owner exit, optionally autoforwards external events, and publishes `done.invoke.<id>` when a child reaches a top-level final state. HTTP/HTTPS, srcexpr/typeexpr, inline content, dynamic IDs, and non-SCXML invoke types fail closed with ESCX2494. No allocator, filesystem access, URI retrieval, or runtime machine discovery is added.
+
+
+####################### Stage 129 invoke hardening
+
+Generated local SCXML invokes now use a fixed parent-event-to-child-event ID remap for autoforward and named invoke delivery, preventing unrelated independently interned numeric IDs from being delivered to the child. Unmapped event names are ignored without runtime string matching. Child top-level final donedata is latched in the child machine and propagated as the done.invoke payload. Recursive local invoke generation tracks canonical source paths and rejects direct or indirect cycles with ESCX2594. Multiple invokes owned by one state retain the first contiguous descriptor index and correct count. Generated CMake links the generated child library instead of compiling the child source into the parent target a second time.

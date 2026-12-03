@@ -57,3 +57,4 @@ python converter\escxmlc.py converter\tests\fixtures\stage127_w3c_invoke_externa
 
 python converter\escxmlc.py converter\tests\fixtures\stage128_parent.scxml --backend c --output generated --name stage128_parent
 
+python converter\escxmlc.py converter\tests\fixtures\stage129_parent.scxml --backend c --output generated --name stage129_parent
