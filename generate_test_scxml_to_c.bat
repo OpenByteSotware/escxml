@@ -1,3 +1,5 @@
+REM python converter\escxmlc.py <filename> --backend c --output generated --name <testname>
+
 python converter\escxmlc.py C:\projects\SourceCode\git_repos\open_source\escxml\converter\tests\fixtures\stage88_late_binding.scxml --backend c --output generated --name late_binding
 python converter\escxmlc.py C:\projects\SourceCode\git_repos\open_source\escxml\converter\tests\fixtures\stage87_datamodel_in.scxml --backend c --output generated --name datamodel_in
 python converter\escxmlc.py converter\tests\fixtures\structural.scxml --backend c --output generated --name structural
@@ -71,7 +73,6 @@ python converter\escxmlc.py conformance\w3c\adapted\ecmascript\test364.scxml --b
 
 python converter\escxmlc.py conformance\w3c\adapted\ecmascript\test576.scxml --backend c --output generated --name w3c_adapt_test576
 
-REM python converter\escxmlc.py <filename> --backend c --output generated --name <testname>
 
 python converter\escxmlc.py conformance\w3c\adapted\ecmascript\test375.scxml --backend c --output generated --name w3c_adapt_test375
 
@@ -89,5 +90,14 @@ python converter\escxmlc.py conformance\w3c\official\ecmascript\test377.scxml --
 
 python converter\escxmlc.py conformance\w3c\official\ecmascript\test378.scxml --backend c --output generated --name w3c_test378
 
+REM python converter\escxmlc.py <filename> --backend c --output generated --name <testname>
 
+
+python converter\escxmlc.py conformance\w3c\adapted\ecmascript\test372.scxml --backend c --output generated --name w3c_adapt_test372
+
+python converter\escxmlc.py conformance\w3c\adapted\ecmascript\test570.scxml --backend c --output generated --name w3c_adapt_test570
+
+python converter\escxmlc.py conformance\w3c\official\ecmascript\test372.scxml --backend c --output generated --name w3c_test372
+
+python converter\escxmlc.py conformance\w3c\official\ecmascript\test570.scxml --backend c --output generated --name w3c_test570
 

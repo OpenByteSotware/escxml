@@ -177,3 +177,7 @@ Generated local SCXML invokes now use a fixed parent-event-to-child-event ID rem
 ######################## Stage 131 W3C entry/exit ordering import
 
 The executable W3C harness now includes adapted tests 375-378 for ordered multiple onentry and onexit handlers. Each generated standalone executable requires the final pass state and is built through the production C backend as ANSI C90.
+
+######################### Stage 132 W3C completion import
+
+The executable W3C harness now includes adapted tests 372 and 570 for final onentry/done.state ordering and complete parallel-region finalization. Both are generated through the production C backend and use positive pass-final verdicts.

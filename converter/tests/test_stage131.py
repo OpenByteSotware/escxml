@@ -5,7 +5,7 @@ class Stage131Tests(unittest.TestCase):
  def test_import_registry_results_and_positive_pass_checks(self):
   subprocess.run([sys.executable,str(ROOT/'conformance/w3c/import_w3c.py'),'--root',str(ROOT),'--verify-only'],check=True)
   rows=list(csv.DictReader((ROOT/'conformance/W3C_TEST_REGISTRY.csv').open()))
-  self.assertEqual(['test355','test576','test364','test375','test376','test377','test378'],[r['test_id'] for r in rows])
+  self.assertEqual(['test355','test576','test364','test375','test376','test377','test378'],[r['test_id'] for r in rows[:7]])
   report=json.loads((ROOT/'conformance/results/stage131.json').read_text())
   self.assertEqual(7,report['summary']['pass']);self.assertEqual(0,report['summary']['fail']);self.assertEqual(0,report['summary']['error'])
   for n in ('375','376','377','378'):

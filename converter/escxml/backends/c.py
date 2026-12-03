@@ -730,7 +730,15 @@ class CBackend(Backend):
                 cursor=next((candidate for candidate in flat if candidate.id==cursor.parent),None) if cursor.parent else None
             return False
         initial_top=top_by_id.get(machine.initial[0])
-        automatic_verdict=bool(pass_final is not None and fail_final is not None and initial_top is not None and has_unconditional_eventless(startup_leaf(initial_top)))
+        def startup_completes(state):
+            if state.kind=='final':return True
+            if state.kind=='parallel':return bool(state.states) and all(startup_completes(child) for child in state.states if child.kind!='history')
+            if state.kind=='state' and state.states:
+                target=state.initial[0] if state.initial else state.states[0].id
+                return startup_completes(next(child for child in state.states if child.id==target))
+            return False
+        automatic_completion=bool(initial_top is not None and startup_completes(initial_top) and any(t.events and all(event.startswith('done.state.') for event in t.events) and t.targets for t in initial_top.transitions))
+        automatic_verdict=bool(pass_final is not None and fail_final is not None and initial_top is not None and (has_unconditional_eventless(startup_leaf(initial_top)) or automatic_completion))
         if automatic_verdict:
             fail_check=('    if (ESCX_StateMachineGetFinalState(&machine) != (ESCX_BYTE_T)%s_STATE_PASS)\n    {\n        (void)fprintf(stderr, \"ESCXML failure: final state fail or incomplete automatic verdict; expected final state pass.\\\n\");\n        return 1;\n    }\n'%up)
         elif fail_final is not None:

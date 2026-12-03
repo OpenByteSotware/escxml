@@ -17,5 +17,5 @@ class Stage116Tests(unittest.TestCase):
    r=subprocess.run([str(exe)],capture_output=True,text=True);self.assertEqual(0,r.returncode,r.stderr)
  def test_manifest_tracks_372(self):
   with (ROOT.parent/'conformance/W3C_IRP_MANIFEST.csv').open(newline='',encoding='utf-8') as f: rows=list(csv.DictReader(f))
-  row=next(r for r in rows if r['assertion_id']=='372');self.assertEqual('MAPPED',row['disposition']);self.assertIn('test_stage116.py',row['evidence'])
+  row=next(r for r in rows if r['assertion_id']=='372');self.assertEqual('PASS-ADAPTED',row['disposition']);self.assertIn('conformance/w3c/official',row['evidence']);# test_stage116.py',row['evidence'])
 if __name__=='__main__':unittest.main()

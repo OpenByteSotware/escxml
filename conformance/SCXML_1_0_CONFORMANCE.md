@@ -184,3 +184,7 @@ Generated main.c now uses a positive pass-state assertion only for conservative 
 ##################### Stage 131 W3C entry and exit executable ordering
 
 The second executable import batch adds assertion-preserving embedded transcriptions for tests 375, 376, 377, and 378. Generated self-checking C90 machines prove document-order execution across multiple onentry and onexit elements and preserve each handler's executable block ordering. All four are startup-autonomous and therefore use the Stage 130.1 positive pass-final verdict. They remain PASS-ADAPTED pending byte-exact upstream artifact verification.
+
+###################### Stage 132 W3C completion events
+
+The third executable import batch adds assertion-preserving embedded transcriptions for tests 372 and 570. Test 372 proves that final-state onentry completes before done.state publication. Test 570 proves that a parallel done.state event is published only after every non-history region reaches final. Both generated C90 executables require the top-level pass final. They remain PASS-ADAPTED pending byte-exact upstream artifact verification.
