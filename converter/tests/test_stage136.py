@@ -5,7 +5,7 @@ class Stage136Tests(unittest.TestCase):
  def test_history_imports_pass(self):
   subprocess.run([sys.executable,str(ROOT/'conformance/w3c/import_w3c.py'),'--root',str(ROOT),'--verify-only'],check=True)
   report=json.loads((ROOT/'conformance/results/stage136.json').read_text());self.assertEqual(19,report['summary']['pass']);self.assertEqual(0,report['summary']['fail']);self.assertEqual(0,report['summary']['error'])
-  rows=list(csv.DictReader((ROOT/'conformance/W3C_TEST_REGISTRY.csv').open()));self.assertEqual(['test387','test579','test580','test388'],[r['test_id'] for r in rows[-4:]])
+  rows=list(csv.DictReader((ROOT/'conformance/W3C_TEST_REGISTRY.csv').open()));self.assertTrue(all(n in [r['test_id'] for r in rows] for n in ('test387','test579','test580','test388')))
  def test_generated_history_evidence(self):
   rows=list(csv.DictReader((ROOT/'conformance/W3C_IRP_MANIFEST.csv').open()))
   for n in ('387','388','579','580'):self.assertEqual('PASS-ADAPTED',next(r for r in rows if r['assertion_id']==n)['disposition'])

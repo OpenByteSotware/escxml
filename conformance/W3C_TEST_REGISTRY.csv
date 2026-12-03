@@ -23,3 +23,7 @@ test404,conformance/bin/test404,0,core,generator+runtime
 test405,conformance/bin/test405,0,core,generator+runtime
 test406,conformance/bin/test406,0,core,generator+runtime
 test411,conformance/bin/test411,0,core,generator+runtime
+test504,conformance/bin/test504,0,core,generator+runtime
+test505,conformance/bin/test505,0,core,generator+runtime
+test506,conformance/bin/test506,0,core,generator+runtime
+test533,conformance/bin/test533,0,core,generator+runtime

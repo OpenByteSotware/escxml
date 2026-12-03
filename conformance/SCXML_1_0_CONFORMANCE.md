@@ -1,6 +1,6 @@
 # ESCXML SCXML 1.0 conformance map
 
-Baseline: ESCXML 0.78.0, Stage 74
+Baseline: ESCXML 1.41.0, Stage 139
 Normative reference: W3C SCXML 1.0 Recommendation, 1 September 2015.
 Test model reference: W3C SCXML 1.0 Implementation Report Plan (IRP).
 
@@ -204,3 +204,8 @@ The sixth executable import batch adds assertion-preserving embedded transcripti
 ########################## Stage 136 W3C history import
 
 The seventh executable import batch adds assertion-preserving embedded transcriptions for tests 387, 388, 579, and 580. They prove unvisited history defaults, visited shallow restoration, default-transition content before target entry, and exclusion of history pseudo-states from active configuration. All remain PASS-ADAPTED pending byte-exact upstream artifact verification.
+
+
+###### Stage 139 mandatory transition-domain batch
+
+W3C mandatory assertions 504, 505, 506, and 533 are now imported as assertion-preserving embedded transcriptions and execute end to end through generated ANSI C90. The batch proves external LCCA handling, legal compound-state internal transitions, invalid internal transitions normalized as external, and internal transitions from atomic states treated as external. The deterministic harness reports 28 pass, 0 fail, 0 skip, and 0 error.

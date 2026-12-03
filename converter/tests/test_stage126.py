@@ -28,5 +28,5 @@ class Stage126Tests(unittest.TestCase):
  def test_manifest_tracks_stage126_cluster(self):
   with (ROOT.parent/'conformance/W3C_IRP_MANIFEST.csv').open(newline='',encoding='utf-8') as f:rows=list(csv.DictReader(f))
   for assertion in ('403','404','405','406','411','419'):
-   row=next(r for r in rows if r['assertion_id']==assertion);self.assertEqual('MAPPED',row['disposition']);self.assertIn('test_stage126.py',row['evidence'])
+   row=next(r for r in rows if r['assertion_id']==assertion);self.assertTrue(row['disposition'].startswith('PASS'));self.assertIn('conformance/w3c/official',row['evidence'])
 if __name__=='__main__':unittest.main()

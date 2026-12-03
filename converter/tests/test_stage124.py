@@ -26,5 +26,5 @@ class Stage124Tests(unittest.TestCase):
  def test_manifest_tracks_transition_domain_cluster(self):
   with (ROOT.parent/'conformance/W3C_IRP_MANIFEST.csv').open(newline='',encoding='utf-8') as f:rows=list(csv.DictReader(f))
   for assertion in ('504','505','506','533'):
-   row=next(r for r in rows if r['assertion_id']==assertion);self.assertEqual('MAPPED',row['disposition']);self.assertIn('test_stage124.py',row['evidence'])
+   row=next(r for r in rows if r['assertion_id']==assertion);self.assertTrue(row['disposition'].startswith('PASS'));self.assertIn('conformance/w3c/official',row['evidence'])
 if __name__=='__main__':unittest.main()
