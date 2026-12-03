@@ -35,3 +35,4 @@ test144,conformance/bin/test144,0,core,generator+runtime
 test310,conformance/bin/test310,0,core,generator+runtime
 test318,conformance/bin/test318,0,core,generator+runtime
 test319,conformance/bin/test319,0,core,generator+runtime
+test421,conformance/bin/test421,0,core,generator+runtime

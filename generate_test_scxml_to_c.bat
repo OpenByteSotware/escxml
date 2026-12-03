@@ -181,3 +181,6 @@ python converter\escxmlc.py conformance\w3c\official\ecmascript\test310.scxml --
 python converter\escxmlc.py conformance\w3c\official\ecmascript\test318.scxml --backend c --output generated --name w3c_test318 --explicit-final pass
 
 python converter\escxmlc.py conformance\w3c\official\ecmascript\test319.scxml --backend c --output generated --name w3c_test319 --explicit-final pass
+
+
+python converter\escxmlc.py conformance\w3c\official\ecmascript\test421.scxml --backend c --output generated --name w3c_test421 --explicit-final pass

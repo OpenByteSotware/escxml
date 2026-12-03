@@ -11,3 +11,5 @@ Disposition meanings:
 - `MANUAL`: the official test requires human observation or an approved equivalent deterministic assertion.
 
 A row must never move from `MAPPED` to `PASS` merely because a similar local test passes. `PASS` requires an imported W3C assertion test with a success/failure verdict. Known gaps are exact entries, not a lower bound: an unexpected pass must force the row to be updated.
+
+Stage 142: assertion 421 has an assertion-preserving native regression and is marked PASS-ADAPTED, pending byte-exact upstream source.

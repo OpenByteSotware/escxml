@@ -1,0 +1,14 @@
+<!-- Assertion-preserving embedded transcription; not byte-exact upstream. -->
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" datamodel="ecmascript" name="test421" initial="s">
+  <datamodel><data id="n" expr="0"/></datamodel>
+  <state id="s">
+    <onentry><raise event="go"/></onentry>
+    <transition cond="n === 0" target="t"><assign location="n" expr="1"/></transition>
+    <transition event="go" target="fail"/>
+  </state>
+  <state id="t">
+    <transition event="go" cond="n === 1" target="pass"/>
+    <transition event="go" target="fail"/>
+  </state>
+  <final id="pass"/><final id="fail"/>
+</scxml>
