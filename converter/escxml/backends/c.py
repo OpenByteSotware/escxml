@@ -53,6 +53,7 @@ class CBackend(Backend):
         data_names=[item.id for item in machine.data]
         data_index={name:index for index,name in enumerate(data_names)}
         string_data_names=set(item.id for item in machine.data if item.expression and isinstance(parse_expression(item.expression).tree,ast.Constant) and isinstance(parse_expression(item.expression).tree.value,str))
+        external_functions={}
         utf16_literals={}
         regex_literals={}
         def regex_literal_value(pattern,flags):
@@ -89,6 +90,19 @@ class CBackend(Backend):
                 if isinstance(node,ast.Subscript):
                     raise ValueError('ESCX1695: string indexing requires tagged lowering')
                 if isinstance(node,ast.Call):
+                    if isinstance(node.func,ast.Name) and node.func.id.startswith('ESCX_EXT_'):
+                        if not ecma: raise ValueError('ESCX2690: external numeric functions require ECMAScript datamodel')
+                        name=node.func.id
+                        if not name[9:] or len(node.args)>8 or node.keywords: raise ValueError('ESCX2690: invalid external function call')
+                        for arg in node.args:
+                            if any(isinstance(n,(ast.Call,ast.Attribute,ast.Subscript)) for n in ast.walk(arg)):
+                                raise ValueError('ESCX2691: external arguments must be bounded numeric scalar expressions')
+                            if any(isinstance(n,ast.Constant) and (isinstance(n.value,str) or n.value is None) for n in ast.walk(arg)):
+                                raise ValueError('ESCX2691: external arguments must be numeric')
+                        arity=len(node.args)
+                        if name in external_functions and external_functions[name]!=arity: raise ValueError('ESCX2692: inconsistent external function arity: '+name)
+                        external_functions[name]=arity
+                        return '%s(%s)'%(name,','.join(emit(arg) for arg in node.args))
                     if isinstance(node.func,ast.Name) and node.func.id=='ESCX_TYPEOF':
                         return 'ESCX_ValueToNumber(%s)'%utf16_literal_value('string')
                     if isinstance(node.func,ast.Name) and node.func.id=='In':
@@ -798,6 +812,9 @@ add_executable(%s main.c)
 target_link_libraries(%s PRIVATE %s_machine)
 set_target_properties(%s PROPERTIES C_STANDARD 90 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
 '''%(safe,safe,safe,safe,child_cmake,safe,safe,safe,safe,safe,safe)
+        if external_functions:
+            declarations=''.join('extern double %s(%s);\n'%(name,', '.join('double' for _ in range(arity)) if arity else 'void') for name,arity in sorted(external_functions.items()))
+            out.insert(1,declarations)
         if child_specs:header=header.replace('#include "StateMachine.h"','#include "StateMachine.h"\n'+''.join('#include "../%s/%s_machine.h"\n'%(x[3],x[2]) for x in child_specs))
         (output/(safe+'_machine.h')).write_text(header,encoding='ascii')
         for pattern,flags in regex_literals: utf16_literal_value(pattern)
@@ -833,6 +850,7 @@ set_target_properties(%s PROPERTIES C_STANDARD 90 C_STANDARD_REQUIRED YES C_EXTE
                 if isinstance(node,ast.Call):
                     if isinstance(node.func,ast.Name) and node.func.id=='ESCX_TYPEOF': return {'kind':'typeof','operand':tree(node.args[0]),'value_type':'String'}
                     if isinstance(node.func,ast.Name) and node.func.id=='In': return {'kind':'In','state':node.args[0].value}
+                    if isinstance(node.func,ast.Name) and node.func.id.startswith('ESCX_EXT_'): return {'kind':'external_call','name':node.func.id,'arguments':[tree(v) for v in node.args],'value_type':'Number'}
                     if isinstance(node.func,ast.Name) and node.func.id=='RegExp': return {'kind':'regex','pattern':node.args[0].value,'flags':node.args[1].value,'value_type':'RegExp'}
                     return {'kind':'call','method':node.func.attr,'receiver':tree(node.func.value),'arguments':[tree(v) for v in node.args],'value_type':('Number' if node.func.attr in ('charCodeAt','indexOf','lastIndexOf') else 'Boolean' if node.func.attr in ('includes','startsWith','endsWith') else 'String')}
                 if isinstance(node,ast.UnaryOp): return {'kind':'unary','operator':type(node.op).__name__,'operand':tree(node.operand)}

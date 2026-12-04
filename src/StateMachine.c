@@ -3,6 +3,12 @@
 #include <stddef.h>
 #include <string.h>
 #define OFFSETOF_STATE(member) ((unsigned int)offsetof(ESCX_StateDescriptor,member))
+
+double ESCX_EXT_double(double val)
+{
+	return val * 2;
+}
+
 static ESCX_StateFunction ReadStateFn(const ESCX_StateFunction* p)
 {
 #if defined(ESCX_PLATFORM_AVR)&&(ESCX_PLATFORM_AVR!=0)

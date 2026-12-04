@@ -1,0 +1,1 @@
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" datamodel="ecmascript" name="stage144_external" initial="run"><datamodel><data id="result" expr="0"/></datamodel><state id="run"><onentry><script>result=ESCX_EXT_double(21)+1;</script></onentry><transition cond="result == 43" target="pass"/></state><final id="pass"/></scxml>

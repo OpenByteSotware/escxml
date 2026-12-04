@@ -1,0 +1,15 @@
+"""Stage 143 native invoke lifecycle ordering regression (adapted W3C 422/423)."""
+import shutil
+import unittest
+from pathlib import Path
+import test_stage127
+ROOT = Path(__file__).resolve().parents[2]
+class Stage143Tests(unittest.TestCase):
+    def test_422_423_invoke_start_after_stability_before_external_delivery(self):
+        if not shutil.which('gcc'):
+            self.skipTest('gcc unavailable')
+        runner = '#include "stage127_w3c_invoke_external_order_machine.h"\nstatic int started=0;\nstatic int start_invoke(ESCX_StateMachine* m,void* storage,ESCX_InvokeToken token){ESCX_ProcessStatus r;(void)storage;(void)token;if(ESCX_StateMachineIsInState(m,(ESCX_BYTE_T)STAGE127_W3C_INVOKE_EXTERNAL_ORDER_STATE_WAITING)==ESCX_FALSE)return (int)ESCX_STATUS_CALLBACK_FAILED;if(m->internal_queue.count!=0U)return (int)ESCX_STATUS_CALLBACK_FAILED;started=1;r=ESCX_StateMachineSend(m,(ESCX_BYTE_T)STAGE127_W3C_INVOKE_EXTERNAL_ORDER_EVENT_INVOKE_EXTERNAL,(void*)0);if(m->external_queue.count!=1U)return (int)ESCX_STATUS_CALLBACK_FAILED;if(ESCX_StateMachineIsInState(m,(ESCX_BYTE_T)STAGE127_W3C_INVOKE_EXTERNAL_ORDER_STATE_WAITING)==ESCX_FALSE)return (int)ESCX_STATUS_CALLBACK_FAILED;return (int)r;}\nint main(void){ESCX_StateMachine m;stage127_w3c_invoke_external_order_Storage s;stage127_w3c_invoke_external_order_Context c;ESCX_InvokeInstance instance[1];ESCX_InvokeDescriptor descriptor[1];ESCX_UINT16_T first[4]={0U,0U,1U,1U};ESCX_BYTE_T count[4]={0U,1U,0U,0U};ESCX_InvokeMap map={first,count,4U,1U};ESCX_ProcessStatus r;c.user_context=0;c.condition=0;c.execute=0;r=stage127_w3c_invoke_external_order_initialize(&m,&s,&c);if(r!=ESCX_STATUS_PROCESSED)return 1;descriptor[0].owner_state=(ESCX_BYTE_T)STAGE127_W3C_INVOKE_EXTERNAL_ORDER_STATE_WAITING;descriptor[0].done_event=ESCX_NO_EVENT;descriptor[0].autoforward=ESCX_FALSE;descriptor[0].child_storage=0;descriptor[0].start=start_invoke;descriptor[0].cancel=0;descriptor[0].forward=0;descriptor[0].finalize=0;descriptor[0].done_data=0;descriptor[0].finalize_status=0;descriptor[0].initialize=0;descriptor[0].forward_event=0;r=ESCX_StateMachineConfigureInvokes(&m,descriptor,instance,1U);if(r!=ESCX_STATUS_PROCESSED)return 2;r=ESCX_StateMachineConfigureInvokeMap(&m,&map);if(r!=ESCX_STATUS_PROCESSED)return 3;r=ESCX_StateMachineStart(&m);if(r!=ESCX_STATUS_PROCESSED)return 4;if(!started||instance[0].active==ESCX_FALSE)return 5;if(m.external_queue.count!=1U)return 6;if(ESCX_StateMachineIsInState(&m,(ESCX_BYTE_T)STAGE127_W3C_INVOKE_EXTERNAL_ORDER_STATE_WAITING)==ESCX_FALSE)return 7;r=ESCX_StateMachineSend(&m,(ESCX_BYTE_T)STAGE127_W3C_INVOKE_EXTERNAL_ORDER_EVENT_KICK,(void*)0);if(r!=ESCX_STATUS_PROCESSED)return 8;if(ESCX_StateMachineGetFinalState(&m)!=(ESCX_BYTE_T)STAGE127_W3C_INVOKE_EXTERNAL_ORDER_STATE_PASS)return 9;return 0;}\n'
+        test_stage127.Stage127Tests().build(ROOT/'converter/tests/fixtures/stage127_w3c_invoke_external_order.scxml',
+                   'stage127_w3c_invoke_external_order',runner)
+if __name__=='__main__':
+    unittest.main()
