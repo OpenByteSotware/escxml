@@ -4,6 +4,7 @@
 #include "ESCXConfig.h"
 #include "ESCXRom.h"
 #include "StateMachineEventQueue.h"
+#include "ESCXValue.h"
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -132,6 +133,12 @@ extern "C" {
 		ESCX_EXECUTABLE_SEND = 2, ESCX_EXECUTABLE_CANCEL = 3,
 		ESCX_EXECUTABLE_TARGETED_SEND = 4
 	} ESCX_ExecutableKind;
+	/* Client dispatches a generated numeric ID directly, without name lookup. */
+	typedef ESCX_Value (*ESCX_ExternalFunctionCallback)(ESCX_UINT16_T function_id,
+		const ESCX_Value* arguments, ESCX_BYTE_T argument_count, void* client_context);
+	ESCX_Value ESCX_ExternalFunctionCall(ESCX_ExternalFunctionCallback callback,
+		ESCX_UINT16_T function_id, const ESCX_Value* arguments,
+		ESCX_BYTE_T argument_count, void* client_context);
 	typedef int (*ESCX_ExecutableFunction)(struct ESCX_StateMachine*, void*);
 	typedef struct ESCX_ExecutableStep
 	{

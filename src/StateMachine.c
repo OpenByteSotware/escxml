@@ -1608,3 +1608,14 @@ void ESCX_StateMachineClearError(ESCX_StateMachine* m)
 		m->last_error = ESCX_ERROR_NONE; m->last_error_status = ESCX_STATUS_PROCESSED; m->error_event_data.code = ESCX_ERROR_NONE; m->error_event_data.cause = ESCX_STATUS_PROCESSED; m->error_event_data.triggering_event.name_id = ESCX_NO_EVENT; m->error_event_data.triggering_event.type = ESCX_EVENT_TYPE_INTERNAL; m->error_event_data.triggering_event.origin_type = ESCX_EVENT_ORIGIN_NONE; m->error_event_data.triggering_event.invoke_id = ESCX_NO_INVOKE; m->error_event_data.triggering_event.send_id = ESCX_NO_SEND_ID; m->error_event_data.triggering_event.data = (void*)0; m->pending_error_event_data = m->error_event_data; m->reporting_error = ESCX_FALSE; m->pending_error_delivery = ESCX_FALSE;
 	}
 }
+
+/* Bounded, allocation-free ID dispatch. Callback selection is one indirect call. */
+ESCX_Value ESCX_ExternalFunctionCall(ESCX_ExternalFunctionCallback callback,
+    ESCX_UINT16_T function_id, const ESCX_Value* arguments,
+    ESCX_BYTE_T argument_count, void* client_context)
+{
+    if (callback == (ESCX_ExternalFunctionCallback)0 ||
+        argument_count > 8U || (argument_count != 0U && arguments == (const ESCX_Value*)0))
+        return ESCX_ValueUndefined();
+    return callback(function_id, arguments, argument_count, client_context);
+}

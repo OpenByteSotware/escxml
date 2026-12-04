@@ -11,6 +11,6 @@ class TaggedExternalTests(unittest.TestCase):
             path=Path(tmp)/'typed.scxml';path.write_text(source)
             CBackend().emit(parse_file(path),tmp,SimpleNamespace(name=None))
             folder=Path(tmp)/'typed';text=(folder/'typed_machine.c').read_text();header=(folder/'ESCX_ExternalFunctions.h').read_text()
-            self.assertIn('ESCX_Value ESCX_EXTV_mix(void *client_context, ESCX_Value arg0, ESCX_Value arg1, ESCX_Value arg2, ESCX_Value arg3);',header)
-            self.assertIn('ESCX_EXTV_mix(ctx->user_context, ESCX_ValueBoolean(ESCX_TRUE)',text)
+            self.assertIn('#define ESCX_EXTV_mix_ID 0U',header)
+            self.assertIn('typed_external_call_4(ctx, (ESCX_UINT16_T)0U, ESCX_ValueBoolean(ESCX_TRUE)',text)
             subprocess.run(['gcc','-std=c90','-fsyntax-only','-I',str(Path(__file__).parents[2]/'include'),'-I',str(folder),str(folder/'typed_machine.c')],check=True)

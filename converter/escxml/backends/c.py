@@ -55,6 +55,7 @@ class CBackend(Backend):
         string_data_names=set(item.id for item in machine.data if item.expression and isinstance(parse_expression(item.expression).tree,ast.Constant) and isinstance(parse_expression(item.expression).tree.value,str))
         external_functions={}
         typed_external_functions={}
+        external_function_ids={}
         def typed_external_call(node, context_name='ctx'):
             name=node.func.id
             if not ecma or not name[10:] or len(node.args)>8 or node.keywords:
@@ -63,6 +64,8 @@ class CBackend(Backend):
             if name in typed_external_functions and typed_external_functions[name]!=arity:
                 raise ValueError('ESCX2692: inconsistent external function arity: '+name)
             typed_external_functions[name]=arity
+            if name not in external_function_ids:
+                external_function_ids[name]=len(external_function_ids)
             def arg_value(arg):
                 if isinstance(arg,ast.Constant):
                     if isinstance(arg.value,bool): return 'ESCX_ValueBoolean(%s)'%('ESCX_TRUE' if arg.value else 'ESCX_FALSE')
@@ -79,7 +82,7 @@ class CBackend(Backend):
                 text=ast.unparse(arg) if hasattr(ast,'unparse') else None
                 if text is None: raise ValueError('ESCX2693: unsupported external argument')
                 return 'ESCX_ValueNumber(%s)'%expression_c(text)
-            return '%s(%s)'%(name,', '.join(['%s->user_context'%context_name]+[arg_value(arg) for arg in node.args]))
+            return '%s_external_call_%d(%s)'%(safe,arity,', '.join([context_name,'(ESCX_UINT16_T)%dU'%external_function_ids[name]]+[arg_value(arg) for arg in node.args]))
         utf16_literals={}
         regex_literals={}
         def regex_literal_value(pattern,flags):
@@ -525,7 +528,7 @@ class CBackend(Backend):
         value_storage=(' ESCX_Value values[%d]; ESCX_UINT16_T string_data[%d][ESCX_VALUE_STRING_CAPACITY]; ESCX_UINT16_T event_sendid_string[6]; ESCX_UINT16_T event_invokeid_string[4];'%(data_storage,data_storage)) if ecma else ''
         value_include='#include "ESCXNumber.h"\n#include "ESCXValue.h"' if ecma else ''
         header='''#ifndef {guard}\n#define {guard}\n#include "StateMachine.h"
-{value_include}\n#ifdef __cplusplus\nextern "C" {{\n#endif\ntypedef enum {safe}_StateId {{\n{states}\n}} {safe}_StateId;\ntypedef enum {safe}_EventId {{\n{event_lines}\n}} {safe}_EventId;\n#define {up}_VARIABLE_COUNT {data_count}U\ntypedef enum {safe}_DataId {{\n{data_enum}\n}} {safe}_DataId;\ntypedef int (*{safe}_ConditionCallback)(ESCX_StateMachine*, ESCX_UINT16_T, void*);\ntypedef int (*{safe}_ExecutableCallback)(ESCX_StateMachine*, ESCX_UINT16_T, void*);\ntypedef struct {safe}_Context {{ void* user_context; {data_type} data[{data_storage}];{value_storage}{invoke_context} {safe}_ConditionCallback condition; {safe}_ExecutableCallback execute; }} {safe}_Context;\ntypedef struct {safe}_Storage {{\n ESCX_BYTE_T active_bits[{active}]; ESCX_BYTE_T completion_bits[{completion}];\n ESCX_BYTE_T data_initialized_bits[{active}];\n ESCX_BYTE_T exit_buffer[{exits}]; ESCX_BYTE_T entry_buffer[{entries}];\n ESCX_BYTE_T exit_seen[{active}]; ESCX_BYTE_T entry_seen[{active}];\n ESCX_BYTE_T history_valid[{history_slots}]; ESCX_BYTE_T history_bits[{history_total}];\n{invoke_storage}
+{value_include}\n#ifdef __cplusplus\nextern "C" {{\n#endif\ntypedef enum {safe}_StateId {{\n{states}\n}} {safe}_StateId;\ntypedef enum {safe}_EventId {{\n{event_lines}\n}} {safe}_EventId;\n#define {up}_VARIABLE_COUNT {data_count}U\ntypedef enum {safe}_DataId {{\n{data_enum}\n}} {safe}_DataId;\ntypedef int (*{safe}_ConditionCallback)(ESCX_StateMachine*, ESCX_UINT16_T, void*);\ntypedef int (*{safe}_ExecutableCallback)(ESCX_StateMachine*, ESCX_UINT16_T, void*);\ntypedef struct {safe}_Context {{ void* user_context; ESCX_ExternalFunctionCallback external_function; {data_type} data[{data_storage}];{value_storage}{invoke_context} {safe}_ConditionCallback condition; {safe}_ExecutableCallback execute; }} {safe}_Context;\ntypedef struct {safe}_Storage {{\n ESCX_BYTE_T active_bits[{active}]; ESCX_BYTE_T completion_bits[{completion}];\n ESCX_BYTE_T data_initialized_bits[{active}];\n ESCX_BYTE_T exit_buffer[{exits}]; ESCX_BYTE_T entry_buffer[{entries}];\n ESCX_BYTE_T exit_seen[{active}]; ESCX_BYTE_T entry_seen[{active}];\n ESCX_BYTE_T history_valid[{history_slots}]; ESCX_BYTE_T history_bits[{history_total}];\n{invoke_storage}
  ESCX_InvokeInstance invoke_instances[{invoke_array}];
  ESCX_HistoryStorage history; ESCX_MicrostepWorkspace workspace;\n}} {safe}_Storage;\nextern const ESCX_StateMachineDefinition {safe}_definition;\nESCX_ProcessStatus {safe}_initialize(ESCX_StateMachine*, {safe}_Storage*, {safe}_Context*);\n#ifdef __cplusplus\n}}\n#endif\n#endif\n'''.format(**locals())
         out=['#include "%s_machine.h"\n'%safe]
@@ -733,7 +736,7 @@ class CBackend(Backend):
                 owner_id=sid[owner.id];
                 if invoke_counts[owner_id]==0:invoke_first[owner_id]=i
                 invoke_counts[owner_id]+=1
-                out.append('static int %s_invoke_initialize_%d(ESCX_StateMachine*p,void*v,ESCX_InvokeToken t){%s_Storage*s;%s_Context*c;ESCX_ProcessStatus r;s=(%s_Storage*)v;c=&((%s_Context*)p->instance)->invoke_context_%d;c->user_context=0;c->condition=0;c->execute=0;r=%s_initialize(&s->invoke_machine_%d,&s->invoke_storage_%d,c);if(r!=ESCX_STATUS_PROCESSED)return(int)r;return(int)ESCX_StateMachineConfigureParent(&s->invoke_machine_%d,p,t);}\n'%(safe,i,safe,child_name,safe,safe,i,child_name,i,i,i))
+                out.append('static int %s_invoke_initialize_%d(ESCX_StateMachine*p,void*v,ESCX_InvokeToken t){%s_Storage*s;%s_Context*c;ESCX_ProcessStatus r;s=(%s_Storage*)v;c=&((%s_Context*)p->instance)->invoke_context_%d;c->user_context=0;c->external_function=0;c->condition=0;c->execute=0;r=%s_initialize(&s->invoke_machine_%d,&s->invoke_storage_%d,c);if(r!=ESCX_STATUS_PROCESSED)return(int)r;return(int)ESCX_StateMachineConfigureParent(&s->invoke_machine_%d,p,t);}\n'%(safe,i,safe,child_name,safe,safe,i,child_name,i,i,i))
                 out.append('static int %s_invoke_start_%d(ESCX_StateMachine*p,void*v,ESCX_InvokeToken t){%s_Storage*s;(void)p;(void)t;s=(%s_Storage*)v;return(int)ESCX_StateMachineStart(&s->invoke_machine_%d);}\n'%(safe,i,safe,safe,i))
                 out.append('static int %s_invoke_cancel_%d(ESCX_StateMachine*p,void*v,ESCX_InvokeToken t){%s_Storage*s;(void)p;(void)t;s=(%s_Storage*)v;ESCX_StateMachineStop(&s->invoke_machine_%d);return(int)ESCX_STATUS_PROCESSED;}\n'%(safe,i,safe,safe,i))
                 mapping=[child_event_tables[i].get(name,255) for name in event_names]; mapping=[255]+mapping
@@ -808,7 +811,7 @@ int main(void)
     %s_Context context;
     ESCX_ProcessStatus status;
 
-    context.user_context=(void*)0; context.condition=(%s_ConditionCallback)0; context.execute=(%s_ExecutableCallback)0;  
+    context.user_context=(void*)0; context.external_function=(ESCX_ExternalFunctionCallback)0; context.condition=(%s_ConditionCallback)0; context.execute=(%s_ExecutableCallback)0;  
     status = %s_initialize(&machine, &storage, &context);
     if (status != ESCX_STATUS_PROCESSED)
     {
@@ -845,12 +848,19 @@ add_executable(%s main.c)
 target_link_libraries(%s PRIVATE %s_machine)
 set_target_properties(%s PROPERTIES C_STANDARD 90 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
 '''%(safe,safe,safe,safe,child_cmake,safe,safe,safe,safe,safe,safe)
+        if typed_external_functions:
+            helpers=[]
+            for arity in sorted(set(typed_external_functions.values())):
+                params=', '.join('ESCX_Value arg%d'%i for i in range(arity))
+                args=', '.join('arg%d'%i for i in range(arity))
+                helpers.append('static ESCX_Value %s_external_call_%d(%s_Context *ctx, ESCX_UINT16_T id%s%s)\n{\n    ESCX_Value arguments[8];\n%s    return ESCX_ExternalFunctionCall(ctx->external_function,id,arguments,(ESCX_BYTE_T)%dU,ctx->user_context);\n}\n'%(safe,arity,safe,', ' if arity else '',params,''.join('    arguments[%d] = arg%d;\n'%(i,i) for i in range(arity)),arity))
+            out.insert(1,''.join(helpers))
         if external_functions or typed_external_functions:
             prototypes=['/* Generated external function declarations; implementations belong to the client. */', '#ifndef ESCX_EXTERNAL_FUNCTIONS_H', '#define ESCX_EXTERNAL_FUNCTIONS_H', '#include "ESCXValue.h"', '#ifdef __cplusplus', 'extern "C" {', '#endif']
             for name,arity in sorted(external_functions.items()):
                 prototypes.append('double %s(%s);'%(name,', '.join('double' for _ in range(arity)) if arity else 'void'))
             for name,arity in sorted(typed_external_functions.items()):
-                prototypes.append('ESCX_Value %s(%s);'%(name,', '.join(['void *client_context']+['ESCX_Value arg%d'%i for i in range(arity)])))
+                prototypes.append('#define %s_ID %dU'%(name,external_function_ids[name]))
             prototypes+=['#ifdef __cplusplus','}','#endif','#endif']
             (output/'ESCX_ExternalFunctions.h').write_text('\n'.join(prototypes)+'\n',encoding='ascii')
             out[0]+='#include "ESCX_ExternalFunctions.h"\n'
