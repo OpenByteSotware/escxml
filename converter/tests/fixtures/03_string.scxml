@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" datamodel="ecmascript" name="fn_string" initial="run">
+  <datamodel><data id="result" expr="&quot;&quot;"/></datamodel>
+  <state id="run">
+    <onentry><script>result = ESCX_EXTV_device_name(7);</script></onentry>
+    <transition cond="result == &quot;controller-A&quot;" target="pass"/>
+    <transition target="fail"/>
+  </state>
+  <final id="pass"/>
+  <final id="fail"/>
+</scxml>

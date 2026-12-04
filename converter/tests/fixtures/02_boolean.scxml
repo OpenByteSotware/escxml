@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" datamodel="ecmascript" name="fn_boolean" initial="run">
+  <datamodel><data id="result" expr="false"/></datamodel>
+  <state id="run">
+    <onentry><script>result = ESCX_EXTV_both(true, true);</script></onentry>
+    <transition cond="result == true" target="pass"/>
+    <transition target="fail"/>
+  </state>
+  <final id="pass"/>
+  <final id="fail"/>
+</scxml>
