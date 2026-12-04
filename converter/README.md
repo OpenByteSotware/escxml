@@ -201,3 +201,8 @@ The executable W3C harness now includes adapted tests 387, 388, 579, and 580. Ge
 ### Stage 141 mandatory assertion adapters
 
 The generated C90 harness includes assertion-preserving transcriptions for tests 144, 310, 318, and 319. Each has a reachable fail fallback and passes via the production generator. No runtime algorithm changes were needed. These are PASS-ADAPTED, not byte-exact W3C test artifacts.
+
+
+## Stage 147: strict missing external-function callback diagnostic
+
+Generated tagged external calls now detect a null `external_function` callback before dispatch. The generated machine reports `ESCX_ERROR_EXECUTION` with cause `ESCX_STATUS_CALLBACK_FAILED` through `ESCX_StateMachineReportError`, then returns `Undefined` as the bounded expression value. This preserves allocation-free C90 execution while preventing an unconfigured host callback from failing silently. Generated contexts retain their owning `ESCX_StateMachine*`; initialization sets it automatically, including invoked child machines.
