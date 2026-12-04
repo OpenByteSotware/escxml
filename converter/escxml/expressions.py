@@ -31,7 +31,7 @@ def validate(node):
     if not isinstance(node,allowed): raise ValueError("unsupported expression construct: %s"%type(node).__name__)
     if isinstance(node,ast.Constant) and node.value is not None and not isinstance(node.value,(bool,int,float,str)): raise ValueError("unsupported literal")
     if isinstance(node,ast.Call):
-        valid_external=isinstance(node.func,ast.Name) and node.func.id.startswith('ESCX_EXT_') and len(node.func.id)>9 and len(node.args)<=8 and not node.keywords
+        valid_external=isinstance(node.func,ast.Name) and (node.func.id.startswith('ESCX_EXT_') or node.func.id.startswith('ESCX_EXTV_')) and len(node.func.id)>9 and len(node.args)<=8 and not node.keywords
         valid_regex=isinstance(node.func,ast.Name) and node.func.id=='RegExp' and len(node.args)==2 and all(isinstance(a,ast.Constant) and isinstance(a.value,str) for a in node.args)
         valid_in=isinstance(node.func,ast.Name) and node.func.id=='In' and len(node.args)==1 and isinstance(node.args[0],ast.Constant) and isinstance(node.args[0].value,str)
         valid_typeof=isinstance(node.func,ast.Name) and node.func.id=='ESCX_TYPEOF' and len(node.args)==1 and isinstance(node.args[0],(ast.Name,ast.Attribute))

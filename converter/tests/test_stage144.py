@@ -14,7 +14,8 @@ class ExternalFunctionTests(unittest.TestCase):
             folder=Path(temp)/'stage144_external'
             generated=(folder/'stage144_external_machine.c').read_text()
             ir=(folder/'stage144_external_generated.ir.json').read_text()
-            self.assertIn('extern double ESCX_EXT_double(double);',generated)
+            self.assertIn('#include "ESCX_ExternalFunctions.h"',generated)
+            self.assertIn('double ESCX_EXT_double(double);',(folder/'ESCX_ExternalFunctions.h').read_text())
             self.assertIn('ESCX_EXT_double(21.0)',generated)
             self.assertIn('external_call',ir)
     def test_unlisted_functions_rejected(self):

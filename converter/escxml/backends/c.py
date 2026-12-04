@@ -54,6 +54,32 @@ class CBackend(Backend):
         data_index={name:index for index,name in enumerate(data_names)}
         string_data_names=set(item.id for item in machine.data if item.expression and isinstance(parse_expression(item.expression).tree,ast.Constant) and isinstance(parse_expression(item.expression).tree.value,str))
         external_functions={}
+        typed_external_functions={}
+        def typed_external_call(node, context_name='ctx'):
+            name=node.func.id
+            if not ecma or not name[10:] or len(node.args)>8 or node.keywords:
+                raise ValueError('ESCX2693: invalid tagged external call')
+            arity=len(node.args)
+            if name in typed_external_functions and typed_external_functions[name]!=arity:
+                raise ValueError('ESCX2692: inconsistent external function arity: '+name)
+            typed_external_functions[name]=arity
+            def arg_value(arg):
+                if isinstance(arg,ast.Constant):
+                    if isinstance(arg.value,bool): return 'ESCX_ValueBoolean(%s)'%('ESCX_TRUE' if arg.value else 'ESCX_FALSE')
+                    if isinstance(arg.value,(int,float)): return 'ESCX_ValueNumber(%s)'%repr(float(arg.value))
+                    if isinstance(arg.value,str): return utf16_literal_value(arg.value)
+                    if arg.value is None: return 'ESCX_ValueNull()'
+                if isinstance(arg,ast.Name) and arg.id in data_index:
+                    return '%s->values[%dU]'%(context_name,data_index[arg.id])
+                if isinstance(arg,ast.Name) and arg.id=='ESCX_NULL': return 'ESCX_ValueNull()'
+                if isinstance(arg,ast.Call) and isinstance(arg.func,ast.Name) and arg.func.id.startswith('ESCX_EXTV_'):
+                    return typed_external_call(arg,context_name)
+                if any(isinstance(n,(ast.Call,ast.Attribute,ast.Subscript)) for n in ast.walk(arg)):
+                    raise ValueError('ESCX2693: unsupported external argument')
+                text=ast.unparse(arg) if hasattr(ast,'unparse') else None
+                if text is None: raise ValueError('ESCX2693: unsupported external argument')
+                return 'ESCX_ValueNumber(%s)'%expression_c(text)
+            return '%s(%s)'%(name,', '.join(['%s->user_context'%context_name]+[arg_value(arg) for arg in node.args]))
         utf16_literals={}
         regex_literals={}
         def regex_literal_value(pattern,flags):
@@ -90,6 +116,8 @@ class CBackend(Backend):
                 if isinstance(node,ast.Subscript):
                     raise ValueError('ESCX1695: string indexing requires tagged lowering')
                 if isinstance(node,ast.Call):
+                    if isinstance(node.func,ast.Name) and node.func.id.startswith('ESCX_EXTV_'):
+                        return 'ESCX_ValueToNumber(%s)'%typed_external_call(node)
                     if isinstance(node.func,ast.Name) and node.func.id.startswith('ESCX_EXT_'):
                         if not ecma: raise ValueError('ESCX2690: external numeric functions require ECMAScript datamodel')
                         name=node.func.id
@@ -203,6 +231,9 @@ class CBackend(Backend):
             node=parse_expression(text).tree
             destination=('%s->string_data[%dU]'%(context_name,destination_index)) if destination_index is not None else '(char*)0'
             def tagged_value(n):
+                if isinstance(n,ast.Call) and isinstance(n.func,ast.Name) and n.func.id.startswith('ESCX_EXTV_'):
+                    value=typed_external_call(n,context_name)
+                    return ('ESCX_ValueAssign(%s,ESCX_VALUE_STRING_CAPACITY,%s)'%(destination,value)) if destination_index is not None else value
                 if isinstance(n,ast.Constant) and n.value is None: return 'ESCX_ValueUndefined()'
                 if isinstance(n,ast.Name) and n.id=='ESCX_NULL': return 'ESCX_ValueNull()'
                 if isinstance(n,ast.Name) and n.id in data_index: return '%s->values[%dU]'%(context_name,data_index[n.id])
@@ -260,6 +291,8 @@ class CBackend(Backend):
             if isinstance(node,ast.Name) and node.id in data_index:
                 if destination_index is not None: return 'ESCX_ValueAssign(%s,ESCX_VALUE_STRING_CAPACITY,%s->values[%dU])'%(destination,context_name,data_index[node.id])
                 return '%s->values[%dU]'%(context_name,data_index[node.id])
+            if isinstance(node,ast.Call) and isinstance(node.func,ast.Name) and node.func.id.startswith('ESCX_EXTV_'):
+                return tagged_value(node)
             is_boolean=isinstance(node,(ast.Compare,ast.BoolOp)) or (isinstance(node,ast.UnaryOp) and isinstance(node.op,ast.Not)) or (isinstance(node,ast.Call) and isinstance(node.func,ast.Name) and node.func.id=='In') or (isinstance(node,ast.Constant) and isinstance(node.value,bool))
             rendered=expression_c(text)
             return ('ESCX_ValueBoolean(%s)' if is_boolean else 'ESCX_ValueNumber(%s)') % rendered
@@ -812,9 +845,15 @@ add_executable(%s main.c)
 target_link_libraries(%s PRIVATE %s_machine)
 set_target_properties(%s PROPERTIES C_STANDARD 90 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
 '''%(safe,safe,safe,safe,child_cmake,safe,safe,safe,safe,safe,safe)
-        if external_functions:
-            declarations=''.join('extern double %s(%s);\n'%(name,', '.join('double' for _ in range(arity)) if arity else 'void') for name,arity in sorted(external_functions.items()))
-            out.insert(1,declarations)
+        if external_functions or typed_external_functions:
+            prototypes=['/* Generated external function declarations; implementations belong to the client. */', '#ifndef ESCX_EXTERNAL_FUNCTIONS_H', '#define ESCX_EXTERNAL_FUNCTIONS_H', '#include "ESCXValue.h"', '#ifdef __cplusplus', 'extern "C" {', '#endif']
+            for name,arity in sorted(external_functions.items()):
+                prototypes.append('double %s(%s);'%(name,', '.join('double' for _ in range(arity)) if arity else 'void'))
+            for name,arity in sorted(typed_external_functions.items()):
+                prototypes.append('ESCX_Value %s(%s);'%(name,', '.join(['void *client_context']+['ESCX_Value arg%d'%i for i in range(arity)])))
+            prototypes+=['#ifdef __cplusplus','}','#endif','#endif']
+            (output/'ESCX_ExternalFunctions.h').write_text('\n'.join(prototypes)+'\n',encoding='ascii')
+            out[0]+='#include "ESCX_ExternalFunctions.h"\n'
         if child_specs:header=header.replace('#include "StateMachine.h"','#include "StateMachine.h"\n'+''.join('#include "../%s/%s_machine.h"\n'%(x[3],x[2]) for x in child_specs))
         (output/(safe+'_machine.h')).write_text(header,encoding='ascii')
         for pattern,flags in regex_literals: utf16_literal_value(pattern)
@@ -850,6 +889,7 @@ set_target_properties(%s PROPERTIES C_STANDARD 90 C_STANDARD_REQUIRED YES C_EXTE
                 if isinstance(node,ast.Call):
                     if isinstance(node.func,ast.Name) and node.func.id=='ESCX_TYPEOF': return {'kind':'typeof','operand':tree(node.args[0]),'value_type':'String'}
                     if isinstance(node.func,ast.Name) and node.func.id=='In': return {'kind':'In','state':node.args[0].value}
+                    if isinstance(node.func,ast.Name) and node.func.id.startswith('ESCX_EXTV_'): return {'kind':'external_call','name':node.func.id,'arguments':[tree(v) for v in node.args],'value_type':'Tagged'}
                     if isinstance(node.func,ast.Name) and node.func.id.startswith('ESCX_EXT_'): return {'kind':'external_call','name':node.func.id,'arguments':[tree(v) for v in node.args],'value_type':'Number'}
                     if isinstance(node.func,ast.Name) and node.func.id=='RegExp': return {'kind':'regex','pattern':node.args[0].value,'flags':node.args[1].value,'value_type':'RegExp'}
                     return {'kind':'call','method':node.func.attr,'receiver':tree(node.func.value),'arguments':[tree(v) for v in node.args],'value_type':('Number' if node.func.attr in ('charCodeAt','indexOf','lastIndexOf') else 'Boolean' if node.func.attr in ('includes','startsWith','endsWith') else 'String')}

@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Controller role manager: N-node primary/backup election.
+  Client owns transport, membership, random generation, timers, quorum,
+  durable election terms, and fencing/lease validation.
+  The client must NOT enable primary outputs until a quorum-backed,
+  fenced election.granted event is received.
+-->
+<scxml xmlns="http://www.w3.org/2005/07/scxml"
+       version="1.0" name="controller_arbitration"
+       datamodel="ecmascript" binding="early" initial="boot">
+  <datamodel>
+    <data id="selfId" expr="-1"/>
+    <data id="nodeCount" expr="0"/>
+    <data id="term" expr="0"/>
+    <data id="seedMicros" expr="0"/>
+    <data id="randomValue" expr="0"/>
+    <data id="candidate" expr="0"/>
+    <data id="leaderId" expr="-1"/>
+    <data id="fenceToken" expr="0"/>
+    <data id="retryCount" expr="0"/>
+  </datamodel>
+
+  <state id="boot">
+    <!-- Client supplies stable unique ID and membership size. -->
+    <transition event="cluster.configure"
+                cond="_event.data.nodeCount &gt; 0 &amp;&amp; _event.data.selfId &gt;= 0"
+                target="arbitrating">
+      <assign location="selfId" expr="_event.data.selfId"/>
+      <assign location="nodeCount" expr="_event.data.nodeCount"/>
+    </transition>
+  </state>
+
+  <!-- Submachine: prepare -> collect -> resolve, retry on tied scores. -->
+  <state id="arbitrating" initial="prepare">
+    <onentry>
+      <assign location="leaderId" expr="-1"/>
+      <assign location="fenceToken" expr="0"/>
+    </onentry>
+
+    <state id="prepare">
+      <!-- Client seeds a PRNG using high-resolution time plus unique node ID
+           and persistent entropy, generates a fresh randomValue, increments
+           and persists term, then broadcasts (term, selfId, candidate). -->
+      <transition event="election.localCandidate"
+                  cond="_event.data.term &gt; term &amp;&amp; _event.data.randomValue &gt;= 0"
+                  target="collect">
+        <assign location="term" expr="_event.data.term"/>
+        <assign location="seedMicros" expr="_event.data.seedMicros"/>
+        <assign location="randomValue" expr="_event.data.randomValue"/>
+        <assign location="candidate" expr="_event.data.randomValue"/>
+      </transition>
+    </state>
+
+    <state id="collect">
+      <!-- Client gathers one candidate per eligible node for this term.
+           Missing members, conflicting membership, or no quorum must NOT
+           produce election.granted. -->
+      <transition event="election.tie" cond="_event.data.term === term" target="retry"/>
+      <!-- An authoritative election coordinator/quorum implementation must
+           supply the elected leader and a monotonically increasing fencing
+           token. The SCXML chart does not manufacture consensus. -->
+      <transition event="election.granted"
+                  cond="_event.data.term === term &amp;&amp; _event.data.quorum === true &amp;&amp; _event.data.fenceToken &gt; 0 &amp;&amp; _event.data.leaderId &gt;= 0"
+                  target="resolve">
+        <assign location="leaderId" expr="_event.data.leaderId"/>
+        <assign location="fenceToken" expr="_event.data.fenceToken"/>
+      </transition>
+      <transition event="election.timeout" target="retry"/>
+    </state>
+
+    <state id="retry">
+      <onentry><assign location="retryCount" expr="retryCount + 1"/></onentry>
+      <!-- Client adds randomized backoff and obtains a NEW time-based seed.
+           Never reuse the previous candidate or election term. -->
+      <transition event="election.retryReady" target="prepare"/>
+    </state>
+
+    <state id="resolve">
+      <transition cond="leaderId === selfId" target="primary"/>
+      <transition target="backup"/>
+    </state>
+  </state>
+
+  <state id="primary">
+    <!-- Client enables outputs only if the fenceToken/lease is still valid. -->
+    <transition event="lease.revoked" target="backup"/>
+    <transition event="quorum.lost" target="backup"/>
+    <transition event="term.superseded" target="backup"/>
+  </state>
+
+  <state id="backup">
+    <!-- Client monitors the primary using heartbeats/lease expiry. -->
+    <transition event="primary.lost" target="arbitrating"/>
+    <transition event="election.newTerm" target="arbitrating"/>
+  </state>
+</scxml>

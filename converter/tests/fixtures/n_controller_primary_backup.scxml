@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- N-controller role manager. One instance per controller.
+     This is a state-machine interface to a client-owned, quorum-backed election
+     protocol, not a complete consensus implementation. All events below are
+     emitted by the client after validating durable term, membership, quorum,
+     votes, fencing and leases. Do not enable primary outputs from state alone.
+     Unique controller IDs break equal random scores deterministically.
+     Client provides microsecond-clock + persistent entropy for jitter, but
+     clock values are never used to establish safety or compare election terms.
+-->
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0"
+       name="n_controller_primary_backup" datamodel="ecmascript"
+       binding="early" initial="unconfigured">
+  <datamodel>
+    <data id="selfId" expr="-1"/>
+    <data id="memberCount" expr="0"/>
+    <data id="quorumSize" expr="0"/>
+    <data id="term" expr="0"/>
+    <data id="leaderId" expr="-1"/>
+    <data id="fenceToken" expr="0"/>
+    <data id="candidateScore" expr="0"/>
+    <data id="seedMicros" expr="0"/>
+    <data id="retryCount" expr="0"/>
+    <data id="leaseValid" expr="false"/>
+  </datamodel>
+
+  <state id="unconfigured">
+    <transition event="cluster.configured"
+      cond="_event.data.memberCount &gt; 0 &amp;&amp; _event.data.selfId &gt;= 0 &amp;&amp; _event.data.quorumSize &gt; _event.data.memberCount / 2 &amp;&amp; _event.data.quorumSize &lt;= _event.data.memberCount"
+      target="backup">
+      <assign location="selfId" expr="_event.data.selfId"/>
+      <assign location="memberCount" expr="_event.data.memberCount"/>
+      <assign location="quorumSize" expr="_event.data.quorumSize"/>
+    </transition>
+  </state>
+
+  <state id="backup">
+    <!-- Safe default: primary outputs remain disabled. Client monitors
+         heartbeat and lease, and verifies term before initiating election. -->
+    <onentry><assign location="leaseValid" expr="false"/></onentry>
+    <transition event="leader.observed" cond="_event.data.term &gt;= term &amp;&amp; _event.data.leaderId &gt;= 0">
+      <assign location="term" expr="_event.data.term"/>
+      <assign location="leaderId" expr="_event.data.leaderId"/>
+    </transition>
+    <transition event="leader.timeout" target="election"/>
+    <transition event="cluster.startElection" target="election"/>
+  </state>
+
+  <state id="election" initial="backoff">
+    <onentry>
+      <assign location="leaderId" expr="-1"/>
+      <assign location="leaseValid" expr="false"/>
+      <assign location="fenceToken" expr="0"/>
+    </onentry>
+    <!-- Parent may receive a verified leader announcement during any stage. -->
+    <transition event="leader.accepted"
+      cond="_event.data.term &gt;= term &amp;&amp; _event.data.leaderId &gt;= 0"
+      target="backup">
+      <assign location="term" expr="_event.data.term"/>
+      <assign location="leaderId" expr="_event.data.leaderId"/>
+    </transition>
+    <transition event="election.aborted" target="backup"/>
+
+    <state id="backoff">
+      <!-- Client waits random jitter derived from high-resolution time,
+           unique ID and persistent entropy. It persists a NEW term before
+           emitting election.candidateReady and sending vote requests. -->
+      <transition event="election.candidateReady"
+        cond="_event.data.term &gt; term &amp;&amp; _event.data.score &gt;= 0"
+        target="collectVotes">
+        <assign location="term" expr="_event.data.term"/>
+        <assign location="candidateScore" expr="_event.data.score"/>
+        <assign location="seedMicros" expr="_event.data.seedMicros"/>
+      </transition>
+    </state>
+
+    <state id="collectVotes">
+      <!-- Vote eligibility, one-vote-per-term, candidate score ordering,
+           ID tie-break, and majority are validated by client protocol.
+           election.won is emitted only after durable majority + a valid
+           fencing/lease grant. Missing quorum means no winner. -->
+      <transition event="election.won"
+        cond="_event.data.term === term &amp;&amp; _event.data.votes &gt;= quorumSize &amp;&amp; _event.data.leaderId === selfId &amp;&amp; _event.data.fenceToken &gt; 0 &amp;&amp; _event.data.leaseValid === true"
+        target="primary">
+        <assign location="leaderId" expr="selfId"/>
+        <assign location="fenceToken" expr="_event.data.fenceToken"/>
+        <assign location="leaseValid" expr="true"/>
+      </transition>
+      <transition event="election.tie" cond="_event.data.term === term" target="retry"/>
+      <transition event="election.timeout" target="retry"/>
+      <transition event="election.lost" target="backup"/>
+    </state>
+
+    <state id="retry">
+      <onentry><assign location="retryCount" expr="retryCount + 1"/></onentry>
+      <!-- Client re-randomizes backoff and obtains a strictly newer term. -->
+      <transition event="election.retryReady" target="backoff"/>
+    </state>
+  </state>
+
+  <state id="primary">
+    <!-- CRITICAL: client gates physical outputs on a currently valid,
+         quorum-backed lease/fence, not merely on this active state. -->
+    <transition event="lease.expired" target="backup"/>
+    <transition event="lease.revoked" target="backup"/>
+    <transition event="quorum.lost" target="backup"/>
+    <transition event="leader.higherTerm" target="backup">
+      <assign location="term" expr="_event.data.term"/>
+      <assign location="leaderId" expr="_event.data.leaderId"/>
+    </transition>
+    <transition event="leader.stepDown" target="backup"/>
+    <!-- Client renews lease/fence before expiry; it alone decides validity. -->
+    <transition event="lease.renewed"
+      cond="_event.data.term === term &amp;&amp; _event.data.fenceToken &gt;= fenceToken &amp;&amp; _event.data.leaseValid === true">
+      <assign location="fenceToken" expr="_event.data.fenceToken"/>
+    </transition>
+  </state>
+</scxml>
