@@ -1,6 +1,12 @@
-#ESCXML
+# ESCXML
 Embedded SCXML engine
 This project provides the converter from SCXML files to ANSI C generated code.  Coming soon other languages
+
+This engine maintains O(1) processing no matter how big the state machine.  By using state tables, event tables, and plans this is achieved.
+The startup is O(n) for number of states to generate plan, but startup is still fast.  
+
+ECMA script is convertered to C lang so no interpretation takes place.  This speeds up processing also.  Other Converters (QT etc) use a javascript engine.
+This leads to slow processing.  
 
 ## Platform support
 
