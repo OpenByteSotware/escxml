@@ -1,34 +1,188 @@
-# ESCXML
-Embedded SCXML engine
-This project provides the converter from SCXML files to ANSI C generated code.  ***Coming soon*** other languages.
+# ESCXML: Embedded SCXML Engine
 
-The ESCXML project is aimed for smaller processors with limited memory, but can be executed for bigger embedded systems if needed.
-The ESCXML engine is a set of C macros and static functions to process a state machine.  
-The client state machine (your SCXML) must be converted using the SCXML -> C conversion program.  
-This is a python program that will build the state machine in C language using the engine macros and functions.
-You can hand modify the output but do not recommend as if you regen the conversion it will erase your input.  Because the SCXML file is source of true.
+**No JavaScript interpreter. No dynamic memory allocation. ANSI C. Designed for embedded systems.**
 
-This engine maintains O(1) processing no matter how big the state machine.  By using state tables, event tables, and plans this is achieved.
-This helps in smaller processors where CPU usage is limited.  This gives more CPU time to your application using ESCXML.s
-The startup is O(n) for number of states to generate plan, but startup is still fast.  
+ESCXML is a lightweight, high-performance state machine engine designed for embedded systems, particularly microcontrollers and processors with limited memory and CPU resources.
 
-ECMA script is convertered to C lang so no interpretation takes place.  This speeds up processing also.  Other Converters (QT etc) use a javascript engine.
-This leads to slow processing.  
+The project includes a Python-based converter that transforms W3C SCXML (State Chart XML) documents into generated ANSI C (C89/C90) source code. The generated state machine runs using the ESCXML runtime without requiring an XML parser or JavaScript interpreter on the target device.
 
-The best design is to have a loop / thread loop that pulls events off a queue and pushes them to the state machine.  Do not do state machine processing in an ISR.
-That could dead lock the system.  The state machine can then call functions (client functions) that do work for that specific state.
+**Language support:**
+- **ANSI C (C89/C90):** Current target language.
+- **Additional languages:** Planned for future releases.
 
-## Platform support
+## W3C SCXML Conformance
 
-Normal ARM, x86, Windows, Linux and Green Hills builds use ordinary const reads. Define `ESCX_PLATFORM_AVR=1` for classic AVR targets to enable `PROGMEM` and typed `memcpy_P` reads for function pointers.
+ESCXML aims to implement the mandatory requirements of the **W3C SCXML 1.0 specification** while retaining the resource constraints of embedded systems.
 
-## Strict validation
+The project includes conformance tests for the converter, generated C code, and runtime engine. The currently implemented test cases pass; this does not imply that every W3C SCXML requirement has been implemented or verified.
 
-    gcc -std=c89 -pedantic-errors -Wall -Wextra -Werror \
-      -Iinclude -Iexample src/*.c example/SimpleMachine.c \
-      tests/test_state_machine.c -o escxml_test
+See [`conformance/test/`](conformance/test/) for the test resources.
 
-The package tests switch-selected transitions, an unconditional selector, and the no-match path.
+## Designed for Embedded Systems
+
+ESCXML targets resource-constrained processors but can also run on larger embedded systems and desktop development environments.
+
+Key characteristics include:
+
+- **ANSI C89/C90 compatibility** for a broad range of embedded toolchains.
+- **Fixed-size storage** without dynamic memory allocation in the runtime.
+- **Low memory overhead** suitable for constrained devices.
+- **Predictable execution** using tables and precomputed execution plans.
+- **Portable architecture** across microcontrollers and general-purpose platforms.
+- **Native expression execution** without a JavaScript interpreter.
+- **Application-controlled scheduling** for event delivery and concurrency.
+
+## SCXML-to-C Conversion
+
+The Python converter transforms an SCXML document into C source code that uses ESCXML runtime macros, functions, and generated state-machine data structures.
+
+```text
+     SCXML State Machine
+          (.scxml)
+             |
+             v
+     Python SCXML Converter
+             |
+             v
+      Generated ANSI C
+             |
+             v
+       ESCXML Runtime
+             |
+             v
+     Embedded Application
+```
+
+### SCXML Is the Source of Truth
+
+**The SCXML document is the authoritative source for the state machine.**
+
+Manual changes to generated C files are discouraged because regenerating the code will overwrite them. Make state-machine changes in the SCXML document and regenerate the output.
+
+Implement application-specific functionality through supported client callbacks instead of editing generated code. This keeps application code separate from the generated state machine.
+
+## High-Performance State Machine Execution
+
+ESCXML minimizes runtime work through generated and precomputed structures such as:
+
+- State lookup tables
+- Event lookup tables
+- Transition tables
+- State entry and exit plans
+- Execution metadata
+
+### Constant-Time-Oriented Design
+
+ESCXML targets **O(1) operations wherever practical** by avoiding repeated searches through the full state-machine hierarchy during normal event processing.
+
+Individual lookups can be O(1), but processing a complete event is **not universally O(1)**: the work also depends on the transitions selected, states entered or exited, and executable actions performed.
+
+This design reduces CPU overhead and helps make execution costs predictable for embedded applications.
+
+### Initialization Performance
+
+Some startup preparation has **O(n) complexity**, where `n` is the number of states or other generated elements involved. This is an intentional tradeoff: perform setup work once to reduce overhead during repeated event processing.
+
+## Native ECMAScript Conversion
+
+Rather than interpreting JavaScript at runtime, the converter translates **supported ECMAScript expressions and operations** into native C code.
+
+For example:
+
+```xml
+<transition cond="counter &gt; 10" target="nextState"/>
+```
+
+The generated implementation can evaluate the corresponding condition directly in C.
+
+Benefits include:
+
+- No JavaScript interpreter or virtual machine on the target.
+- Reduced runtime memory requirements.
+- No interpreter initialization overhead.
+- Native execution of supported expressions.
+- Lower expression-evaluation overhead.
+
+Not every ECMAScript construct can be represented directly in ANSI C. Unsupported constructs should be reported explicitly rather than silently translated into different behavior.
+
+### Client-Implemented Functions
+
+State machines can invoke application-defined functions through the supported client callback interface. The application supplies implementations for hardware interaction, services, and other domain-specific operations without modifying the runtime or generated state-machine source.
+
+## Event-Driven Execution Architecture
+
+For most embedded applications, use an application event loop or worker thread to retrieve queued events and deliver them to the state machine.
+
+```text
+      Hardware / Application
+               |
+               v
+        Interrupt / Task
+               |
+               v
+           Event Queue
+               |
+               v
+       Application Event Loop
+               |
+               v
+        ESCXML State Machine
+               |
+               v
+        Client Callbacks
+               |
+               v
+       Application / Hardware
+```
+
+A typical integration follows these steps:
+
+1. Receive events from hardware or application components.
+2. Enqueue the events using an appropriate queue.
+3. Retrieve events in the application event loop.
+4. Deliver each event to the ESCXML state machine.
+5. Let the state machine process transitions and actions.
+6. Execute application-specific work through client callbacks.
+
+### Interrupt Service Routine Considerations
+
+**Do not execute the state machine directly from an interrupt service routine (ISR).**
+
+A state-machine step may execute multiple transitions, entry and exit actions, and client callbacks. Running these operations inside an ISR can increase interrupt latency and introduce synchronization problems or deadlocks.
+
+Keep ISR work minimal. Queue or signal an event, then process it outside interrupt context.
+
+## Application-Controlled Concurrency
+
+ESCXML does not require a particular operating system, scheduler, or threading model. The application controls when and where state-machine execution occurs.
+
+Possible environments include:
+
+- Bare-metal microcontrollers
+- Real-time operating systems (RTOS)
+- Single-threaded event loops
+- Multithreaded embedded applications
+- Desktop simulation and testing
+
+When multiple execution contexts interact with one state machine, the application must provide appropriate synchronization and serialize state-machine execution.
+
+## Design Philosophy
+
+| Principle | Description |
+|---|---|
+| **Standards compliance** | Implement W3C SCXML semantics as faithfully as practical. |
+| **Predictable performance** | Minimize runtime computation through precomputed structures. |
+| **Low memory usage** | Use fixed storage and avoid dynamic runtime allocation. |
+| **Portability** | Support ANSI C and diverse embedded toolchains. |
+| **Native execution** | Convert supported ECMAScript expressions into native code. |
+| **Application independence** | Leave scheduling, event delivery, and concurrency to the client. |
+| **Maintainability** | Treat SCXML as the source of truth and regenerate code as needed. |
+
+## Project Goal
+
+ESCXML aims to provide a **standards-oriented, portable, and efficient SCXML execution engine** for resource-constrained embedded processors.
+
+By combining W3C SCXML semantics, native code generation, precomputed execution plans, and application-controlled execution, ESCXML makes complex hierarchical state-machine behavior practical on small embedded platforms.
 
 ## Tutorial
 A provided simple like (hello world) state machine SCXML file and conversion and calls to initialize, start, and send events, and shutdown.
