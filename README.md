@@ -1,12 +1,22 @@
 # ESCXML
 Embedded SCXML engine
-This project provides the converter from SCXML files to ANSI C generated code.  Coming soon other languages
+This project provides the converter from SCXML files to ANSI C generated code.  ***Coming soon*** other languages.
+
+The ESCXML project is aimed for smaller processors with limited memory, but can be executed for bigger embedded systems if needed.
+The ESCXML engine is a set of C macros and static functions to process a state machine.  
+The client state machine (your SCXML) must be converted using the SCXML -> C conversion program.  
+This is a python program that will build the state machine in C language using the engine macros and functions.
+You can hand modify the output but do not recommend as if you regen the conversion it will erase your input.  Because the SCXML file is source of true.
 
 This engine maintains O(1) processing no matter how big the state machine.  By using state tables, event tables, and plans this is achieved.
+This helps in smaller processors where CPU usage is limited.  This gives more CPU time to your application using ESCXML.s
 The startup is O(n) for number of states to generate plan, but startup is still fast.  
 
 ECMA script is convertered to C lang so no interpretation takes place.  This speeds up processing also.  Other Converters (QT etc) use a javascript engine.
 This leads to slow processing.  
+
+The best design is to have a loop / thread loop that pulls events off a queue and pushes them to the state machine.  Do not do state machine processing in an ISR.
+That could dead lock the system.  The state machine can then call functions (client functions) that do work for that specific state.
 
 ## Platform support
 
@@ -21,6 +31,8 @@ Normal ARM, x86, Windows, Linux and Green Hills builds use ordinary const reads.
 The package tests switch-selected transitions, an unconditional selector, and the no-match path.
 
 ## Tutorial
+A provided simple like (hello world) state machine SCXML file and conversion and calls to initialize, start, and send events, and shutdown.
+But it does not provide a thread loop on a queue for receiving events.  But that would be best design for using ESCXML.
 [Tutorial](tutorial/ESCXML_C_Client_API_Guide.md)
 
 ## builds

@@ -1,6 +1,6 @@
 # ESCXML C client API guide
 
-**Baseline:** ESCXML v1.47.0, Stage 147. **Language:** ANSI C89/C90. This guide documents the *actual* runtime declarations in `include/StateMachine.h` and the generated API for the accompanying `ESCXML_Client_Example.scxml`.
+**Language:** ANSI C89/C90. This guide documents the *actual* runtime declarations in `include/StateMachine.h` and the generated API for the accompanying `ESCXML_Client_Example.scxml`.
 
 ## 1. Files and workflow
 
