@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" name="client_demo" initial="idle">
+  <state id="idle">
+    <transition event="start" target="running"/>
+  </state>
+  <state id="running">
+    <transition event="sample" target="running"/>
+    <transition event="stop" target="done"/>
+  
+    <transition event="turn_off" target="idle"/>
+  </state>
+  <final id="done"/>
+</scxml>
