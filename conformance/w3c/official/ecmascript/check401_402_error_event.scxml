@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- ESCXML adapted regression, W3C assertion(s): 401,402. Not an official W3C artifact. -->
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" name="check401_402_error_event" datamodel="ecmascript" initial="s">
+  <state id="s"><onentry><send event="probe" target="#_internal" delay="1ms"/></onentry><transition event="error.execution" cond="_event.type === 'platform'" target="pass"/><transition event="error.execution" target="fail"/><transition event="probe" target="fail"/></state>
+  <final id="pass"/>
+  <final id="fail"/>
+</scxml>

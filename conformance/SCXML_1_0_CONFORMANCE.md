@@ -217,3 +217,27 @@ W3C mandatory assertions 407, 409, 413, and 417 are now imported as assertion-pr
 #### Stage 141 mandatory internal-event and datamodel-context batch
 
 Four assertion-preserving embedded transcriptions extend the executable registry: 144 (internal raise FIFO ordering), 310 (active-state `In()` predicate), 318 (current event name and donedata while processing), and 319 (unbound event data during initialization/eventless processing). All four are self-checking with pass/fail finals. They are PASS-ADAPTED, not verified upstream W3C artifacts. The engine and converter execution algorithms are unchanged, retaining ANSI C90 and fixed storage.
+
+#### Stage 147 mandatory error-handling regression batch
+
+Stage 147 adds `converter/tests/test_stage147.py`, an end-to-end generated ANSI C90
+regression covering four mandatory assertions through three existing embedded
+SCXML fixtures:
+
+- 159: a failed executable-content callback aborts remaining actions in the block;
+  the resulting datamodel value is 159, not 999.
+- 344 (and the false-condition behavior of 309): a failed condition is treated
+  as false, queues `error.execution`, and permits the error handler to reach
+  the final state with the expected value 344.
+- 401 and 402: queued internal events retain their ordering relative to the
+  generated platform error event; the expected value is 12.
+
+All three generated programs compiled with `gcc -std=c90 -pedantic-errors`
+and returned zero in the Stage 147 local run. The tests inject failures using
+client callbacks and assert observable state/data outcomes, rather than relying
+on a generated main that would not supply those callbacks. These are
+**MAPPED / regression-tested** assertions, **not official W3C PASS** results:
+no upstream official test artifacts were modified, and no W3C registry PASS
+status is claimed. No engine or converter production logic changed.
+
+Run: `PYTHONPATH=converter python -m unittest converter.tests.test_stage147 -v`

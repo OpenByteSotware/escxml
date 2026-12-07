@@ -190,6 +190,7 @@ But it does not provide a thread loop on a queue for receiving events.  But that
 [Tutorial](tutorial/ESCXML_C_Client_API_Guide.md)
 
 ## builds
+
 cmake -S . -B build-vs -G "Visual Studio 18 2026"
 run_executables.bat build-vs\generated
 

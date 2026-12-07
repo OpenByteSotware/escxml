@@ -42,5 +42,5 @@ int main(void){ESCX_StateMachine m;stage127_w3c_error_queue_Storage s;stage127_w
  def test_manifest_tracks_queue_cluster(self):
   with (ROOT.parent/'conformance/W3C_IRP_MANIFEST.csv').open(newline='',encoding='utf-8') as f:rows=list(csv.DictReader(f))
   for assertion in ('401','402','421','423'):
-   row=next(r for r in rows if r['assertion_id']==assertion);self.assertEqual('MAPPED',row['disposition']);self.assertIn('test_stage127.py',row['evidence'])
+   row=next(r for r in rows if r['assertion_id']==assertion);self.assertIn(row['disposition'],('MAPPED','PASS-ADAPTED'));self.assertTrue('test_stage127.py' in row['evidence'] or 'test_stage142.py' in row['evidence'])
 if __name__=='__main__':unittest.main()

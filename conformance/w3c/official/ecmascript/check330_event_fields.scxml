@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- ESCXML adapted regression, W3C assertion(s): 330. Not an official W3C artifact. -->
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" name="check330_event_fields" datamodel="ecmascript" initial="s">
+  <state id="s"><onentry><raise event="probe"/></onentry><transition event="probe" cond="_event.name === 'probe' &amp;&amp; _event.type === 'internal' &amp;&amp; _event.sendid === undefined &amp;&amp; _event.invokeid === undefined" target="pass"/><transition event="probe" target="fail"/></state>
+  <final id="pass"/>
+  <final id="fail"/>
+</scxml>

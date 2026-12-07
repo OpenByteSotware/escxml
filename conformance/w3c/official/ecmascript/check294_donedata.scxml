@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- ESCXML adapted regression, W3C assertion(s): 294. Not an official W3C artifact. -->
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" name="check294_donedata" datamodel="ecmascript" initial="outer">
+  <datamodel><data id="payload" expr="294"/></datamodel><state id="outer" initial="done"><final id="done"><donedata><content expr="payload"/></donedata></final><transition event="done.state.outer" cond="_event.data === 294" target="pass"/><transition event="done.state.outer" target="fail"/></state>
+  <final id="pass"/>
+  <final id="fail"/>
+</scxml>

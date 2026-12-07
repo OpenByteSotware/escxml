@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- ESCXML adapted regression, W3C assertion(s): 158. Not an official W3C artifact. -->
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" name="check158_order" datamodel="ecmascript" initial="s">
+  <datamodel><data id="x" expr="0"/></datamodel><state id="s"><onentry><assign location="x" expr="1"/><assign location="x" expr="x * 10 + 2"/></onentry><transition cond="x === 12" target="pass"/><transition target="fail"/></state>
+  <final id="pass"/>
+  <final id="fail"/>
+</scxml>

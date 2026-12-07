@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- ESCXML adapted regression, W3C assertion(s): 279. Not an official W3C artifact. -->
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" name="check279_early" datamodel="ecmascript" initial="s">
+  <state id="s"><transition cond="futureValue === 279" target="pass"/><transition target="fail"/></state><state id="future"><datamodel><data id="futureValue" expr="279"/></datamodel></state>
+  <final id="pass"/>
+  <final id="fail"/>
+</scxml>

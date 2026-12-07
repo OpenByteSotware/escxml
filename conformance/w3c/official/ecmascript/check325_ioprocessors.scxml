@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- ESCXML adapted regression, W3C assertion(s): 325. Not an official W3C artifact. -->
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" name="check325_ioprocessors" datamodel="ecmascript" initial="s">
+  <state id="s"><transition cond="_ioprocessors" target="pass"/><transition target="fail"/></state>
+  <final id="pass"/>
+  <final id="fail"/>
+</scxml>
