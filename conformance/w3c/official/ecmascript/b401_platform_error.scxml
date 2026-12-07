@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Adapted ESCXML regression; not an official W3C test. -->
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" name="b401_platform_error" datamodel="ecmascript" initial="s"><state id="s"><onentry><send event="unused" target="#_internal" delay="invalid-delay"/></onentry><transition event="error.execution" cond="_event.type === 'platform'" target="pass"/><transition event="error.execution" target="fail"/></state><final id="pass"/><final id="fail"/></scxml>

@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Adapted ESCXML regression; not an official W3C test. -->
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" name="b159_no_following_raise" datamodel="ecmascript" initial="s"><state id="s"><onentry><send event="unused" target="#_internal" delay="invalid-delay"/><raise event="unexpected"/></onentry><transition event="unexpected" target="fail"/><transition event="error.execution" target="pass"/></state><final id="pass"/><final id="fail"/></scxml>

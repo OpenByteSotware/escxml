@@ -216,6 +216,18 @@ python converter\escxmlc.py conformance\w3c\official\ecmascript\check279_early.s
 python converter\escxmlc.py conformance\w3c\official\ecmascript\check158_order.scxml --backend c --output generated --name w3c_test158 --explicit-final pass
 
 
+python converter\escxmlc.py conformance\w3c\official\ecmascript\b159_abandon_invalid_delay.scxml --backend c --output generated --name w3c_test159 --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\official\ecmascript\b159_no_following_raise.scxml --backend c --output generated --name w3c_test159no --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\official\ecmascript\b309_bad_condition.scxml --backend c --output generated --name w3c_test309 --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\official\ecmascript\b344_error_condition.scxml --backend c --output generated --name w3c_test344 --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\official\ecmascript\b401_platform_error.scxml --backend c --output generated --name w3c_test401 --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\official\ecmascript\b402_recovery.scxml --backend c --output generated --name w3c_test402_rec --explicit-final pass
+
 
 
 

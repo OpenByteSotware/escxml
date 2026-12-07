@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Adapted ESCXML regression; not an official W3C test. -->
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" name="b344_error_condition" datamodel="ecmascript" initial="s"><state id="s"><transition cond="unknown_function(2)" target="fail"/><transition event="error.execution" target="pass"/></state><final id="pass"/><final id="fail"/></scxml>
