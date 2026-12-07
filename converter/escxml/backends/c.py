@@ -880,6 +880,8 @@ set_target_properties(%s PROPERTIES C_STANDARD 90 C_STANDARD_REQUIRED YES C_EXTE
         source_text=''.join(out)
         include_end=source_text.find('\n')+1
         source_text=source_text[:include_end]+''.join(literal_source)+source_text[include_end:]
+        from ..c_format import format_generated_c
+        source_text=format_generated_c(source_text)
         (output/(safe+'_machine.c')).write_text(source_text,encoding='ascii')
         operations=[]
         for key,index in sorted(operation_ids.items(),key=lambda item:item[1]):
