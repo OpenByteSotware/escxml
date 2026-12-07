@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Adapted regression: invoked child completes immediately. -->
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" datamodel="ecmascript" name="stage149_test422_child" initial="done">
+  <final id="done"/>
+</scxml>

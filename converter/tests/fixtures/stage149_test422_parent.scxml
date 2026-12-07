@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Adapted regression for W3C assertion 422; not an official test artifact. -->
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" datamodel="ecmascript" name="stage149_test422_parent" initial="start">
+  <datamodel><data id="order" expr="0"/></datamodel>
+  <state id="start">
+    <transition target="invoking"><assign location="order" expr="1"/></transition>
+  </state>
+  <state id="invoking">
+    <invoke id="worker" src="stage149_test422_child.scxml"/>
+    <onentry><raise event="ready"/></onentry>
+    <transition event="ready"><assign location="order" expr="2"/></transition>
+    <transition event="done.invoke.worker" cond="order === 2" target="pass"/>
+    <transition event="done.invoke.worker" target="fail"/>
+  </state>
+  <final id="pass"/><final id="fail"/>
+</scxml>

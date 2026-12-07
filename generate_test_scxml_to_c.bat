@@ -234,8 +234,7 @@ python converter\escxmlc.py conformance\w3c\official\ecmascript\c423_parent.scxm
 
 python converter\escxmlc.py converter\tests\fixtures\stage148_test423_parent.scxml --backend c --output generated --name w3c_fix_test_adapt_423_parent --explicit-final pass
 
-
-
+python converter\escxmlc.py converter\tests\fixtures\stage149_test422_parent.scxml --backend c --output generated --name w3c_fix_test422 --explicit-final pass
 
 
 
