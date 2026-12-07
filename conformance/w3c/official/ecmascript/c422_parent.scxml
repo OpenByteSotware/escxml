@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Adapted ESCXML invocation regression, not an official W3C artifact. -->
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" datamodel="ecmascript" name="c422_parent" initial="start">
+<datamodel><data id="order" expr="0"/></datamodel>
+<state id="start"><onentry><raise event="internal.first"/></onentry><transition target="invoking"><assign location="order" expr="order + 1"/></transition><transition event="internal.first" target="fail"/></state>
+<state id="invoking"><invoke id="worker" src="c422_child.scxml"/><transition event="done.invoke.worker" cond="order === 1" target="pass"/><transition event="done.invoke.worker" target="fail"/></state>
+<final id="pass"/><final id="fail"/>
+</scxml>

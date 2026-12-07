@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Adapted ESCXML invocation regression, not an official W3C artifact. -->
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" datamodel="ecmascript" name="c423_child" initial="start">
+<state id="start"><transition event="ping" target="done"/></state><final id="done"/>
+<final id="pass"/><final id="fail"/>
+</scxml>
