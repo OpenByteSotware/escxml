@@ -1306,6 +1306,7 @@ ESCX_ProcessStatus ESCX_StateMachineStart(ESCX_StateMachine* m)
 		RollbackFailedStart(m); return r;
 	}if (m->finish_pending != ESCX_FALSE)FinishInterpreter(m); return r;
 }
+
 ESCX_ProcessStatus ESCX_StateMachineRaiseEvent(ESCX_StateMachine* m, const ESCX_Event* event)
 {
 	if ((m == (ESCX_StateMachine*)0) || (event == (const ESCX_Event*)0) || (m->running == ESCX_FALSE))return ESCX_STATUS_NOT_RUNNING; if (event->name_id >= m->definition->event_count)return ESCX_STATUS_INVALID_EVENT; return ESCX_EventQueuePushEx(&m->internal_queue, event->name_id, event->type, event->origin_type, event->invoke_id, event->send_id, event->data) ? ESCX_STATUS_PROCESSED : ESCX_STATUS_QUEUE_FULL;

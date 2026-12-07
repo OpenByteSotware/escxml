@@ -810,6 +810,8 @@ int main(void)
     %s_Storage storage;
     %s_Context context;
     ESCX_ProcessStatus status;
+    ESCX_QueuedEvent pending;
+    ESCX_Event event;
 
     context.user_context=(void*)0; context.machine=(ESCX_StateMachine*)0; context.external_function=(ESCX_ExternalFunctionCallback)0; context.condition=(%s_ConditionCallback)0; context.execute=(%s_ExecutableCallback)0;  
     status = %s_initialize(&machine, &storage, &context);
@@ -824,6 +826,29 @@ int main(void)
     {
         (void)fprintf(stderr, "ESCXML start failed: %%d\\n", (int)status);
         return (int)status;
+    }
+
+    /* Test harness: service events sent to this session during startup.
+     * The runtime intentionally leaves these queued for the client loop. */
+    while ((machine.running != ESCX_FALSE) &&
+           (ESCX_EventQueuePop(&machine.external_queue, &pending) != ESCX_FALSE))
+    {
+        event.name_id = pending.event_id;
+        event.type = pending.event_type;
+        event.origin_type = pending.origin_type;
+        event.invoke_id = pending.invoke_id;
+        event.send_id = pending.send_id;
+#if ESCX_ENABLE_EVENT_DATA
+        event.data = pending.event_data;
+#else
+        event.data = (void*)0;
+#endif
+        status = ESCX_StateMachineSendEvent(&machine, &event);
+        if (status != ESCX_STATUS_PROCESSED)
+        {
+            (void)fprintf(stderr, "ESCXML queued event failed: %%d\\n", (int)status);
+            return (int)status;
+        }
     }
 
     %s    ESCX_StateMachineStop(&machine);

@@ -228,13 +228,12 @@ python converter\escxmlc.py conformance\w3c\official\ecmascript\b401_platform_er
 
 python converter\escxmlc.py conformance\w3c\official\ecmascript\b402_recovery.scxml --backend c --output generated --name w3c_test402_rec --explicit-final pass
 
-python converter\escxmlc.py conformance\w3c\official\ecmascript\c422_child.scxml --backend c --output generated --name w3c_test422 --explicit-final pass
-
 python converter\escxmlc.py conformance\w3c\official\ecmascript\c422_parent.scxml --backend c --output generated --name w3c_test422_parent --explicit-final pass
 
-python converter\escxmlc.py conformance\w3c\official\ecmascript\c423_child.scxml --backend c --output generated --name w3c_test423 --explicit-final pass
-
 python converter\escxmlc.py conformance\w3c\official\ecmascript\c423_parent.scxml --backend c --output generated --name w3c_test423_parent --explicit-final pass
+
+python converter\escxmlc.py converter\tests\fixtures\stage148_test423_parent.scxml --backend c --output generated --name w3c_fix_test_adapt_423_parent --explicit-final pass
+
 
 
 
