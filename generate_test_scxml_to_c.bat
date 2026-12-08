@@ -1,4 +1,5 @@
 REM python converter\escxmlc.py <filename> --backend c --output generated --name <testname>
+python converter\escxmlc.py converter/tests/fixtures/benchmark_256_states.scxml --backend c --output generated --name benchmark_256
 
 python converter\escxmlc.py C:\projects\SourceCode\git_repos\open_source\escxml\converter\tests\fixtures\stage88_late_binding.scxml --backend c --output generated --name late_binding
 python converter\escxmlc.py C:\projects\SourceCode\git_repos\open_source\escxml\converter\tests\fixtures\stage87_datamodel_in.scxml --backend c --output generated --name datamodel_in
@@ -235,6 +236,8 @@ python converter\escxmlc.py conformance\w3c\official\ecmascript\c423_parent.scxm
 python converter\escxmlc.py converter\tests\fixtures\stage148_test423_parent.scxml --backend c --output generated --name w3c_fix_test_adapt_423_parent --explicit-final pass
 
 python converter\escxmlc.py converter\tests\fixtures\stage149_test422_parent.scxml --backend c --output generated --name w3c_fix_test422 --explicit-final pass
+
+python converter\escxmlc.py converter\tests\fixtures\stage_ecma_numeric_math_time.scxml --backend c --output generated --name ecma_math_time --explicit-final pass
 
 
 

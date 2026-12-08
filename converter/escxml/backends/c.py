@@ -119,6 +119,19 @@ class CBackend(Backend):
                 if isinstance(node,ast.Subscript):
                     raise ValueError('ESCX1695: string indexing requires tagged lowering')
                 if isinstance(node,ast.Call):
+                    if isinstance(node.func,ast.Attribute) and isinstance(node.func.value,ast.Name):
+                        owner=node.func.value.id; method=node.func.attr
+                        if owner=='Date' and method=='now' and not node.args:
+                            if not ecma: raise ValueError('ESCX3001: Date.now requires ECMAScript datamodel')
+                            return 'ESCX_EcmaDateNow()'
+                        funcs={'abs':'fabs','floor':'floor','ceil':'ceil','sqrt':'sqrt','pow':'pow','trunc':'trunc','min':'min','max':'max','round':'round'}
+                        if owner=='Math' and method in funcs:
+                            if not ecma: raise ValueError('ESCX3001: Math requires ECMAScript datamodel')
+                            args=[emit(arg) for arg in node.args]
+                            if method=='trunc': return '((' + args[0] + ') < 0.0 ? ceil(' + args[0] + ') : floor(' + args[0] + '))'
+                            if method=='round': return 'floor((' + args[0] + ') + 0.5)'
+                            if method in ('min','max'): return 'ESCX_EcmaMath%s(%s,%s)'%(method.title(),args[0],args[1])
+                            return '%s(%s)'%(funcs[method],','.join(args))
                     if isinstance(node.func,ast.Name) and node.func.id.startswith('ESCX_EXTV_'):
                         return 'ESCX_ValueToNumber(%s)'%typed_external_call(node)
                     if isinstance(node.func,ast.Name) and node.func.id.startswith('ESCX_EXT_'):
@@ -904,7 +917,16 @@ set_target_properties(%s PROPERTIES C_STANDARD 90 C_STANDARD_REQUIRED YES C_EXTE
             literal_source.append('static const ESCX_Regex %s_regex_%d = { { ESCX_VALUE_STRING, ESCX_TRUE, 0.0, %s_utf16_literal_%d, %dU }, %s, %s, %s, %s };\n'%(safe,regex_id,safe,literal_id,units,'ESCX_TRUE' if 'g' in flags else 'ESCX_FALSE','ESCX_TRUE' if 'i' in flags else 'ESCX_FALSE','ESCX_TRUE' if pattern.startswith('^') else 'ESCX_FALSE','ESCX_TRUE' if pattern.endswith('$') else 'ESCX_FALSE'))
         source_text=''.join(out)
         include_end=source_text.find('\n')+1
-        source_text=source_text[:include_end]+''.join(literal_source)+source_text[include_end:]
+        math_helpers='''#include <math.h>
+#include <time.h>
+static double ESCX_EcmaMathMin(double a,double b) { if (a!=a || b!=b) return 0.0/0.0; if (a==0.0 && b==0.0) return signbit(a) ? a : b; return a<b?a:b; }
+static double ESCX_EcmaMathMax(double a,double b) { if (a!=a || b!=b) return 0.0/0.0; if (a==0.0 && b==0.0) return signbit(a) ? b : a; return a>b?a:b; }
+static double ESCX_EcmaDateNow(void) { time_t t=time((time_t*)0); return t==(time_t)-1 ? 0.0/0.0 : ((double)t)*1000.0; }
+'''
+        # Emit helpers only when used; signbit is C99, so use portable 1/x sign detection.
+        math_helpers=math_helpers.replace('signbit(a)', '(1.0/a < 0.0)')
+        used_math=any(token in source_text for token in ('ESCX_EcmaMathMin(', 'ESCX_EcmaMathMax(', 'ESCX_EcmaDateNow(', 'fabs(', 'sqrt(', 'floor(', 'ceil(', 'pow('))
+        source_text=source_text[:include_end]+(math_helpers if used_math else '')+''.join(literal_source)+source_text[include_end:]
         from ..c_format import format_generated_c
         source_text=format_generated_c(source_text)
         (output/(safe+'_machine.c')).write_text(source_text,encoding='ascii')
