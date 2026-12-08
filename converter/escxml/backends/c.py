@@ -680,17 +680,15 @@ class CBackend(Backend):
                     item=node.attributes.get('item','').strip()
                     index=node.attributes.get('index','').strip()
                     if array_name not in array_literals or item not in data_index or (index and index not in data_index):
-                        raise ValueError('ESCX_FOREACH: array must be a declared numeric array and item/index must be declared data variables')
-                    if item == index or item == array_name or index == array_name:
-                        raise ValueError('ESCX_FOREACH: array, item and index must be distinct')
-                    if not re.fullmatch(r'[A-Za-z_$][A-Za-z0-9_$]*',item) or (index and not re.fullmatch(r'[A-Za-z_$][A-Za-z0-9_$]*',index)):
-                        raise ValueError('ESCX_FOREACH: invalid item/index identifier')
-                    lines.append(indent+'{ ESCX_UINT16_T escx_foreach_i; ESCX_UINT16_T escx_foreach_count;\n')
+                        raise ValueError('ESCX_FOREACH: array/item/index must be declared data')
+                    if len({array_name,item,index or '__none__'}) != 3:
+                        raise ValueError('ESCX_FOREACH: distinct bindings required')
+                    lines.append(indent+'{ ESCX_UINT16_T escx_i; ESCX_UINT16_T escx_count;\n')
                     lines.append(indent+'if(m->instance==(void*)0)return (int)ESCX_STATUS_CALLBACK_FAILED; ctx=(%s_Context*)m->instance;\n'%safe)
-                    lines.append(indent+'escx_foreach_count=ctx->arrays[%dU].length;\n'%data_index[array_name])
-                    lines.append(indent+'for(escx_foreach_i=0U;escx_foreach_i<escx_foreach_count;++escx_foreach_i){\n')
-                    lines.append(indent+' ctx->values[%dU]=ESCX_ArrayAt(&ctx->arrays[%dU],(double)escx_foreach_i);\n'%(data_index[item],data_index[array_name]))
-                    if index: lines.append(indent+' ctx->values[%dU]=ESCX_ValueNumber((double)escx_foreach_i);\n'%data_index[index])
+                    lines.append(indent+'escx_count=ctx->arrays[%dU].length;\n'%data_index[array_name])
+                    lines.append(indent+'for(escx_i=0U;escx_i<escx_count;++escx_i){\n')
+                    lines.append(indent+'ctx->values[%dU]=ESCX_ArrayAt(&ctx->arrays[%dU],(double)escx_i); ctx->data[%dU]=ESCX_ValueToNumber(ctx->values[%dU]);\n'%(data_index[item],data_index[array_name],data_index[item],data_index[item]))
+                    if index: lines.append(indent+'ctx->values[%dU]=ESCX_ValueNumber((double)escx_i); ctx->data[%dU]=(double)escx_i;\n'%(data_index[index],data_index[index]))
                     lines.extend(emit_nodes(node.children,indent+' '))
                     lines.append(indent+'} }\n')
                 elif node.kind == 'if': lines.extend(emit_if(node,indent))
