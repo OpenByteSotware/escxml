@@ -109,6 +109,10 @@ class CBackend(Backend):
                     if node.id not in data_index: raise ValueError("unknown datamodel variable '%s'"%node.id)
                     return 'ctx->data[%dU]'%data_index[node.id]
                 if isinstance(node,ast.Attribute):
+                    if isinstance(node.value,ast.Name) and node.value.id=='Math' and node.attr in ('E','LN2','LN10','LOG2E','LOG10E','PI','SQRT1_2','SQRT2'):
+                        if not ecma: raise ValueError('ESCX3001: Math requires ECMAScript datamodel')
+                        constants={'E':'2.7182818284590452354','LN2':'0.69314718055994530942','LN10':'2.30258509299404568402','LOG2E':'1.44269504088896340736','LOG10E':'0.43429448190325182765','PI':'3.14159265358979323846','SQRT1_2':'0.70710678118654752440','SQRT2':'1.41421356237309504880'}
+                        return constants[node.attr]
                     if ecma and isinstance(node.value,ast.Name) and node.value.id=='_event' and node.attr in ('name','type','sendid','origin','origintype','invokeid','data'):
                         return 'ESCX_ValueToNumber(%s_current_event_%s(m))'%(safe,node.attr)
                     if ecma and isinstance(node.value,ast.Name) and node.attr=='length' and node.value.id in ('_sessionid','_name'):

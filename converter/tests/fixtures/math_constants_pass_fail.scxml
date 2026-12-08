@@ -1,0 +1,29 @@
+<?xml version='1.0' encoding='utf-8'?>
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" datamodel="ecmascript" initial="check" name="stage2_math_constants_pass_fail">
+  <datamodel>
+    <data id="v_E" expr="0" />
+    <data id="v_LN2" expr="0" />
+    <data id="v_LN10" expr="0" />
+    <data id="v_LOG2E" expr="0" />
+    <data id="v_LOG10E" expr="0" />
+    <data id="v_PI" expr="0" />
+    <data id="v_SQRT1_2" expr="0" />
+    <data id="v_SQRT2" expr="0" />
+  </datamodel>
+  <state id="check">
+    <onentry>
+      <assign location="v_E" expr="Math.E" />
+      <assign location="v_LN2" expr="Math.LN2" />
+      <assign location="v_LN10" expr="Math.LN10" />
+      <assign location="v_LOG2E" expr="Math.LOG2E" />
+      <assign location="v_LOG10E" expr="Math.LOG10E" />
+      <assign location="v_PI" expr="Math.PI" />
+      <assign location="v_SQRT1_2" expr="Math.SQRT1_2" />
+      <assign location="v_SQRT2" expr="Math.SQRT2" />
+    </onentry>
+    <transition cond="v_E &gt; 2.7182817284590453 &amp;&amp; v_E &lt; 2.7182819284590449 &amp;&amp; v_LN2 &gt; 0.69314708055994534 &amp;&amp; v_LN2 &lt; 0.69314728055994523 &amp;&amp; v_LN10 &gt; 2.3025849929940461 &amp;&amp; v_LN10 &lt; 2.3025851929940457 &amp;&amp; v_LOG2E &gt; 1.4426949408889633 &amp;&amp; v_LOG2E &lt; 1.4426951408889634 &amp;&amp; v_LOG10E &gt; 0.43429438190325181 &amp;&amp; v_LOG10E &lt; 0.43429458190325182 &amp;&amp; v_PI &gt; 3.1415925535897933 &amp;&amp; v_PI &lt; 3.141592753589793 &amp;&amp; v_SQRT1_2 &gt; 0.70710668118654763 &amp;&amp; v_SQRT1_2 &lt; 0.70710688118654752 &amp;&amp; v_SQRT2 &gt; 1.4142134623730951 &amp;&amp; v_SQRT2 &lt; 1.4142136623730952" target="pass" />
+    <transition target="fail" />
+  </state>
+  <final id="pass" />
+  <final id="fail" />
+</scxml>

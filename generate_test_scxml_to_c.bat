@@ -245,5 +245,7 @@ python converter\escxmlc.py converter\tests\fixtures\stage_numeric_sign_pass_fai
 
 python converter\escxmlc.py converter\tests\fixtures\stage_numeric_cbrt_pass_fail.scxml --backend c --output generated --name numeric_cbrt_pass --explicit-final pass
 
+python converter\escxmlc.py converter\tests\fixtures\math_constants_pass_fail.scxml --backend c --output generated --name math_constants_pass --explicit-final pass
+
 REM python converter\escxmlc.py --backend c --output generated --name --explicit-final pass
 

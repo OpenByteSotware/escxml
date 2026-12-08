@@ -43,7 +43,7 @@ def validate(node):
         is_event_field=node.attr in ('name','type','sendid','origin','origintype','invokeid','data') and isinstance(node.value,ast.Name) and node.value.id=='_event'
         is_length=node.attr=='length' and isinstance(node.value,ast.Name)
         is_method=node.attr in ('charAt','charCodeAt','fromCharCode','substring','slice','substr','indexOf','lastIndexOf','includes','startsWith','endsWith','replace','replaceAll') and isinstance(node.value,ast.Name)
-        is_numeric=isinstance(node.value,ast.Name) and ((node.value.id=='Math' and node.attr in ('abs','floor','ceil','round','sqrt','trunc','sign','cbrt','min','max','pow')) or (node.value.id=='Date' and node.attr=='now'))
+        is_numeric=isinstance(node.value,ast.Name) and ((node.value.id=='Math' and node.attr in ('abs','floor','ceil','round','sqrt','trunc','sign','cbrt','min','max','pow','E','LN2','LN10','LOG2E','LOG10E','PI','SQRT1_2','SQRT2')) or (node.value.id=='Date' and node.attr=='now'))
         if not (is_event_field or is_length or is_method or is_numeric): raise ValueError("unsupported string property or method")
     if isinstance(node,ast.Subscript):
         if not isinstance(node.value,ast.Name): raise ValueError("only variable string indexing is supported")
