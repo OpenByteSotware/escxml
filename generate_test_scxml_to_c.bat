@@ -258,6 +258,9 @@ python converter\escxmlc.py converter\tests\fixtures\stage6_inverse_hyperbolic_p
 python converter\escxmlc.py converter\tests\fixtures\math_loge_pass_fail.scxml --backend c --output generated --name math_loge_pass --explicit-final pass
 
 
+python converter\escxmlc.py converter\tests\fixtures\remainder_special_value_test.scxml --backend c --output generated --name remainder_special_value_test_pass --explicit-final pass
 
+
+python converter\escxmlc.py converter\tests\fixtures\remainder_arithmetic_test.scxml --backend c --output generated --name remainder_arth_test_pass --explicit-final pass
 
 REM python converter\escxmlc.py --backend c --output generated --name --explicit-final pass

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" datamodel="ecmascript" initial="check" name="stage8_remainder_pass_fail">
+  <datamodel><data id="a" expr="0"/><data id="b" expr="0"/><data id="c" expr="0"/><data id="d" expr="0"/><data id="e" expr="0"/><data id="f" expr="0"/></datamodel>
+  <state id="check">
+    <onentry>
+      <assign location="a" expr="5 % 2"/>
+      <assign location="b" expr="-5 % 2"/>
+      <assign location="c" expr="5 % -2"/>
+      <assign location="d" expr="-5 % -2"/>
+      <assign location="e" expr="7 % 3"/>
+      <assign location="f" expr="-7 % 3"/>
+    </onentry>
+    <transition cond="a == 1 &amp;&amp; b == -1 &amp;&amp; c == 1 &amp;&amp; d == -1 &amp;&amp; e == 1 &amp;&amp; f == -1" target="pass"/>
+    <transition target="fail"/>
+  </state>
+  <final id="pass"/><final id="fail"/>
+</scxml>

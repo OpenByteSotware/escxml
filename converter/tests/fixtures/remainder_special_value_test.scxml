@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" datamodel="ecmascript" initial="check" name="stage8_remainder_special_pass_fail">
+  <datamodel><data id="zeroDiv" expr="0"/><data id="negativeZero" expr="0"/><data id="positiveZero" expr="0"/><data id="nanValue" expr="0"/></datamodel>
+  <state id="check">
+    <onentry>
+      <assign location="zeroDiv" expr="5 % 0"/>
+      <assign location="negativeZero" expr="-4 % 2"/>
+      <assign location="positiveZero" expr="0 % 3"/>
+      <assign location="nanValue" expr="zeroDiv % 2"/>
+    </onentry>
+    <transition cond="zeroDiv != zeroDiv &amp;&amp; nanValue != nanValue &amp;&amp; negativeZero == 0 &amp;&amp; positiveZero == 0" target="pass"/>
+    <transition target="fail"/>
+  </state>
+  <final id="pass"/><final id="fail"/>
+</scxml>

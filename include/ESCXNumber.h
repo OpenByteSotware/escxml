@@ -14,6 +14,14 @@ static double ESCX_NumberDivide(double a,double b) {
  if(b==0.0) { if(a==0.0)return ESCX_NumberNaN(); return ESCX_NumberInfinity(ESCX_NumberNegative(a)!=ESCX_NumberNegative(b)); }
  return a/b;
 }
-/* fmod follows truncation-toward-zero remainder for finite binary64 values. */
-#define ESCX_NumberRemainder(a,b) fmod((a),(b))
+/* ECMAScript % uses truncation-toward-zero, not floor modulo.
+   Handle exceptional operands before fmod to avoid a C library domain error.
+   Return the dividend unchanged for an infinite divisor or zero dividend,
+   preserving the sign of zero. */
+static double ESCX_NumberRemainder(double a, double b) {
+ if (a!=a || b!=b) return ESCX_NumberNaN();
+ if (b==0.0 || (a>DBL_MAX || a< -DBL_MAX)) return ESCX_NumberNaN();
+ if (a==0.0 || b>DBL_MAX || b< -DBL_MAX) return a;
+ return fmod(a,b);
+}
 #endif
