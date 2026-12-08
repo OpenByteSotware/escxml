@@ -1,0 +1,55 @@
+#ifndef ESCX_ARRAY_H
+#define ESCX_ARRAY_H
+/* Stage 11 bounded array storage. C89/C90; no allocation. */
+#include "ESCXValue.h"
+#ifndef ESCX_ARRAY_CAPACITY
+#define ESCX_ARRAY_CAPACITY 16U
+#endif
+#if ESCX_ARRAY_CAPACITY < 1
+#error ESCX_ARRAY_CAPACITY must be positive
+#endif
+typedef struct ESCX_Array {
+    ESCX_UINT16_T length;
+    ESCX_Value elements[ESCX_ARRAY_CAPACITY];
+} ESCX_Array;
+static void ESCX_ArrayInit(ESCX_Array *a) {
+    ESCX_UINT16_T i;
+    a->length=0U;
+    for(i=0U;i<(ESCX_UINT16_T)ESCX_ARRAY_CAPACITY;++i) a->elements[i]=ESCX_ValueUndefined();
+}
+static ESCX_BOOL_T ESCX_ArraySetLength(ESCX_Array *a, ESCX_UINT16_T length) {
+    ESCX_UINT16_T i;
+    if(length>(ESCX_UINT16_T)ESCX_ARRAY_CAPACITY) return ESCX_FALSE;
+    if(length<a->length) for(i=length;i<a->length;++i) a->elements[i]=ESCX_ValueUndefined();
+    if(length>a->length) for(i=a->length;i<length;++i) a->elements[i]=ESCX_ValueUndefined();
+    a->length=length;
+    return ESCX_TRUE;
+}
+static ESCX_BOOL_T ESCX_ArrayGet(const ESCX_Array *a, ESCX_UINT16_T index, ESCX_Value *out) {
+    if(index>=a->length) { *out=ESCX_ValueUndefined(); return ESCX_FALSE; }
+    *out=a->elements[index]; return ESCX_TRUE;
+}
+static ESCX_BOOL_T ESCX_ArraySet(ESCX_Array *a, ESCX_UINT16_T index, ESCX_Value value) {
+    ESCX_UINT16_T i;
+    if(index>=(ESCX_UINT16_T)ESCX_ARRAY_CAPACITY) return ESCX_FALSE;
+    if(index>=a->length) {
+        for(i=a->length;i<index;++i) a->elements[i]=ESCX_ValueUndefined();
+        a->length=(ESCX_UINT16_T)(index+1U);
+    }
+    a->elements[index]=value; return ESCX_TRUE;
+}
+static ESCX_BOOL_T ESCX_ArrayPush(ESCX_Array *a, ESCX_Value value) {
+    if(a->length>=(ESCX_UINT16_T)ESCX_ARRAY_CAPACITY) return ESCX_FALSE;
+    a->elements[a->length++]=value; return ESCX_TRUE;
+}
+static ESCX_Value ESCX_ArrayPop(ESCX_Array *a) {
+    ESCX_Value v;
+    if(a->length==0U) return ESCX_ValueUndefined();
+    --a->length; v=a->elements[a->length]; a->elements[a->length]=ESCX_ValueUndefined(); return v;
+}
+static ESCX_Value ESCX_ArrayAt(const ESCX_Array *a, double index) {
+ ESCX_Value v;
+ if(index<0.0 || index>=((double)a->length) || index!=floor(index)) return ESCX_ValueUndefined();
+ ESCX_ArrayGet(a,(ESCX_UINT16_T)index,&v); return v;
+}
+#endif

@@ -268,4 +268,6 @@ python converter\escxmlc.py converter\tests\fixtures\stage9_pow_pass_fail.scxml 
 python converter\escxmlc.py converter\tests\fixtures\stage10_numeric_semantics_pass_fail.scxml --backend c --output generated --name numeric_semantics_pass --explicit-final pass
 
 
+python converter\escxmlc.py converter\tests\fixtures\stage11_array_pass_fail.scxml --backend c --output generated --name array_length_pass --explicit-final pass
+
 REM python converter\escxmlc.py --backend c --output generated --name --explicit-final pass

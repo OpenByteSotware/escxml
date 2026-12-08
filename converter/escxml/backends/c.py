@@ -53,6 +53,11 @@ class CBackend(Backend):
         data_names=[item.id for item in machine.data]
         data_index={name:index for index,name in enumerate(data_names)}
         string_data_names=set(item.id for item in machine.data if item.expression and isinstance(parse_expression(item.expression).tree,ast.Constant) and isinstance(parse_expression(item.expression).tree.value,str))
+        array_literals={}
+        for index,item in enumerate(machine.data):
+            if item.expression:
+                node=parse_expression(item.expression).tree
+                if isinstance(node,ast.List): array_literals[item.id]=(index,node)
         external_functions={}
         typed_external_functions={}
         external_function_ids={}
@@ -118,8 +123,10 @@ class CBackend(Backend):
                     if ecma and isinstance(node.value,ast.Name) and node.attr=='length' and node.value.id in ('_sessionid','_name'):
                         return 'ESCX_ValueStringLength(%s)'%(utf16_literal_value('1') if node.value.id=='_sessionid' else utf16_literal_value(machine.name or safe))
                     if ecma and isinstance(node.value,ast.Name) and node.value.id in data_index and node.attr=='length':
-                        return 'ESCX_ValueStringLength(ctx->values[%dU])'%data_index[node.value.id]
+                        return ('ctx->arrays[%dU].length'%data_index[node.value.id]) if node.value.id in array_literals else 'ESCX_ValueStringLength(ctx->values[%dU])'%data_index[node.value.id]
                     raise ValueError('ESCX1695: unsupported property access')
+                if isinstance(node,ast.Subscript) and isinstance(node.value,ast.Name) and node.value.id in array_literals:
+                    return 'ESCX_ValueToNumber(ESCX_ArrayAt(&ctx->arrays[%dU],%s))'%(data_index[node.value.id],emit(node.slice))
                 if isinstance(node,ast.Subscript):
                     raise ValueError('ESCX1695: string indexing requires tagged lowering')
                 if isinstance(node,ast.Call):
@@ -208,6 +215,9 @@ class CBackend(Backend):
                             if isinstance(n,ast.Name) and n.id=='_name': return utf16_literal_value(machine.name or safe)
                             if isinstance(n,ast.Name) and n.id=='_ioprocessors': return 'ESCX_ValueBoolean(ESCX_StateMachineGetSystemContext(m)->io_processors!=(const void*)0)'
                             if isinstance(n,ast.Call) and isinstance(n.func,ast.Name) and n.func.id=='ESCX_TYPEOF': return utf16_literal_value('string')
+                            if isinstance(n,ast.Subscript) and isinstance(n.value,ast.Name) and n.value.id in array_literals:
+                                return 'ESCX_ArrayAt(&ctx->arrays[%dU],%s)'%(data_index[n.value.id],emit(n.slice))
+                            if isinstance(n,ast.Attribute) and isinstance(n.value,ast.Name) and n.value.id in array_literals and n.attr=='length': return 'ESCX_ValueNumber((double)ctx->arrays[%dU].length)'%data_index[n.value.id]
                             if isinstance(n,ast.Name) and n.id in data_index: return 'ctx->values[%dU]'%data_index[n.id]
                             if isinstance(n,ast.Constant) and n.value is None: return 'ESCX_ValueUndefined()'
                             if isinstance(n,ast.Name) and n.id=='ESCX_NULL': return 'ESCX_ValueNull()'
@@ -551,8 +561,8 @@ class CBackend(Backend):
         invoke_context=''.join(' %s_Context invoke_context_%d;'%(x[2],i) for i,x in enumerate(child_specs))
         invoke_storage=''.join(' %s_Storage invoke_storage_%d; ESCX_StateMachine invoke_machine_%d;'%(x[2],i,i) for i,x in enumerate(child_specs))
         invoke_array=max(1,len(child_specs))
-        value_storage=(' ESCX_Value values[%d]; ESCX_UINT16_T string_data[%d][ESCX_VALUE_STRING_CAPACITY]; ESCX_UINT16_T event_sendid_string[6]; ESCX_UINT16_T event_invokeid_string[4];'%(data_storage,data_storage)) if ecma else ''
-        value_include='#include "ESCXNumber.h"\n#include "ESCXValue.h"' if ecma else ''
+        value_storage=(' ESCX_Array arrays[%d]; ESCX_Value values[%d]; ESCX_UINT16_T string_data[%d][ESCX_VALUE_STRING_CAPACITY]; ESCX_UINT16_T event_sendid_string[6]; ESCX_UINT16_T event_invokeid_string[4];'%(data_storage,data_storage,data_storage)) if ecma else ''
+        value_include='#include "ESCXNumber.h"\n#include "ESCXValue.h"\n#include "ESCXArray.h"' if ecma else ''
         header='''#ifndef {guard}\n#define {guard}\n#include "StateMachine.h"
 {value_include}\n#ifdef __cplusplus\nextern "C" {{\n#endif\ntypedef enum {safe}_StateId {{\n{states}\n}} {safe}_StateId;\ntypedef enum {safe}_EventId {{\n{event_lines}\n}} {safe}_EventId;\n#define {up}_VARIABLE_COUNT {data_count}U\ntypedef enum {safe}_DataId {{\n{data_enum}\n}} {safe}_DataId;\ntypedef int (*{safe}_ConditionCallback)(ESCX_StateMachine*, ESCX_UINT16_T, void*);\ntypedef int (*{safe}_ExecutableCallback)(ESCX_StateMachine*, ESCX_UINT16_T, void*);\ntypedef struct {safe}_Context {{ void* user_context; ESCX_StateMachine* machine; ESCX_ExternalFunctionCallback external_function; {data_type} data[{data_storage}];{value_storage}{invoke_context} {safe}_ConditionCallback condition; {safe}_ExecutableCallback execute; }} {safe}_Context;\ntypedef struct {safe}_Storage {{\n ESCX_BYTE_T active_bits[{active}]; ESCX_BYTE_T completion_bits[{completion}];\n ESCX_BYTE_T data_initialized_bits[{active}];\n ESCX_BYTE_T exit_buffer[{exits}]; ESCX_BYTE_T entry_buffer[{entries}];\n ESCX_BYTE_T exit_seen[{active}]; ESCX_BYTE_T entry_seen[{active}];\n ESCX_BYTE_T history_valid[{history_slots}]; ESCX_BYTE_T history_bits[{history_total}];\n{invoke_storage}
  ESCX_InvokeInstance invoke_instances[{invoke_array}];
@@ -586,6 +596,12 @@ class CBackend(Backend):
             function='%s_data_init_%d'%(safe,sid[state.id]-1)
             out.append('static int %s(ESCX_StateMachine* m, void* d) { %s_Context* ctx; (void)d; if((m==(ESCX_StateMachine*)0)||(m->instance==(void*)0))return (int)ESCX_STATUS_CALLBACK_FAILED; ctx=(%s_Context*)m->instance;\n'%(function,safe,safe))
             for index,item in items:
+                if item.id in array_literals:
+                    out.append(' ESCX_ArrayInit(&ctx->arrays[%dU]);\n'%index)
+                    for element in array_literals[item.id][1].elts:
+                        out.append(' if(!ESCX_ArrayPush(&ctx->arrays[%dU],ESCX_ValueNumber(%s))) return (int)ESCX_STATUS_CALLBACK_FAILED;\n'%(index,repr(float(element.value))))
+                    out.append(' ctx->values[%dU]=ESCX_ValueUndefined(); ctx->data[%dU]=0.0;\n'%(index,index))
+                    continue
                 value=expression_c(item.expression) if item.expression else '0L'
                 out.append((' ctx->values[%dU]=%s; ctx->data[%dU]=ESCX_ValueToNumber(ctx->values[%dU]);\n'%(index,value_constructor(item.expression,index,'ctx') if item.expression else 'ESCX_ValueUndefined()',index,index)) if ecma else (' ctx->data[%dU]=%s;\n'%(index,value)))
             out.append(' return (int)ESCX_STATUS_PROCESSED; }\n')
@@ -778,6 +794,12 @@ class CBackend(Backend):
         out.append(' if((m==(ESCX_StateMachine*)0)||(s==(%s_Storage*)0)||(instance==(%s_Context*)0))return ESCX_STATUS_INVALID_ARGUMENT;\n'%(safe,safe))
         out.append(' instance->machine=m; ESCX_StateMachineInit(m,&%s_definition,instance,s->active_bits,%dU,%s,0,0);\n'%(safe,active,'&s->history' if histories else '(ESCX_HistoryStorage*)0'))
         for index,item in root_data:
+            if item.id in array_literals:
+                out.append(' ESCX_ArrayInit(&instance->arrays[%dU]);\n'%index)
+                for element in array_literals[item.id][1].elts:
+                    out.append(' if(!ESCX_ArrayPush(&instance->arrays[%dU],ESCX_ValueNumber(%s))) return ESCX_STATUS_CALLBACK_FAILED;\n'%(index,repr(float(element.value))))
+                out.append(' instance->values[%dU]=ESCX_ValueUndefined(); instance->data[%dU]=0.0;\n'%(index,index))
+                continue
             value=expression_c(item.expression) if (item.expression and not ecma) else '0L'
             out.append((' instance->values[%dU]=%s; instance->data[%dU]=ESCX_ValueToNumber(instance->values[%dU]);\n'%(index,value_constructor(item.expression,index,'instance') if item.expression else 'ESCX_ValueUndefined()',index,index)) if ecma else (' instance->data[%dU]=%s;\n'%(index,value)))
         for index,item in enumerate(machine.data):

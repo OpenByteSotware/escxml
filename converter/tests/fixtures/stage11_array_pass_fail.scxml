@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" datamodel="ecmascript" initial="check" name="stage11_array_pass_fail">
+ <datamodel><data id="a" expr="[1, 2, 3]"/></datamodel>
+ <state id="check">
+  <transition cond="a.length == 3 &amp;&amp; a[0] == 1 &amp;&amp; a[2] == 3" target="pass"/>
+  <transition target="fail"/>
+ </state>
+ <final id="pass"/><final id="fail"/>
+</scxml>

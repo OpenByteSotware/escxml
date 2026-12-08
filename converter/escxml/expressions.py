@@ -25,10 +25,14 @@ def parse_expression(text):
     return Expression(text,tree)
 
 def validate(node):
-    allowed=(ast.Constant,ast.Name,ast.Attribute,ast.Subscript,ast.UnaryOp,ast.BinOp,ast.BoolOp,ast.Compare,ast.Call,
+    allowed=(ast.List,ast.Constant,ast.Name,ast.Attribute,ast.Subscript,ast.UnaryOp,ast.BinOp,ast.BoolOp,ast.Compare,ast.Call,
              ast.Add,ast.Sub,ast.Mult,ast.Div,ast.FloorDiv,ast.Mod,ast.USub,ast.UAdd,ast.Not,
              ast.Load,ast.And,ast.Or,ast.Eq,ast.NotEq,ast.Is,ast.IsNot,ast.Lt,ast.LtE,ast.Gt,ast.GtE)
     if not isinstance(node,allowed): raise ValueError("unsupported expression construct: %s"%type(node).__name__)
+    if isinstance(node,ast.List):
+        if len(node.elts)>16: raise ValueError('ESCX_ARRAY_CAPACITY exceeded (16)')
+        if any(not isinstance(e,ast.Constant) or not isinstance(e.value,(int,float,bool)) for e in node.elts):
+            raise ValueError('Stage 11 array literals require numeric or boolean constants')
     if isinstance(node,ast.Constant) and node.value is not None and not isinstance(node.value,(bool,int,float,str)): raise ValueError("unsupported literal")
     if isinstance(node,ast.Call):
         valid_external=isinstance(node.func,ast.Name) and (node.func.id.startswith('ESCX_EXT_') or node.func.id.startswith('ESCX_EXTV_')) and len(node.func.id)>9 and len(node.args)<=8 and not node.keywords
