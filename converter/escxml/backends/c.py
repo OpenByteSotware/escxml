@@ -917,16 +917,18 @@ set_target_properties(%s PROPERTIES C_STANDARD 90 C_STANDARD_REQUIRED YES C_EXTE
             literal_source.append('static const ESCX_Regex %s_regex_%d = { { ESCX_VALUE_STRING, ESCX_TRUE, 0.0, %s_utf16_literal_%d, %dU }, %s, %s, %s, %s };\n'%(safe,regex_id,safe,literal_id,units,'ESCX_TRUE' if 'g' in flags else 'ESCX_FALSE','ESCX_TRUE' if 'i' in flags else 'ESCX_FALSE','ESCX_TRUE' if pattern.startswith('^') else 'ESCX_FALSE','ESCX_TRUE' if pattern.endswith('$') else 'ESCX_FALSE'))
         source_text=''.join(out)
         include_end=source_text.find('\n')+1
-        math_helpers='''#include <math.h>
-#include <time.h>
-static double ESCX_EcmaMathMin(double a,double b) { if (a!=a || b!=b) return 0.0/0.0; if (a==0.0 && b==0.0) return signbit(a) ? a : b; return a<b?a:b; }
-static double ESCX_EcmaMathMax(double a,double b) { if (a!=a || b!=b) return 0.0/0.0; if (a==0.0 && b==0.0) return signbit(a) ? b : a; return a>b?a:b; }
-static double ESCX_EcmaDateNow(void) { time_t t=time((time_t*)0); return t==(time_t)-1 ? 0.0/0.0 : ((double)t)*1000.0; }
-'''
-        # Emit helpers only when used; signbit is C99, so use portable 1/x sign detection.
-        math_helpers=math_helpers.replace('signbit(a)', '(1.0/a < 0.0)')
-        used_math=any(token in source_text for token in ('ESCX_EcmaMathMin(', 'ESCX_EcmaMathMax(', 'ESCX_EcmaDateNow(', 'fabs(', 'sqrt(', 'floor(', 'ceil(', 'pow('))
-        source_text=source_text[:include_end]+(math_helpers if used_math else '')+''.join(literal_source)+source_text[include_end:]
+        # C90: never emit constant division by zero (MSVC C2124).
+        # Emit only referenced helpers to avoid unused-function diagnostics.
+        math_helpers=''
+        if any(token in source_text for token in ('fabs(', 'sqrt(', 'floor(', 'ceil(', 'pow(', 'ESCX_EcmaMathMin(', 'ESCX_EcmaMathMax(')):
+            math_helpers += '#include <math.h>\n'
+        if 'ESCX_EcmaMathMin(' in source_text:
+            math_helpers += 'static double ESCX_EcmaMathMin(double a,double b) { if(a!=a || b!=b) return sqrt(-1.0); return a<b?a:b; }\n'
+        if 'ESCX_EcmaMathMax(' in source_text:
+            math_helpers += 'static double ESCX_EcmaMathMax(double a,double b) { if(a!=a || b!=b) return sqrt(-1.0); return a>b?a:b; }\n'
+        if 'ESCX_EcmaDateNow(' in source_text:
+            math_helpers += '#include <time.h>\nstatic double ESCX_EcmaDateNow(void) { time_t t=time((time_t*)0); return t==(time_t)-1 ? -1.0 : ((double)t)*1000.0; }\n'
+        source_text=source_text[:include_end]+math_helpers+''.join(literal_source)+source_text[include_end:]
         from ..c_format import format_generated_c
         source_text=format_generated_c(source_text)
         (output/(safe+'_machine.c')).write_text(source_text,encoding='ascii')
