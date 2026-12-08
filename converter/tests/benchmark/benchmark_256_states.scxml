@@ -1,7 +1,13 @@
 <?xml version='1.0' encoding='utf-8'?>
-<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" initial="state_1" name="benchmark_256_states" datamodel="null">
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" name="benchmark_256_states_timed" initial="state_1" datamodel="ecmascript">
+  <datamodel>
+    <data id="start_ms" expr="0" />
+    <data id="end_ms" expr="0" />
+    <data id="elapsed_ms" expr="0" />
+  </datamodel>
   <state id="state_1">
     <onentry>
+      <assign location="start_ms" expr="Date.now()" />
       <raise event="event_1" />
     </onentry>
     <transition event="event_1" target="state_2" />
@@ -1531,6 +1537,12 @@
     <transition event="event_255" target="state_256" />
   </state>
   <state id="state_256">
+    <onentry>
+      <assign location="end_ms" expr="Date.now()" />
+      <assign location="elapsed_ms" expr="end_ms - start_ms" />
+      <log label="Benchmark elapsed milliseconds" expr="elapsed_ms" />
+      <log label="Benchmark transitions" expr="255" />
+    </onentry>
     <transition event="start_over" target="state_1" />
   </state>
 </scxml>
