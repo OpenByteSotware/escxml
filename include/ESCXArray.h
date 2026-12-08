@@ -47,6 +47,12 @@ static ESCX_Value ESCX_ArrayPop(ESCX_Array *a) {
     if(a->length==0U) return ESCX_ValueUndefined();
     --a->length; v=a->elements[a->length]; a->elements[a->length]=ESCX_ValueUndefined(); return v;
 }
+/* Checked numeric index: no wraparound or silent truncation. */
+static ESCX_BOOL_T ESCX_ArraySetNumber(ESCX_Array *a, double index, ESCX_Value value) {
+    if (!(index >= 0.0 && index < (double)ESCX_ARRAY_CAPACITY)) return ESCX_FALSE;
+    if (index != (double)((ESCX_UINT16_T)index)) return ESCX_FALSE;
+    return ESCX_ArraySet(a, (ESCX_UINT16_T)index, value);
+}
 static ESCX_Value ESCX_ArrayAt(const ESCX_Array *a, double index) {
  ESCX_Value v;
  if(index<0.0 || index>=((double)a->length) || index!=floor(index)) return ESCX_ValueUndefined();

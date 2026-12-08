@@ -1,3 +1,4 @@
+import re
 import ast
 from pathlib import Path
 import json
@@ -663,6 +664,14 @@ class CBackend(Backend):
             for node in nodes:
                 if node.kind == 'raise' and node.attributes.get('event') in events:
                     lines.append(indent+'r=(int)ESCX_StateMachineRaiseInternal(m,(ESCX_BYTE_T)%dU,(void*)0); if(r!=(int)ESCX_STATUS_PROCESSED)return r;\n'%events[node.attributes['event']])
+                elif node.kind == 'assign' and re.fullmatch(r'[A-Za-z_$][A-Za-z0-9_$]*\[[^]\n]+\]',node.attributes.get('location','')):
+                    location=node.attributes['location']; array_name,index_expr=location.split('[',1); index_expr=index_expr[:-1]
+                    if array_name not in array_literals: raise ValueError('ESCX_ARRAY_ASSIGN: target must be a declared array literal')
+                    index_c=try_expression_c(index_expr); value_c=try_expression_c(node.attributes.get('expr',''))
+                    if index_c is None or value_c is None: raise ValueError('ESCX_ARRAY_ASSIGN: index and value must be native numeric expressions')
+                    array_id=data_index[array_name]
+                    lines.append(indent+'if(m->instance==(void*)0)return (int)ESCX_STATUS_CALLBACK_FAILED; ctx=(%s_Context*)m->instance;\n'%safe)
+                    lines.append(indent+'if(!ESCX_ArraySetNumber(&ctx->arrays[%dU],%s,ESCX_ValueNumber(%s)))return (int)ESCX_STATUS_CALLBACK_FAILED;\n'%(array_id,index_c,value_c))
                 elif node.kind in ('assign','log'):
                     lines.append(callback_line(node,indent))
                 elif node.kind == '__script_group': lines.extend(emit_nodes(node.children,indent))

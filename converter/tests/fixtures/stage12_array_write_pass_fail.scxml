@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" datamodel="ecmascript" initial="check" name="stage12_array_write">
+ <datamodel><data id="xs" expr="[2,4,6]"/></datamodel>
+ <state id="check"><onentry><assign location="xs[1]" expr="9"/><assign location="xs[3]" expr="12"/></onentry>
+  <transition cond="xs.length == 4 &amp;&amp; xs[0] == 2 &amp;&amp; xs[1] == 9 &amp;&amp; xs[3] == 12" target="pass"/>
+  <transition target="fail"/>
+ </state><final id="pass"/><final id="fail"/>
+</scxml>
