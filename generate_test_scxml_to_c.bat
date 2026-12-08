@@ -272,6 +272,8 @@ python converter\escxmlc.py converter\tests\fixtures\stage11_array_pass_fail.scx
 
 python converter\escxmlc.py converter\tests\fixtures\stage12_array_write_pass_fail.scxml --backend c --output generated --name array_write_pass --explicit-final pass
 
+python converter\escxmlc.py converter\tests\fixtures\stage13_foreach_pass_fail.scxml --backend c --output generated --name foreach_construct_pass --explicit-final pass
+
 
 
 REM python converter\escxmlc.py --backend c --output generated --name --explicit-final pass

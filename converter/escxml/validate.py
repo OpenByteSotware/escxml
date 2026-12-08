@@ -34,7 +34,7 @@ def validate(machine):
         for block in [state.onentry, state.onexit] + [t.executable for t in state.transitions] + ([state.initial_transition.transition.executable] if state.initial_transition else []):
             def check_nodes(nodes):
                 for node in nodes:
-                    if node.kind in ("foreach", "script"):
+                    if node.kind == "script":
                         diagnostics.append(Diagnostic("ESCX1094", "unsupported executable '%s': semantics would be discarded" % node.kind, node.location))
                     if node.kind == "assign" and node.attributes.get("location") in ("_sessionid", "_name", "_event", "_ioprocessors"):
                         diagnostics.append(Diagnostic("ESCX2394", "system variable '%s' is read-only" % node.attributes.get("location"), node.location))
