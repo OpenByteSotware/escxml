@@ -254,5 +254,10 @@ python converter\escxmlc.py converter\tests\fixtures\stage4_numeric_extensions.s
 python converter\escxmlc.py converter\tests\fixtures\stage5_hyperbolic_pass_fail.scxml --backend c --output generated --name math_hyperbolic_pass --explicit-final pass
 
 python converter\escxmlc.py converter\tests\fixtures\stage6_inverse_hyperbolic_pass_fail.scxml --backend c --output generated --name math_inverse_hyper_pass --explicit-final pass
-REM python converter\escxmlc.py --backend c --output generated --name --explicit-final pass
 
+python converter\escxmlc.py converter\tests\fixtures\math_loge_pass_fail.scxml --backend c --output generated --name math_loge_pass --explicit-final pass
+
+
+
+
+REM python converter\escxmlc.py --backend c --output generated --name --explicit-final pass

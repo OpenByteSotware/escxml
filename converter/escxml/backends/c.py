@@ -128,14 +128,14 @@ class CBackend(Backend):
                         if owner=='Date' and method=='now' and not node.args and not node.keywords:
                             if not ecma: raise ValueError('ESCX3001: Date.now requires ECMAScript datamodel')
                             return 'ESCX_EcmaDateNow()'
-                        funcs={'abs':'fabs','floor':'floor','ceil':'ceil','sqrt':'sqrt','pow':'pow','trunc':'trunc','min':'min','max':'max','round':'round','sign':'sign','cbrt':'cbrt','exp':'exp','log':'log','sin':'sin','cos':'cos','tan':'tan','asin':'asin','acos':'acos','atan':'atan','atan2':'atan2','log2':'log2','log10':'log10','hypot':'hypot','sinh':'sinh','cosh':'cosh','tanh':'tanh','asinh':'asinh','acosh':'acosh','atanh':'atanh'}
+                        funcs={'abs':'fabs','floor':'floor','ceil':'ceil','sqrt':'sqrt','pow':'pow','trunc':'trunc','min':'min','max':'max','round':'round','sign':'sign','cbrt':'cbrt','exp':'exp','log':'log','sin':'sin','cos':'cos','tan':'tan','asin':'asin','acos':'acos','atan':'atan','atan2':'atan2','log2':'log2','log10':'log10','hypot':'hypot','sinh':'sinh','cosh':'cosh','tanh':'tanh','asinh':'asinh','acosh':'acosh','atanh':'atanh','expm1':'expm1','log1p':'log1p'}
                         if owner=='Math' and method in funcs:
                             if not ecma: raise ValueError('ESCX3001: Math requires ECMAScript datamodel')
                             arity = 2 if method in ('pow', 'min', 'max', 'atan2', 'hypot') else 1
                             if len(node.args) != arity or node.keywords:
                                 raise ValueError('ESCX3002: Math.%s requires %d argument(s)' % (method, arity))
                             args=[emit(arg) for arg in node.args]
-                            if method in ('asinh','acosh','atanh'): return 'ESCX_EcmaMath%s(%s)' % (method.title(), args[0])
+                            if method in ('asinh','acosh','atanh','expm1','log1p'): return 'ESCX_EcmaMath%s(%s)' % (method.title(), args[0])
                             if method in ('log2','log10'): return 'ESCX_EcmaMath%s(%s)' % (method.title(), args[0])
                             if method=='hypot': return 'ESCX_EcmaMathHypot(%s,%s)' % (args[0],args[1])
                             if method=='trunc': return '((' + args[0] + ') < 0.0 ? ceil(' + args[0] + ') : floor(' + args[0] + '))'
@@ -932,8 +932,12 @@ set_target_properties(%s PROPERTIES C_STANDARD 90 C_STANDARD_REQUIRED YES C_EXTE
         # C90: never emit constant division by zero (MSVC C2124).
         # Emit only referenced helpers to avoid unused-function diagnostics.
         math_helpers=''
-        if any(token in source_text for token in ('fabs(', 'sqrt(', 'floor(', 'ceil(', 'pow(', 'ESCX_EcmaMathMin(', 'ESCX_EcmaMathMax(', 'ESCX_EcmaMathLog2(', 'ESCX_EcmaMathLog10(', 'ESCX_EcmaMathHypot(')):
+        if any(token in source_text for token in ('fabs(', 'sqrt(', 'floor(', 'ceil(', 'pow(', 'ESCX_EcmaMathMin(', 'ESCX_EcmaMathMax(', 'ESCX_EcmaMathLog2(', 'ESCX_EcmaMathLog10(', 'ESCX_EcmaMathHypot(', 'ESCX_EcmaMathExpm1(', 'ESCX_EcmaMathLog1P(')):
             math_helpers += '#include <math.h>\n'
+        if 'ESCX_EcmaMathExpm1(' in source_text:
+            math_helpers += 'static double ESCX_EcmaMathExpm1(double x) { double t,term,sum; int n; if(x!=x || x==0.0) return x; if(fabs(x)>=1.0e-4) return exp(x)-1.0; term=x; sum=x; for(n=2;n<=7;++n) { term*=x/(double)n; sum+=term; } return sum; }\n'
+        if 'ESCX_EcmaMathLog1P(' in source_text:
+            math_helpers += 'static double ESCX_EcmaMathLog1P(double x) { double term,sum; int n; if(x!=x || x==0.0) return x; if(x<=-1.0) return x==-1.0 ? -HUGE_VAL : (HUGE_VAL-HUGE_VAL); if(fabs(x)>=1.0e-4) return log(1.0+x); term=x; sum=x; for(n=2;n<=8;++n) { term*= -x; sum+=term/(double)n; } return sum; }\n'
         if 'ESCX_EcmaMathAsinh(' in source_text:
             math_helpers += 'static double ESCX_EcmaMathAsinh(double x) { if(x!=x || x==0.0) return x; if(x>1.0e154 || x< -1.0e154) return (x<0.0?-1.0:1.0)*(log(fabs(x))+0.6931471805599453); return x<0.0 ? -log(-x+sqrt(x*x+1.0)) : log(x+sqrt(x*x+1.0)); }\n'
         if 'ESCX_EcmaMathAcosh(' in source_text:

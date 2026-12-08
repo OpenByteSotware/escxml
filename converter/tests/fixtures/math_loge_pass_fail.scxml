@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" datamodel="ecmascript" initial="check" name="stage7_expm1_log1p_pass_fail">
+  <datamodel>
+    <data id="a" expr="0"/><data id="b" expr="0"/><data id="c" expr="0"/><data id="d" expr="0"/>
+    <data id="e" expr="0"/><data id="f" expr="0"/>
+  </datamodel>
+  <state id="check">
+    <onentry>
+      <assign location="a" expr="Math.expm1(0)"/>
+      <assign location="b" expr="Math.expm1(1)"/>
+      <assign location="c" expr="Math.log1p(0)"/>
+      <assign location="d" expr="Math.log1p(1)"/>
+      <assign location="e" expr="Math.expm1(0.00000001)"/>
+      <assign location="f" expr="Math.log1p(0.00000001)"/>
+    </onentry>
+    <transition cond="a == 0 &amp;&amp; b &gt; 1.71828 &amp;&amp; b &lt; 1.71829 &amp;&amp; c == 0 &amp;&amp; d &gt; 0.69314 &amp;&amp; d &lt; 0.69315 &amp;&amp; e &gt; 0.00000001 &amp;&amp; e &lt; 0.000000010000001 &amp;&amp; f &gt; 0.000000009999999 &amp;&amp; f &lt; 0.00000001" target="pass"/>
+    <transition target="fail"/>
+  </state>
+  <final id="pass"/><final id="fail"/>
+</scxml>
