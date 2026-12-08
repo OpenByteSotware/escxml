@@ -128,10 +128,10 @@ class CBackend(Backend):
                         if owner=='Date' and method=='now' and not node.args and not node.keywords:
                             if not ecma: raise ValueError('ESCX3001: Date.now requires ECMAScript datamodel')
                             return 'ESCX_EcmaDateNow()'
-                        funcs={'abs':'fabs','floor':'floor','ceil':'ceil','sqrt':'sqrt','pow':'pow','trunc':'trunc','min':'min','max':'max','round':'round','sign':'sign','cbrt':'cbrt'}
+                        funcs={'abs':'fabs','floor':'floor','ceil':'ceil','sqrt':'sqrt','pow':'pow','trunc':'trunc','min':'min','max':'max','round':'round','sign':'sign','cbrt':'cbrt','exp':'exp','log':'log','sin':'sin','cos':'cos','tan':'tan','asin':'asin','acos':'acos','atan':'atan','atan2':'atan2'}
                         if owner=='Math' and method in funcs:
                             if not ecma: raise ValueError('ESCX3001: Math requires ECMAScript datamodel')
-                            arity = 2 if method in ('pow', 'min', 'max') else 1
+                            arity = 2 if method in ('pow', 'min', 'max', 'atan2') else 1
                             if len(node.args) != arity or node.keywords:
                                 raise ValueError('ESCX3002: Math.%s requires %d argument(s)' % (method, arity))
                             args=[emit(arg) for arg in node.args]

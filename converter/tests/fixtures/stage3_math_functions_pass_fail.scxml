@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" datamodel="ecmascript" initial="check">
+  <datamodel><data id="a" expr="0"/><data id="b" expr="0"/><data id="c" expr="0"/><data id="d" expr="0"/><data id="e" expr="0"/><data id="f" expr="0"/><data id="g" expr="0"/><data id="h" expr="0"/><data id="i" expr="0"/></datamodel>
+  <state id="check">
+    <onentry>
+      <assign location="a" expr="Math.log(Math.E)"/>
+      <assign location="b" expr="Math.exp(0)"/>
+      <assign location="c" expr="Math.sin(0)"/>
+      <assign location="d" expr="Math.cos(0)"/>
+      <assign location="e" expr="Math.tan(0)"/>
+      <assign location="f" expr="Math.asin(0)"/>
+      <assign location="g" expr="Math.acos(1)"/>
+      <assign location="h" expr="Math.atan(0)"/>
+      <assign location="i" expr="Math.atan2(1,1)"/>
+    </onentry>
+    <transition cond="a &gt; 0.999999 &amp;&amp; a &lt; 1.000001 &amp;&amp; b == 1 &amp;&amp; c == 0 &amp;&amp; d == 1 &amp;&amp; e == 0 &amp;&amp; f == 0 &amp;&amp; g == 0 &amp;&amp; h == 0 &amp;&amp; i &gt; 0.785398 &amp;&amp; i &lt; 0.785399" target="pass"/>
+    <transition target="fail"/>
+  </state>
+  <final id="pass"/><final id="fail"/>
+</scxml>
