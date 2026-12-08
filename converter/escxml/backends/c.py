@@ -128,7 +128,7 @@ class CBackend(Backend):
                         if owner=='Date' and method=='now' and not node.args and not node.keywords:
                             if not ecma: raise ValueError('ESCX3001: Date.now requires ECMAScript datamodel')
                             return 'ESCX_EcmaDateNow()'
-                        funcs={'abs':'fabs','floor':'floor','ceil':'ceil','sqrt':'sqrt','pow':'pow','trunc':'trunc','min':'min','max':'max','round':'round','sign':'sign','cbrt':'cbrt','exp':'exp','log':'log','sin':'sin','cos':'cos','tan':'tan','asin':'asin','acos':'acos','atan':'atan','atan2':'atan2','log2':'log2','log10':'log10','hypot':'hypot'}
+                        funcs={'abs':'fabs','floor':'floor','ceil':'ceil','sqrt':'sqrt','pow':'pow','trunc':'trunc','min':'min','max':'max','round':'round','sign':'sign','cbrt':'cbrt','exp':'exp','log':'log','sin':'sin','cos':'cos','tan':'tan','asin':'asin','acos':'acos','atan':'atan','atan2':'atan2','log2':'log2','log10':'log10','hypot':'hypot','sinh':'sinh','cosh':'cosh','tanh':'tanh'}
                         if owner=='Math' and method in funcs:
                             if not ecma: raise ValueError('ESCX3001: Math requires ECMAScript datamodel')
                             arity = 2 if method in ('pow', 'min', 'max', 'atan2', 'hypot') else 1
