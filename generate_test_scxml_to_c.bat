@@ -239,6 +239,7 @@ python converter\escxmlc.py converter\tests\fixtures\stage149_test422_parent.scx
 
 python converter\escxmlc.py converter\tests\fixtures\stage_ecma_numeric_math_time.scxml --backend c --output generated --name ecma_math_time --explicit-final pass
 
+python converter\escxmlc.py converter\tests\fixtures\numeric_round_edges.scxml --backend c --output generated --name numeric_round_edges --explicit-final pass
 
 
 REM python converter\escxmlc.py --backend c --output generated --name --explicit-final pass

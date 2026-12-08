@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" datamodel="ecmascript" initial="check" name="stage1_numeric_round_edges">
+  <datamodel>
+    <data id="a" expr="0"/>
+    <data id="b" expr="0"/>
+    <data id="c" expr="0"/>
+    <data id="d" expr="0"/>
+  </datamodel>
+  <state id="check">
+    <onentry>
+      <assign location="a" expr="Math.round(-1.5)"/>
+      <assign location="b" expr="Math.round(-2.5)"/>
+      <assign location="c" expr="Math.round(2.5)"/>
+      <assign location="d" expr="Math.round(-0.25)"/>
+    </onentry>
+    <transition cond="a == -1 &amp;&amp; b == -2 &amp;&amp; c == 3 &amp;&amp; d == 0" target="pass"/>
+    <transition target="fail"/>
+  </state>
+  <final id="pass"/>
+  <final id="fail"/>
+</scxml>

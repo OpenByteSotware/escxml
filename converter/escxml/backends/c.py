@@ -121,15 +121,18 @@ class CBackend(Backend):
                 if isinstance(node,ast.Call):
                     if isinstance(node.func,ast.Attribute) and isinstance(node.func.value,ast.Name):
                         owner=node.func.value.id; method=node.func.attr
-                        if owner=='Date' and method=='now' and not node.args:
+                        if owner=='Date' and method=='now' and not node.args and not node.keywords:
                             if not ecma: raise ValueError('ESCX3001: Date.now requires ECMAScript datamodel')
                             return 'ESCX_EcmaDateNow()'
                         funcs={'abs':'fabs','floor':'floor','ceil':'ceil','sqrt':'sqrt','pow':'pow','trunc':'trunc','min':'min','max':'max','round':'round'}
                         if owner=='Math' and method in funcs:
                             if not ecma: raise ValueError('ESCX3001: Math requires ECMAScript datamodel')
+                            arity = 2 if method in ('pow', 'min', 'max') else 1
+                            if len(node.args) != arity or node.keywords:
+                                raise ValueError('ESCX3002: Math.%s requires %d argument(s)' % (method, arity))
                             args=[emit(arg) for arg in node.args]
                             if method=='trunc': return '((' + args[0] + ') < 0.0 ? ceil(' + args[0] + ') : floor(' + args[0] + '))'
-                            if method=='round': return 'floor((' + args[0] + ') + 0.5)'
+                            if method=='round': return 'ESCX_EcmaMathRound(%s)' % args[0]
                             if method in ('min','max'): return 'ESCX_EcmaMath%s(%s,%s)'%(method.title(),args[0],args[1])
                             return '%s(%s)'%(funcs[method],','.join(args))
                     if isinstance(node.func,ast.Name) and node.func.id.startswith('ESCX_EXTV_'):
@@ -922,6 +925,8 @@ set_target_properties(%s PROPERTIES C_STANDARD 90 C_STANDARD_REQUIRED YES C_EXTE
         math_helpers=''
         if any(token in source_text for token in ('fabs(', 'sqrt(', 'floor(', 'ceil(', 'pow(', 'ESCX_EcmaMathMin(', 'ESCX_EcmaMathMax(')):
             math_helpers += '#include <math.h>\n'
+        if 'ESCX_EcmaMathRound(' in source_text:
+            math_helpers += 'static double ESCX_EcmaMathRound(double x) { if(x!=x || x==0.0) return x; if(x>=-0.5 && x<0.0) return -0.0; return floor(x+0.5); }\n'
         if 'ESCX_EcmaMathMin(' in source_text:
             math_helpers += 'static double ESCX_EcmaMathMin(double a,double b) { if(a!=a || b!=b) return sqrt(-1.0); return a<b?a:b; }\n'
         if 'ESCX_EcmaMathMax(' in source_text:
