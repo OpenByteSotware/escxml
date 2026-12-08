@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" datamodel="ecmascript" initial="check" name="numeric_sign">
+<datamodel><data id="v0" expr="0"/><data id="v1" expr="0"/><data id="v2" expr="0"/><data id="v3" expr="0"/></datamodel>
+<state id="check"><onentry><assign location="v0" expr="Math.sign(-9)"/><assign location="v1" expr="Math.sign(0)"/><assign location="v2" expr="Math.sign(7)"/><assign location="v3" expr="Math.sign(-0.0)"/></onentry><transition cond="v0 &gt; -1.00001 &amp;&amp; v0 &lt; -0.99999 &amp;&amp; v1 &gt; -1e-05 &amp;&amp; v1 &lt; 1e-05 &amp;&amp; v2 &gt; 0.99999 &amp;&amp; v2 &lt; 1.00001 &amp;&amp; v3 &gt; -1e-05 &amp;&amp; v3 &lt; 1e-05" target="pass"/><transition target="fail"/></state>
+<final id="pass"/><final id="fail"/>
+</scxml>

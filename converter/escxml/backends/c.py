@@ -124,7 +124,7 @@ class CBackend(Backend):
                         if owner=='Date' and method=='now' and not node.args and not node.keywords:
                             if not ecma: raise ValueError('ESCX3001: Date.now requires ECMAScript datamodel')
                             return 'ESCX_EcmaDateNow()'
-                        funcs={'abs':'fabs','floor':'floor','ceil':'ceil','sqrt':'sqrt','pow':'pow','trunc':'trunc','min':'min','max':'max','round':'round'}
+                        funcs={'abs':'fabs','floor':'floor','ceil':'ceil','sqrt':'sqrt','pow':'pow','trunc':'trunc','min':'min','max':'max','round':'round','sign':'sign','cbrt':'cbrt'}
                         if owner=='Math' and method in funcs:
                             if not ecma: raise ValueError('ESCX3001: Math requires ECMAScript datamodel')
                             arity = 2 if method in ('pow', 'min', 'max') else 1
@@ -132,6 +132,8 @@ class CBackend(Backend):
                                 raise ValueError('ESCX3002: Math.%s requires %d argument(s)' % (method, arity))
                             args=[emit(arg) for arg in node.args]
                             if method=='trunc': return '((' + args[0] + ') < 0.0 ? ceil(' + args[0] + ') : floor(' + args[0] + '))'
+                            if method=='sign': return 'ESCX_EcmaMathSign(%s)' % args[0]
+                            if method=='cbrt': return 'ESCX_EcmaMathCbrt(%s)' % args[0]
                             if method=='round': return 'ESCX_EcmaMathRound(%s)' % args[0]
                             if method in ('min','max'): return 'ESCX_EcmaMath%s(%s,%s)'%(method.title(),args[0],args[1])
                             return '%s(%s)'%(funcs[method],','.join(args))
@@ -925,6 +927,10 @@ set_target_properties(%s PROPERTIES C_STANDARD 90 C_STANDARD_REQUIRED YES C_EXTE
         math_helpers=''
         if any(token in source_text for token in ('fabs(', 'sqrt(', 'floor(', 'ceil(', 'pow(', 'ESCX_EcmaMathMin(', 'ESCX_EcmaMathMax(')):
             math_helpers += '#include <math.h>\n'
+        if 'ESCX_EcmaMathSign(' in source_text:
+            math_helpers += 'static double ESCX_EcmaMathSign(double x) { if(x!=x || x==0.0) return x; return x<0.0 ? -1.0 : 1.0; }\n'
+        if 'ESCX_EcmaMathCbrt(' in source_text:
+            math_helpers += 'static double ESCX_EcmaMathCbrt(double x) { if(x!=x || x==0.0) return x; return x<0.0 ? -pow(-x,1.0/3.0) : pow(x,1.0/3.0); }\n'
         if 'ESCX_EcmaMathRound(' in source_text:
             math_helpers += 'static double ESCX_EcmaMathRound(double x) { if(x!=x || x==0.0) return x; if(x>=-0.5 && x<0.0) return -0.0; return floor(x+0.5); }\n'
         if 'ESCX_EcmaMathMin(' in source_text:

@@ -241,6 +241,9 @@ python converter\escxmlc.py converter\tests\fixtures\stage_ecma_numeric_math_tim
 
 python converter\escxmlc.py converter\tests\fixtures\numeric_round_edges.scxml --backend c --output generated --name numeric_round_edges --explicit-final pass
 
+python converter\escxmlc.py converter\tests\fixtures\stage_numeric_sign_pass_fail.scxml --backend c --output generated --name numeric_sign_pass --explicit-final pass
+
+python converter\escxmlc.py converter\tests\fixtures\stage_numeric_cbrt_pass_fail.scxml --backend c --output generated --name numeric_cbrt_pass --explicit-final pass
 
 REM python converter\escxmlc.py --backend c --output generated --name --explicit-final pass
 

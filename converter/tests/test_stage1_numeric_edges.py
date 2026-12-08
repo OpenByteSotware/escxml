@@ -20,8 +20,12 @@ class NumericEdges(unittest.TestCase):
         self.assertIn('ESCX_EcmaMathRound(', text)
         self.assertIn('return -0.0;', text)
 
+    def test_sign_and_cbrt_lowering(self):
+        self.assertIn('ESCX_EcmaMathSign(', self.emit('Math.sign(-4)'))
+        self.assertIn('ESCX_EcmaMathCbrt(', self.emit('Math.cbrt(-8)'))
+
     def test_wrong_arity_rejected(self):
-        for expression in ('Math.pow(2)', 'Math.round(1,2)', 'Math.min(1)', 'Math.abs()', 'Math.sqrt(1,2)'):
+        for expression in ('Math.pow(2)', 'Math.round(1,2)', 'Math.min(1)', 'Math.abs()', 'Math.sqrt(1,2)', 'Math.sign()', 'Math.cbrt(1,2)'):
             with self.subTest(expression=expression):
                 with self.assertRaises(ValueError):
                     self.emit(expression)
