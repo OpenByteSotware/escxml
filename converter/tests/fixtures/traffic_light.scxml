@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<scxml xmlns="http://www.w3.org/2005/07/scxml"
+       version="1.0"
+       name="TrafficLight"
+       datamodel="null"
+       initial="Red">
+  <state id="Red">
+    <onentry>
+      <send event="timeout.red" delay="5s" id="redTimer"/>
+    </onentry>
+    <onexit>
+      <cancel sendid="redTimer"/>
+    </onexit>
+    <transition event="timeout.red" target="Green"/>
+  </state>
+  <state id="Green">
+    <onentry>
+      <send event="timeout.green" delay="5s" id="greenTimer"/>
+    </onentry>
+    <onexit>
+      <cancel sendid="greenTimer"/>
+    </onexit>
+    <transition event="timeout.green" target="Yellow"/>
+  </state>
+  <state id="Yellow">
+    <onentry>
+      <send event="timeout.yellow" delay="5s" id="yellowTimer"/>
+    </onentry>
+    <onexit>
+      <cancel sendid="yellowTimer"/>
+    </onexit>
+    <transition event="timeout.yellow" target="Red"/>
+  </state>
+</scxml>

@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<scxml xmlns="http://www.w3.org/2005/07/scxml"
+       version="1.0"
+       name="MotorEngine"
+       datamodel="ecmascript"
+       initial="engine_off">
+
+  <!-- Speed represents throttle demand, not physical engine RPM. -->
+  <datamodel>
+    <data id="speed" expr="0"/>
+  </datamodel>
+
+  <state id="engine_off">
+    <onentry>
+      <assign location="speed" expr="0"/>
+    </onentry>
+    <transition event="start_engine" target="engine_starting"/>
+  </state>
+
+  <state id="engine_starting">
+    <!-- Simulated starter delay. -->
+    <onentry>
+      <send event="starter_complete" delay="2s" id="starterTimer"/>
+    </onentry>
+    <onexit>
+      <cancel sendid="starterTimer"/>
+    </onexit>
+    <transition event="starter_complete" target="engine_idle"/>
+    <transition event="stop_engine" target="engine_off"/>
+  </state>
+
+  <state id="engine_idle">
+    <onentry>
+      <assign location="speed" expr="0"/>
+    </onentry>
+    <transition event="increase_speed" target="engine_running">
+      <assign location="speed" expr="speed + 1"/>
+    </transition>
+    <transition event="stop_engine" target="engine_off"/>
+  </state>
+
+  <state id="engine_running">
+    <!-- Internal transitions stay in this state without re-entering it. -->
+    <transition event="increase_speed" cond="speed &lt; 10">
+      <assign location="speed" expr="speed + 1"/>
+    </transition>
+    <transition event="decrease_speed" cond="speed &gt; 1">
+      <assign location="speed" expr="speed - 1"/>
+    </transition>
+    <transition event="decrease_speed" cond="speed == 1" target="engine_idle">
+      <assign location="speed" expr="speed - 1"/>
+    </transition>
+    <transition event="stop_engine" target="engine_off"/>
+  </state>
+</scxml>
