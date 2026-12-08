@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" datamodel="ecmascript" initial="check">
+<datamodel><data id="a" expr="0"/><data id="b" expr="0"/><data id="c" expr="0"/></datamodel>
+<state id="check"><onentry><assign location="a" expr="Math.log2(8)"/><assign location="b" expr="Math.log10(100)"/><assign location="c" expr="Math.hypot(3,4)"/></onentry>
+<transition cond="a &gt; 2.9999 &amp;&amp; a &lt; 3.0001 &amp;&amp; b &gt; 1.9999 &amp;&amp; b &lt; 2.0001 &amp;&amp; c &gt; 4.9999 &amp;&amp; c &lt; 5.0001" target="pass"/><transition target="fail"/></state>
+<final id="pass"/><final id="fail"/></scxml>

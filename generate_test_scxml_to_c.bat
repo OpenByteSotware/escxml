@@ -249,6 +249,7 @@ python converter\escxmlc.py converter\tests\fixtures\math_constants_pass_fail.sc
 
 python converter\escxmlc.py converter\tests\fixtures\stage3_math_functions_pass_fail.scxml --backend c --output generated --name math_function_pass --explicit-final pass
 
+python converter\escxmlc.py converter\tests\fixtures\stage4_numeric_extensions.scxml --backend c --output generated --name numeric_extensions_pass --explicit-final pass
 
 REM python converter\escxmlc.py --backend c --output generated --name --explicit-final pass
 

@@ -128,13 +128,15 @@ class CBackend(Backend):
                         if owner=='Date' and method=='now' and not node.args and not node.keywords:
                             if not ecma: raise ValueError('ESCX3001: Date.now requires ECMAScript datamodel')
                             return 'ESCX_EcmaDateNow()'
-                        funcs={'abs':'fabs','floor':'floor','ceil':'ceil','sqrt':'sqrt','pow':'pow','trunc':'trunc','min':'min','max':'max','round':'round','sign':'sign','cbrt':'cbrt','exp':'exp','log':'log','sin':'sin','cos':'cos','tan':'tan','asin':'asin','acos':'acos','atan':'atan','atan2':'atan2'}
+                        funcs={'abs':'fabs','floor':'floor','ceil':'ceil','sqrt':'sqrt','pow':'pow','trunc':'trunc','min':'min','max':'max','round':'round','sign':'sign','cbrt':'cbrt','exp':'exp','log':'log','sin':'sin','cos':'cos','tan':'tan','asin':'asin','acos':'acos','atan':'atan','atan2':'atan2','log2':'log2','log10':'log10','hypot':'hypot'}
                         if owner=='Math' and method in funcs:
                             if not ecma: raise ValueError('ESCX3001: Math requires ECMAScript datamodel')
-                            arity = 2 if method in ('pow', 'min', 'max', 'atan2') else 1
+                            arity = 2 if method in ('pow', 'min', 'max', 'atan2', 'hypot') else 1
                             if len(node.args) != arity or node.keywords:
                                 raise ValueError('ESCX3002: Math.%s requires %d argument(s)' % (method, arity))
                             args=[emit(arg) for arg in node.args]
+                            if method in ('log2','log10'): return 'ESCX_EcmaMath%s(%s)' % (method.title(), args[0])
+                            if method=='hypot': return 'ESCX_EcmaMathHypot(%s,%s)' % (args[0],args[1])
                             if method=='trunc': return '((' + args[0] + ') < 0.0 ? ceil(' + args[0] + ') : floor(' + args[0] + '))'
                             if method=='sign': return 'ESCX_EcmaMathSign(%s)' % args[0]
                             if method=='cbrt': return 'ESCX_EcmaMathCbrt(%s)' % args[0]
@@ -929,8 +931,14 @@ set_target_properties(%s PROPERTIES C_STANDARD 90 C_STANDARD_REQUIRED YES C_EXTE
         # C90: never emit constant division by zero (MSVC C2124).
         # Emit only referenced helpers to avoid unused-function diagnostics.
         math_helpers=''
-        if any(token in source_text for token in ('fabs(', 'sqrt(', 'floor(', 'ceil(', 'pow(', 'ESCX_EcmaMathMin(', 'ESCX_EcmaMathMax(')):
+        if any(token in source_text for token in ('fabs(', 'sqrt(', 'floor(', 'ceil(', 'pow(', 'ESCX_EcmaMathMin(', 'ESCX_EcmaMathMax(', 'ESCX_EcmaMathLog2(', 'ESCX_EcmaMathLog10(', 'ESCX_EcmaMathHypot(')):
             math_helpers += '#include <math.h>\n'
+        if 'ESCX_EcmaMathLog2(' in source_text:
+            math_helpers += 'static double ESCX_EcmaMathLog2(double x) { return log(x)/0.693147180559945309417232121458176568; }\n'
+        if 'ESCX_EcmaMathLog10(' in source_text:
+            math_helpers += 'static double ESCX_EcmaMathLog10(double x) { return log10(x); }\n'
+        if 'ESCX_EcmaMathHypot(' in source_text:
+            math_helpers += 'static double ESCX_EcmaMathHypot(double x,double y) { double a=fabs(x),b=fabs(y),t; if(a<b) { t=a; a=b; b=t; } if(a==0.0) return b; if(a>1.0e308) return a; t=b/a; return a*sqrt(1.0+t*t); }\n'
         if 'ESCX_EcmaMathSign(' in source_text:
             math_helpers += 'static double ESCX_EcmaMathSign(double x) { if(x!=x || x==0.0) return x; return x<0.0 ? -1.0 : 1.0; }\n'
         if 'ESCX_EcmaMathCbrt(' in source_text:
