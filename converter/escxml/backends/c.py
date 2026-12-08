@@ -128,13 +128,14 @@ class CBackend(Backend):
                         if owner=='Date' and method=='now' and not node.args and not node.keywords:
                             if not ecma: raise ValueError('ESCX3001: Date.now requires ECMAScript datamodel')
                             return 'ESCX_EcmaDateNow()'
-                        funcs={'abs':'fabs','floor':'floor','ceil':'ceil','sqrt':'sqrt','pow':'pow','trunc':'trunc','min':'min','max':'max','round':'round','sign':'sign','cbrt':'cbrt','exp':'exp','log':'log','sin':'sin','cos':'cos','tan':'tan','asin':'asin','acos':'acos','atan':'atan','atan2':'atan2','log2':'log2','log10':'log10','hypot':'hypot','sinh':'sinh','cosh':'cosh','tanh':'tanh'}
+                        funcs={'abs':'fabs','floor':'floor','ceil':'ceil','sqrt':'sqrt','pow':'pow','trunc':'trunc','min':'min','max':'max','round':'round','sign':'sign','cbrt':'cbrt','exp':'exp','log':'log','sin':'sin','cos':'cos','tan':'tan','asin':'asin','acos':'acos','atan':'atan','atan2':'atan2','log2':'log2','log10':'log10','hypot':'hypot','sinh':'sinh','cosh':'cosh','tanh':'tanh','asinh':'asinh','acosh':'acosh','atanh':'atanh'}
                         if owner=='Math' and method in funcs:
                             if not ecma: raise ValueError('ESCX3001: Math requires ECMAScript datamodel')
                             arity = 2 if method in ('pow', 'min', 'max', 'atan2', 'hypot') else 1
                             if len(node.args) != arity or node.keywords:
                                 raise ValueError('ESCX3002: Math.%s requires %d argument(s)' % (method, arity))
                             args=[emit(arg) for arg in node.args]
+                            if method in ('asinh','acosh','atanh'): return 'ESCX_EcmaMath%s(%s)' % (method.title(), args[0])
                             if method in ('log2','log10'): return 'ESCX_EcmaMath%s(%s)' % (method.title(), args[0])
                             if method=='hypot': return 'ESCX_EcmaMathHypot(%s,%s)' % (args[0],args[1])
                             if method=='trunc': return '((' + args[0] + ') < 0.0 ? ceil(' + args[0] + ') : floor(' + args[0] + '))'
@@ -933,6 +934,12 @@ set_target_properties(%s PROPERTIES C_STANDARD 90 C_STANDARD_REQUIRED YES C_EXTE
         math_helpers=''
         if any(token in source_text for token in ('fabs(', 'sqrt(', 'floor(', 'ceil(', 'pow(', 'ESCX_EcmaMathMin(', 'ESCX_EcmaMathMax(', 'ESCX_EcmaMathLog2(', 'ESCX_EcmaMathLog10(', 'ESCX_EcmaMathHypot(')):
             math_helpers += '#include <math.h>\n'
+        if 'ESCX_EcmaMathAsinh(' in source_text:
+            math_helpers += 'static double ESCX_EcmaMathAsinh(double x) { if(x!=x || x==0.0) return x; if(x>1.0e154 || x< -1.0e154) return (x<0.0?-1.0:1.0)*(log(fabs(x))+0.6931471805599453); return x<0.0 ? -log(-x+sqrt(x*x+1.0)) : log(x+sqrt(x*x+1.0)); }\n'
+        if 'ESCX_EcmaMathAcosh(' in source_text:
+            math_helpers += 'static double ESCX_EcmaMathAcosh(double x) { if(x!=x) return x; if(x<1.0) return (HUGE_VAL-HUGE_VAL); if(x>1.0e154) return log(x)+0.6931471805599453; return log(x+sqrt(x-1.0)*sqrt(x+1.0)); }\n'
+        if 'ESCX_EcmaMathAtanh(' in source_text:
+            math_helpers += 'static double ESCX_EcmaMathAtanh(double x) { if(x!=x || x==0.0) return x; if(x<=-1.0 || x>=1.0) { if(x==-1.0) return -HUGE_VAL; if(x==1.0) return HUGE_VAL; return (HUGE_VAL-HUGE_VAL); } return 0.5*log((1.0+x)/(1.0-x)); }\n'
         if 'ESCX_EcmaMathLog2(' in source_text:
             math_helpers += 'static double ESCX_EcmaMathLog2(double x) { return log(x)/0.693147180559945309417232121458176568; }\n'
         if 'ESCX_EcmaMathLog10(' in source_text:

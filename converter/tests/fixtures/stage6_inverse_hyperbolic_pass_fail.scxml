@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" datamodel="ecmascript" initial="check" name="stage6_inverse_hyperbolic_pass_fail">
+  <datamodel>
+    <data id="a" expr="0"/>
+    <data id="b" expr="0"/>
+    <data id="c" expr="0"/>
+    <data id="d" expr="0"/>
+    <data id="e" expr="0"/>
+    <data id="f" expr="0"/>
+  </datamodel>
+  <state id="check">
+    <onentry>
+      <assign location="a" expr="Math.asinh(0)"/>
+      <assign location="b" expr="Math.asinh(1)"/>
+      <assign location="c" expr="Math.acosh(1)"/>
+      <assign location="d" expr="Math.acosh(2)"/>
+      <assign location="e" expr="Math.atanh(0)"/>
+      <assign location="f" expr="Math.atanh(0.5)"/>
+    </onentry>
+    <transition cond="a == 0 &amp;&amp; b &gt; 0.88137 &amp;&amp; b &lt; 0.88138 &amp;&amp; c == 0 &amp;&amp; d &gt; 1.31695 &amp;&amp; d &lt; 1.31696 &amp;&amp; e == 0 &amp;&amp; f &gt; 0.54930 &amp;&amp; f &lt; 0.54931" target="pass"/>
+    <transition target="fail"/>
+  </state>
+  <final id="pass"/>
+  <final id="fail"/>
+</scxml>
