@@ -137,6 +137,7 @@ class CBackend(Backend):
                             args=[emit(arg) for arg in node.args]
                             if method in ('asinh','acosh','atanh','expm1','log1p'): return 'ESCX_EcmaMath%s(%s)' % (method.title(), args[0])
                             if method in ('log2','log10'): return 'ESCX_EcmaMath%s(%s)' % (method.title(), args[0])
+                            if method=='pow': return 'ESCX_NumberPow(%s,%s)' % (args[0],args[1])
                             if method=='hypot': return 'ESCX_EcmaMathHypot(%s,%s)' % (args[0],args[1])
                             if method=='trunc': return '((' + args[0] + ') < 0.0 ? ceil(' + args[0] + ') : floor(' + args[0] + '))'
                             if method=='sign': return 'ESCX_EcmaMathSign(%s)' % args[0]

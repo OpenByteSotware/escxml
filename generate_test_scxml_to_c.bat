@@ -263,4 +263,8 @@ python converter\escxmlc.py converter\tests\fixtures\remainder_special_value_tes
 
 python converter\escxmlc.py converter\tests\fixtures\remainder_arithmetic_test.scxml --backend c --output generated --name remainder_arth_test_pass --explicit-final pass
 
+python converter\escxmlc.py converter\tests\fixtures\stage9_pow_pass_fail.scxml --backend c --output generated --name math_pow_pass_fail --explicit-final pass
+
+
+
 REM python converter\escxmlc.py --backend c --output generated --name --explicit-final pass

@@ -24,4 +24,18 @@ static double ESCX_NumberRemainder(double a, double b) {
  if (a==0.0 || b>DBL_MAX || b< -DBL_MAX) return a;
  return fmod(a,b);
 }
+/* ECMAScript exponentiation: unlike C pow, 1**Infinity and (-1)**Infinity
+   are NaN. Zero exponent wins even when the base is NaN. */
+static double ESCX_NumberPow(double a, double b) {
+ if (b==0.0) return 1.0;
+ if (b!=b) return ESCX_NumberNaN();
+ if (a!=a) return ESCX_NumberNaN();
+ if (b>DBL_MAX || b< -DBL_MAX) {
+  double magnitude=fabs(a);
+  if (magnitude==1.0) return ESCX_NumberNaN();
+  if (magnitude>1.0) return b>0.0 ? ESCX_NumberInfinity(0) : 0.0;
+  return b>0.0 ? 0.0 : ESCX_NumberInfinity(0);
+ }
+ return pow(a,b);
+}
 #endif
