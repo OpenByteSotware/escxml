@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" datamodel="ecmascript" initial="check" name="stage10_numeric_semantics_pass_fail">
+ <datamodel><data id="a" expr="0"/><data id="b" expr="0"/><data id="c" expr="0"/><data id="d" expr="0"/></datamodel>
+ <state id="check"><onentry>
+  <assign location="a" expr="Math.pow(-2, 0.5)"/>
+  <assign location="b" expr="Math.pow(-2, 3)"/>
+  <assign location="c" expr="Math.pow(0, -3)"/>
+  <assign location="d" expr="Math.pow(-0, 3)"/>
+ </onentry>
+ <transition cond="a != a &amp;&amp; b == -8 &amp;&amp; c > 1e300 &amp;&amp; d == 0" target="pass"/>
+ <transition target="fail"/>
+ </state><final id="pass"/><final id="fail"/>
+</scxml>
