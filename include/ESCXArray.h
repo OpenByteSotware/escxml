@@ -25,6 +25,32 @@ static ESCX_BOOL_T ESCX_ArraySetLength(ESCX_Array *a, ESCX_UINT16_T length) {
     a->length=length;
     return ESCX_TRUE;
 }
+/* Stage 20: copy [start,end) into independent fixed-capacity storage. */
+static ESCX_UINT16_T ESCX_ArraySliceBound(double value, ESCX_UINT16_T length) {
+    double n;
+    if(value != value) return 0U;
+    if(value >= (double)length) return length;
+    if(value <= -(double)length) return 0U;
+    n = value < 0.0 ? (double)length + value : value;
+    if(n < 0.0) n = 0.0;
+    return (ESCX_UINT16_T)n;
+}
+static ESCX_BOOL_T ESCX_ArraySlice(ESCX_Array *dst, const ESCX_Array *src,
+                                    double start, double end) {
+    ESCX_UINT16_T first, last, i, count;
+    ESCX_Array temp;
+    if(!dst || !src) return ESCX_FALSE;
+    first=ESCX_ArraySliceBound(start,src->length);
+    last=ESCX_ArraySliceBound(end,src->length);
+    if(last<first) last=first;
+    count=(ESCX_UINT16_T)(last-first);
+    if(count>(ESCX_UINT16_T)ESCX_ARRAY_CAPACITY) return ESCX_FALSE;
+    ESCX_ArrayInit(&temp);
+    for(i=0U;i<count;++i) temp.elements[i]=src->elements[(ESCX_UINT16_T)(first+i)];
+    temp.length=count;
+    *dst=temp;
+    return ESCX_TRUE;
+}
 static ESCX_BOOL_T ESCX_ArrayGet(const ESCX_Array *a, ESCX_UINT16_T index, ESCX_Value *out) {
     if(index>=a->length) { *out=ESCX_ValueUndefined(); return ESCX_FALSE; }
     *out=a->elements[index]; return ESCX_TRUE;

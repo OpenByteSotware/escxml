@@ -316,5 +316,8 @@ python converter\escxmlc.py converter\tests\fixtures\stage18_array_includes_pass
 
 python converter\escxmlc.py converter\tests\fixtures\stage19_array_search_semantics_pass_fail.scxml --backend c --output generated --name array_search_semantics_pass --explicit-final pass
 
+python converter\escxmlc.py converter\tests\fixtures\stage20_array_slice_pass_fail.scxml --backend c --output generated --name array_slice_pass --explicit-final pass
+
+
 
 REM python converter\escxmlc.py --backend c --output generated --name --explicit-final pass

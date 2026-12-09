@@ -674,6 +674,19 @@ class CBackend(Backend):
             for node in nodes:
                 if node.kind == 'raise' and node.attributes.get('event') in events:
                     lines.append(indent+'r=(int)ESCX_StateMachineRaiseInternal(m,(ESCX_BYTE_T)%dU,(void*)0); if(r!=(int)ESCX_STATUS_PROCESSED)return r;\n'%events[node.attributes['event']])
+                elif node.kind == 'assign' and re.fullmatch(r'[A-Za-z_$][A-Za-z0-9_$]*',node.attributes.get('location','')) and re.fullmatch(r'[A-Za-z_$][A-Za-z0-9_$]*\.slice\(.*\)',node.attributes.get('expr','').strip()):
+                    expression=node.attributes['expr'].strip()
+                    parsed=ast.parse(expression,mode='eval').body
+                    if not (isinstance(parsed,ast.Call) and isinstance(parsed.func,ast.Attribute) and isinstance(parsed.func.value,ast.Name) and parsed.func.attr=='slice' and len(parsed.args) in (0,1,2) and not parsed.keywords):
+                        raise ValueError('ESCX_ARRAY_SLICE: invalid slice arguments')
+                    source=parsed.func.value.id; dest=node.attributes['location']
+                    if source not in array_literals or dest not in array_literals: raise ValueError('ESCX_ARRAY_SLICE: source and destination must be declared arrays')
+                    args=[try_expression_c(ast.unparse(arg)) for arg in parsed.args]
+                    if any(arg is None for arg in args): raise ValueError('ESCX_ARRAY_SLICE: numeric bounds required')
+                    start=args[0] if args else '0.0'
+                    end=args[1] if len(args)>1 else '((double)ctx->arrays[%dU].length)'%data_index[source]
+                    lines.append(indent+'if(m->instance==(void*)0)return (int)ESCX_STATUS_CALLBACK_FAILED; ctx=(%s_Context*)m->instance;\n'%safe)
+                    lines.append(indent+'if(!ESCX_ArraySlice(&ctx->arrays[%dU],&ctx->arrays[%dU],%s,%s))return (int)ESCX_STATUS_CALLBACK_FAILED;\n'%(data_index[dest],data_index[source],start,end))
                 elif node.kind == 'assign' and re.fullmatch(r'[A-Za-z_$][A-Za-z0-9_$]*\[[^]\n]+\]',node.attributes.get('location','')):
                     location=node.attributes['location']; array_name,index_expr=location.split('[',1); index_expr=index_expr[:-1]
                     if array_name not in array_literals: raise ValueError('ESCX_ARRAY_ASSIGN: target must be a declared array literal')
