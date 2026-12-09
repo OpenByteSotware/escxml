@@ -75,6 +75,50 @@ static ESCX_BOOL_T ESCX_ArraySlice(ESCX_Array *dst, const ESCX_Array *src,
     *dst=temp;
     return ESCX_TRUE;
 }
+/* Stage 22: bounded in-place array operations, with preflight capacity checks. */
+static ESCX_BOOL_T ESCX_ArrayFill(ESCX_Array *a, ESCX_Value value, double start, double end) {
+    ESCX_UINT16_T i, lo=ESCX_ArraySliceBound(start,a->length), hi=ESCX_ArraySliceBound(end,a->length);
+    for(i=lo;i<hi;++i) a->elements[i]=value;
+    return ESCX_TRUE;
+}
+static ESCX_BOOL_T ESCX_ArrayCopyWithin(ESCX_Array *a,double target,double start,double end) {
+    ESCX_UINT16_T dst=ESCX_ArraySliceBound(target,a->length),src=ESCX_ArraySliceBound(start,a->length),last=ESCX_ArraySliceBound(end,a->length),n,i;
+    ESCX_Value temp[ESCX_ARRAY_CAPACITY];
+    if(last<src)last=src;
+    n=(ESCX_UINT16_T)(last-src);
+    if(n>a->length-dst)n=(ESCX_UINT16_T)(a->length-dst);
+    for(i=0U;i<n;++i)temp[i]=a->elements[src+i];
+    for(i=0U;i<n;++i)a->elements[dst+i]=temp[i];
+    return ESCX_TRUE;
+}
+static ESCX_BOOL_T ESCX_ArraySplice(ESCX_Array *removed,ESCX_Array *a,double start,double delete_count,const ESCX_Value *items,ESCX_UINT16_T item_count) {
+    ESCX_UINT16_T i,pos=ESCX_ArraySliceBound(start,a->length),count,tail;
+    ESCX_Array tmp,old;
+    if(!(delete_count>=0.0))delete_count=0.0;
+    count=(delete_count>=(double)(a->length-pos))?(ESCX_UINT16_T)(a->length-pos):(ESCX_UINT16_T)delete_count;
+    if(item_count>ESCX_ARRAY_CAPACITY || a->length-count+item_count>ESCX_ARRAY_CAPACITY)return ESCX_FALSE;
+    if(removed==a)return ESCX_FALSE;
+    old=*a;tmp=*a;
+    for(i=0U;i<count;++i)tmp.elements[i]=old.elements[pos+i];
+    tmp.length=count;
+    tail=(ESCX_UINT16_T)(old.length-pos-count);
+    for(i=0U;i<tail;++i)a->elements[pos+item_count+i]=old.elements[pos+count+i];
+    for(i=0U;i<item_count;++i)a->elements[pos+i]=items[i];
+    a->length=(ESCX_UINT16_T)(pos+item_count+tail);
+    *removed=tmp;
+    return ESCX_TRUE;
+}
+static ESCX_BOOL_T ESCX_ArraySortNumeric(ESCX_Array *a) {
+    ESCX_UINT16_T i,j; ESCX_Value v;
+    for(i=1U;i<a->length;++i) {
+        v=a->elements[i];j=i;
+        while(j>0U && ESCX_ValueToNumber(a->elements[j-1U])>ESCX_ValueToNumber(v)) {
+            a->elements[j]=a->elements[j-1U];--j;
+        }
+        a->elements[j]=v;
+    }
+    return ESCX_TRUE;
+}
 static ESCX_BOOL_T ESCX_ArrayGet(const ESCX_Array *a, ESCX_UINT16_T index, ESCX_Value *out) {
     if(index>=a->length) { *out=ESCX_ValueUndefined(); return ESCX_FALSE; }
     *out=a->elements[index]; return ESCX_TRUE;

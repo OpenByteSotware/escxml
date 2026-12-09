@@ -701,6 +701,27 @@ class CBackend(Backend):
                     else: raise ValueError('ESCX_ARRAY_STAGE21: reverse() takes no arguments; concat() takes one declared array')
                     lines.append(indent+'if(m->instance==(void*)0)return (int)ESCX_STATUS_CALLBACK_FAILED; ctx=(%s_Context*)m->instance;\n'%safe)
                     lines.append(indent+'if(!%s)return (int)ESCX_STATUS_CALLBACK_FAILED;\n'%statement)
+                elif node.kind == 'assign' and re.fullmatch(r'[A-Za-z_$][A-Za-z0-9_$]*',node.attributes.get('location','')) and re.fullmatch(r'[A-Za-z_$][A-Za-z0-9_$]*\.(fill|copyWithin|splice|sort)\(.*\)',node.attributes.get('expr','').strip()):
+                    parsed=ast.parse(node.attributes['expr'].strip(),mode='eval').body
+                    source=parsed.func.value.id;dest=node.attributes['location'];method=parsed.func.attr
+                    if source not in array_literals or dest not in array_literals or parsed.keywords:
+                        raise ValueError('ESCX_ARRAY_STAGE22: declared arrays and positional arguments required')
+                    args=[try_expression_c(ast.unparse(arg)) for arg in parsed.args]
+                    if any(arg is None for arg in args):raise ValueError('ESCX_ARRAY_STAGE22: numeric arguments required')
+                    idx=data_index[source]
+                    if method in ('fill','copyWithin','sort') and dest!=source:raise ValueError('ESCX_ARRAY_STAGE22: in-place method requires same destination')
+                    if method=='fill' and 1<=len(args)<=3:
+                        stmt='ESCX_ArrayFill(&ctx->arrays[%dU],ESCX_ValueNumber(%s),%s,%s)'%(idx,args[0],args[1] if len(args)>1 else '0.0',args[2] if len(args)>2 else '((double)ctx->arrays[%dU].length)'%idx)
+                    elif method=='copyWithin' and 2<=len(args)<=3:
+                        stmt='ESCX_ArrayCopyWithin(&ctx->arrays[%dU],%s,%s,%s)'%(idx,args[0],args[1],args[2] if len(args)>2 else '((double)ctx->arrays[%dU].length)'%idx)
+                    elif method=='sort' and len(args)==0:
+                        stmt='ESCX_ArraySortNumeric(&ctx->arrays[%dU])'%idx
+                    elif method=='splice' and 2<=len(args)<=3 and dest!=source:
+                        stmt='ESCX_ArraySplice(&ctx->arrays[%dU],&ctx->arrays[%dU],%s,%s,%s,%s)'%(data_index[dest],idx,args[0],args[1],('&(ESCX_Value){0}' if False else '(const ESCX_Value*)0') if len(args)==2 else '(const ESCX_Value*)0','0U')
+                        if len(args)==3:raise ValueError('ESCX_ARRAY_STAGE22: splice insertion is not yet supported')
+                    else:raise ValueError('ESCX_ARRAY_STAGE22: unsupported method arguments')
+                    lines.append(indent+'if(m->instance==(void*)0)return (int)ESCX_STATUS_CALLBACK_FAILED; ctx=(%s_Context*)m->instance;\n'%safe)
+                    lines.append(indent+'if(!%s)return (int)ESCX_STATUS_CALLBACK_FAILED;\n'%stmt)
                 elif node.kind == 'assign' and re.fullmatch(r'[A-Za-z_$][A-Za-z0-9_$]*\[[^]\n]+\]',node.attributes.get('location','')):
                     location=node.attributes['location']; array_name,index_expr=location.split('[',1); index_expr=index_expr[:-1]
                     if array_name not in array_literals: raise ValueError('ESCX_ARRAY_ASSIGN: target must be a declared array literal')
