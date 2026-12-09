@@ -132,8 +132,11 @@ class CBackend(Backend):
                     raise ValueError('ESCX1695: string indexing requires tagged lowering')
                 if isinstance(node,ast.Call) and isinstance(node.func,ast.Attribute) and isinstance(node.func.value,ast.Name) and node.func.value.id in array_literals and node.func.attr in ('push','pop','shift','unshift','indexOf','lastIndexOf','includes'):
                     method=node.func.attr
-                    if node.keywords or len(node.args)!=(0 if method in ('pop','shift') else 1): raise ValueError('ESCX_ARRAY_METHOD: invalid argument count')
+                    if node.keywords or not (len(node.args)==0 if method in ('pop','shift') else len(node.args) in (1,2) if method in ('indexOf','lastIndexOf','includes') else len(node.args)==1): raise ValueError('ESCX_ARRAY_METHOD: invalid argument count')
                     ref='&ctx->arrays[%dU]'%data_index[node.func.value.id]
+                    if method in ('indexOf','lastIndexOf','includes') and len(node.args)==2:
+                        fn={'indexOf':'ESCX_ArrayIndexOfNumberFrom','lastIndexOf':'ESCX_ArrayLastIndexOfNumberFrom','includes':'ESCX_ArrayIncludesNumberFrom'}[method]
+                        return '%s(%s,%s,%s)'%(fn,ref,emit(node.args[0]),emit(node.args[1]))
                     return ('ESCX_ArrayIndexOfNumber(%s,%s)'%(ref,emit(node.args[0]))) if method=='indexOf' else ('ESCX_ArrayLastIndexOfNumber(%s,%s)'%(ref,emit(node.args[0]))) if method=='lastIndexOf' else ('ESCX_ArrayIncludesNumber(%s,%s)'%(ref,emit(node.args[0]))) if method=='includes' else ('ESCX_Array%sNumber(%s,%s)'%(method.title(),ref,emit(node.args[0]))) if node.args else 'ESCX_Array%sNumber(%s)'%(method.title(),ref)
                 if isinstance(node,ast.Call):
                     if isinstance(node.func,ast.Attribute) and isinstance(node.func.value,ast.Name):

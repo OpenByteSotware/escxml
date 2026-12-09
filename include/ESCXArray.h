@@ -64,37 +64,54 @@ static double ESCX_ArrayPushNumber(ESCX_Array *a,double x) { if(!ESCX_ArrayPush(
 static double ESCX_ArrayPopNumber(ESCX_Array *a) { if(!a->length) return ESCX_ValueToNumber(ESCX_ValueUndefined()); return ESCX_ValueToNumber(ESCX_ArrayPop(a)); }
 static double ESCX_ArrayShiftNumber(ESCX_Array *a) { ESCX_UINT16_T i; double x; if(!a->length) return ESCX_ValueToNumber(ESCX_ValueUndefined()); x=ESCX_ValueToNumber(a->elements[0]); for(i=1U;i<a->length;++i) a->elements[i-1U]=a->elements[i]; --a->length; a->elements[a->length]=ESCX_ValueUndefined(); return x; }
 static double ESCX_ArrayUnshiftNumber(ESCX_Array *a,double x) { ESCX_UINT16_T i; if(a->length>=ESCX_ARRAY_CAPACITY) return -1.0; for(i=a->length;i>0U;--i) a->elements[i]=a->elements[i-1U]; a->elements[0]=ESCX_ValueNumber(x); ++a->length; return (double)a->length; }
-/* Bounded numeric-array strict search. NaN never matches; +0 and -0 match. */
-static double ESCX_ArrayIndexOfNumber(const ESCX_Array *a, double needle) {
+/* Stage 19: ECMAScript ToIntegerOrInfinity-style bounded search positions. */
+static double ESCX_ArraySearchStart(double from, ESCX_UINT16_T length) {
+    double n;
+    if (from != from) return 0.0;
+    if (from >= (double)length) return (double)length;
+    if (from <= -(double)length) return 0.0;
+    n = from < 0.0 ? ceil(from) : floor(from);
+    if (n < 0.0) n += (double)length;
+    return n;
+}
+static double ESCX_ArrayIndexOfNumberFrom(const ESCX_Array *a, double needle, double from) {
     ESCX_UINT16_T i;
     if (needle != needle) return -1.0;
-    for (i = 0U; i < a->length; ++i) {
+    for (i = (ESCX_UINT16_T)ESCX_ArraySearchStart(from, a->length); i < a->length; ++i) {
         ESCX_Value v = a->elements[i];
         if (v.type == ESCX_VALUE_NUMBER && v.number_value == needle) return (double)i;
     }
     return -1.0;
 }
-/* Reverse strict numeric search, without allocating storage. */
-static double ESCX_ArrayLastIndexOfNumber(const ESCX_Array *a, double needle) {
+static double ESCX_ArrayLastIndexOfNumberFrom(const ESCX_Array *a, double needle, double from) {
     ESCX_UINT16_T i;
-    if (needle != needle) return -1.0;
-    for (i = a->length; i > 0U; --i) {
+    double n;
+    if (!a->length || needle != needle || from != from) {
+        if (!a->length || needle != needle) return -1.0;
+    }
+    if (from < 0.0) {
+        if (from <= -(double)a->length) return -1.0;
+        n = ceil(from) + (double)a->length;
+    } else n = floor(from);
+    if (n >= (double)a->length) n = (double)a->length - 1.0;
+    if (n < 0.0) return -1.0;
+    for (i = (ESCX_UINT16_T)(n + 1.0); i > 0U; --i) {
         ESCX_Value v = a->elements[i - 1U];
         if (v.type == ESCX_VALUE_NUMBER && v.number_value == needle) return (double)(i - 1U);
     }
     return -1.0;
 }
-
-/* ECMAScript Array.includes for the bounded numeric-array subset: SameValueZero. */
-static ESCX_BOOL_T ESCX_ArrayIncludesNumber(const ESCX_Array *a, double needle) {
+static ESCX_BOOL_T ESCX_ArrayIncludesNumberFrom(const ESCX_Array *a, double needle, double from) {
     ESCX_UINT16_T i;
-    for (i = 0U; i < a->length; ++i) {
+    for (i = (ESCX_UINT16_T)ESCX_ArraySearchStart(from, a->length); i < a->length; ++i) {
         ESCX_Value v = a->elements[i];
         if (v.type == ESCX_VALUE_NUMBER &&
-            (v.number_value == needle || (v.number_value != v.number_value && needle != needle)))
-            return ESCX_TRUE;
+            (v.number_value == needle || (v.number_value != v.number_value && needle != needle))) return ESCX_TRUE;
     }
     return ESCX_FALSE;
 }
+static double ESCX_ArrayIndexOfNumber(const ESCX_Array *a, double needle) { return ESCX_ArrayIndexOfNumberFrom(a,needle,0.0); }
+static double ESCX_ArrayLastIndexOfNumber(const ESCX_Array *a, double needle) { return ESCX_ArrayLastIndexOfNumberFrom(a,needle,(double)a->length); }
+static ESCX_BOOL_T ESCX_ArrayIncludesNumber(const ESCX_Array *a, double needle) { return ESCX_ArrayIncludesNumberFrom(a,needle,0.0); }
 
 #endif

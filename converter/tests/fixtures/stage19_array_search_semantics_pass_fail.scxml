@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" datamodel="ecmascript" initial="start">
+ <datamodel><data id="a" expr="[2,4,2,8]"/></datamodel>
+ <state id="start">
+  <transition cond="a.indexOf(2,1)==2 &amp;&amp; a.indexOf(2,-2)==2 &amp;&amp; a.indexOf(2,4)==-1 &amp;&amp; a.indexOf(2,-99)==0 &amp;&amp; a.lastIndexOf(2,1)==0 &amp;&amp; a.lastIndexOf(2,-2)==2 &amp;&amp; a.lastIndexOf(2,-3)==0 &amp;&amp; a.lastIndexOf(2,-99)==-1 &amp;&amp; a.includes(8,-1) &amp;&amp; !a.includes(2,3) &amp;&amp; a.includes(2,-99) &amp;&amp; !a.includes(2,99)" target="pass"/>
+  <transition target="fail"/>
+ </state><final id="pass"/><final id="fail"/>
+</scxml>
