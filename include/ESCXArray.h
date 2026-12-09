@@ -85,4 +85,16 @@ static double ESCX_ArrayLastIndexOfNumber(const ESCX_Array *a, double needle) {
     return -1.0;
 }
 
+/* ECMAScript Array.includes for the bounded numeric-array subset: SameValueZero. */
+static ESCX_BOOL_T ESCX_ArrayIncludesNumber(const ESCX_Array *a, double needle) {
+    ESCX_UINT16_T i;
+    for (i = 0U; i < a->length; ++i) {
+        ESCX_Value v = a->elements[i];
+        if (v.type == ESCX_VALUE_NUMBER &&
+            (v.number_value == needle || (v.number_value != v.number_value && needle != needle)))
+            return ESCX_TRUE;
+    }
+    return ESCX_FALSE;
+}
+
 #endif
