@@ -687,6 +687,20 @@ class CBackend(Backend):
                     end=args[1] if len(args)>1 else '((double)ctx->arrays[%dU].length)'%data_index[source]
                     lines.append(indent+'if(m->instance==(void*)0)return (int)ESCX_STATUS_CALLBACK_FAILED; ctx=(%s_Context*)m->instance;\n'%safe)
                     lines.append(indent+'if(!ESCX_ArraySlice(&ctx->arrays[%dU],&ctx->arrays[%dU],%s,%s))return (int)ESCX_STATUS_CALLBACK_FAILED;\n'%(data_index[dest],data_index[source],start,end))
+                elif node.kind == 'assign' and re.fullmatch(r'[A-Za-z_$][A-Za-z0-9_$]*',node.attributes.get('location','')) and re.fullmatch(r'[A-Za-z_$][A-Za-z0-9_$]*\.(concat|reverse)\(.*\)',node.attributes.get('expr','').strip()):
+                    parsed=ast.parse(node.attributes['expr'].strip(),mode='eval').body
+                    if not (isinstance(parsed,ast.Call) and isinstance(parsed.func,ast.Attribute) and isinstance(parsed.func.value,ast.Name) and not parsed.keywords):
+                        raise ValueError('ESCX_ARRAY_STAGE21: unsupported expression')
+                    source=parsed.func.value.id; dest=node.attributes['location']; method=parsed.func.attr
+                    if source not in array_literals or dest not in array_literals: raise ValueError('ESCX_ARRAY_STAGE21: declared arrays required')
+                    if method=='reverse' and not parsed.args:
+                        if dest!=source: raise ValueError('ESCX_ARRAY_STAGE21: reverse() returns its original array; assignment requires same destination')
+                        statement='ESCX_ArrayReverse(&ctx->arrays[%dU])'%data_index[source]
+                    elif method=='concat' and len(parsed.args)==1 and isinstance(parsed.args[0],ast.Name) and parsed.args[0].id in array_literals:
+                        statement='ESCX_ArrayConcat(&ctx->arrays[%dU],&ctx->arrays[%dU],&ctx->arrays[%dU])'%(data_index[dest],data_index[source],data_index[parsed.args[0].id])
+                    else: raise ValueError('ESCX_ARRAY_STAGE21: reverse() takes no arguments; concat() takes one declared array')
+                    lines.append(indent+'if(m->instance==(void*)0)return (int)ESCX_STATUS_CALLBACK_FAILED; ctx=(%s_Context*)m->instance;\n'%safe)
+                    lines.append(indent+'if(!%s)return (int)ESCX_STATUS_CALLBACK_FAILED;\n'%statement)
                 elif node.kind == 'assign' and re.fullmatch(r'[A-Za-z_$][A-Za-z0-9_$]*\[[^]\n]+\]',node.attributes.get('location','')):
                     location=node.attributes['location']; array_name,index_expr=location.split('[',1); index_expr=index_expr[:-1]
                     if array_name not in array_literals: raise ValueError('ESCX_ARRAY_ASSIGN: target must be a declared array literal')

@@ -1,0 +1,10 @@
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" datamodel="ecmascript" initial="check">
+ <datamodel><data id="a" expr="[1,2,3]"/><data id="b" expr="[4,5]"/><data id="c" expr="[]"/></datamodel>
+ <state id="check"><onentry>
+  <assign location="c" expr="a.concat(b)"/>
+  <assign location="a" expr="a.reverse()"/>
+  <assign location="b" expr="b.concat(b)"/>
+ </onentry>
+ <transition cond="c.length==5 &amp;&amp; c[0]==1 &amp;&amp; c[4]==5 &amp;&amp; a[0]==3 &amp;&amp; a[2]==1 &amp;&amp; b.length==4 &amp;&amp; b[2]==4 &amp;&amp; b[3]==5" target="pass"/>
+ <transition target="fail"/></state><final id="pass"/><final id="fail"/>
+</scxml>

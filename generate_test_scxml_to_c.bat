@@ -318,6 +318,8 @@ python converter\escxmlc.py converter\tests\fixtures\stage19_array_search_semant
 
 python converter\escxmlc.py converter\tests\fixtures\stage20_array_slice_pass_fail.scxml --backend c --output generated --name array_slice_pass --explicit-final pass
 
+python converter\escxmlc.py converter\tests\fixtures\stage21_array_concat_reverse_pass_fail.scxml --backend c --output generated --name array_concat_reverse_pass --explicit-final pass
+
 
 
 REM python converter\escxmlc.py --backend c --output generated --name --explicit-final pass

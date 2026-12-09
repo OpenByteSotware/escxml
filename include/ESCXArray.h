@@ -25,6 +25,30 @@ static ESCX_BOOL_T ESCX_ArraySetLength(ESCX_Array *a, ESCX_UINT16_T length) {
     a->length=length;
     return ESCX_TRUE;
 }
+/* Stage 21: bounded, alias-safe concatenation and in-place reversal. */
+static ESCX_BOOL_T ESCX_ArrayConcat(ESCX_Array *dst, const ESCX_Array *left, const ESCX_Array *right) {
+    ESCX_Array temp;
+    ESCX_UINT16_T i;
+    if(!dst || !left || !right) return ESCX_FALSE;
+    if((unsigned long)left->length+(unsigned long)right->length > (unsigned long)ESCX_ARRAY_CAPACITY) return ESCX_FALSE;
+    ESCX_ArrayInit(&temp);
+    for(i=0U;i<left->length;++i) temp.elements[i]=left->elements[i];
+    for(i=0U;i<right->length;++i) temp.elements[(ESCX_UINT16_T)(left->length+i)]=right->elements[i];
+    temp.length=(ESCX_UINT16_T)(left->length+right->length);
+    *dst=temp;
+    return ESCX_TRUE;
+}
+static ESCX_BOOL_T ESCX_ArrayReverse(ESCX_Array *array) {
+    ESCX_UINT16_T i;
+    ESCX_Value tmp;
+    if(!array) return ESCX_FALSE;
+    for(i=0U;i<(ESCX_UINT16_T)(array->length/2U);++i) {
+        tmp=array->elements[i];
+        array->elements[i]=array->elements[(ESCX_UINT16_T)(array->length-1U-i)];
+        array->elements[(ESCX_UINT16_T)(array->length-1U-i)]=tmp;
+    }
+    return ESCX_TRUE;
+}
 /* Stage 20: copy [start,end) into independent fixed-capacity storage. */
 static ESCX_UINT16_T ESCX_ArraySliceBound(double value, ESCX_UINT16_T length) {
     double n;
