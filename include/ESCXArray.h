@@ -64,4 +64,14 @@ static double ESCX_ArrayPushNumber(ESCX_Array *a,double x) { if(!ESCX_ArrayPush(
 static double ESCX_ArrayPopNumber(ESCX_Array *a) { if(!a->length) return ESCX_ValueToNumber(ESCX_ValueUndefined()); return ESCX_ValueToNumber(ESCX_ArrayPop(a)); }
 static double ESCX_ArrayShiftNumber(ESCX_Array *a) { ESCX_UINT16_T i; double x; if(!a->length) return ESCX_ValueToNumber(ESCX_ValueUndefined()); x=ESCX_ValueToNumber(a->elements[0]); for(i=1U;i<a->length;++i) a->elements[i-1U]=a->elements[i]; --a->length; a->elements[a->length]=ESCX_ValueUndefined(); return x; }
 static double ESCX_ArrayUnshiftNumber(ESCX_Array *a,double x) { ESCX_UINT16_T i; if(a->length>=ESCX_ARRAY_CAPACITY) return -1.0; for(i=a->length;i>0U;--i) a->elements[i]=a->elements[i-1U]; a->elements[0]=ESCX_ValueNumber(x); ++a->length; return (double)a->length; }
+/* Bounded numeric-array strict search. NaN never matches; +0 and -0 match. */
+static double ESCX_ArrayIndexOfNumber(const ESCX_Array *a, double needle) {
+    ESCX_UINT16_T i;
+    if (needle != needle) return -1.0;
+    for (i = 0U; i < a->length; ++i) {
+        ESCX_Value v = a->elements[i];
+        if (v.type == ESCX_VALUE_NUMBER && v.number_value == needle) return (double)i;
+    }
+    return -1.0;
+}
 #endif

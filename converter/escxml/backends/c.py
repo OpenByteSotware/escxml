@@ -130,11 +130,11 @@ class CBackend(Backend):
                     return 'ESCX_ValueToNumber(ESCX_ArrayAt(&ctx->arrays[%dU],%s))'%(data_index[node.value.id],emit(node.slice))
                 if isinstance(node,ast.Subscript):
                     raise ValueError('ESCX1695: string indexing requires tagged lowering')
-                if isinstance(node,ast.Call) and isinstance(node.func,ast.Attribute) and isinstance(node.func.value,ast.Name) and node.func.value.id in array_literals and node.func.attr in ('push','pop','shift','unshift'):
+                if isinstance(node,ast.Call) and isinstance(node.func,ast.Attribute) and isinstance(node.func.value,ast.Name) and node.func.value.id in array_literals and node.func.attr in ('push','pop','shift','unshift','indexOf'):
                     method=node.func.attr
                     if node.keywords or len(node.args)!=(0 if method in ('pop','shift') else 1): raise ValueError('ESCX_ARRAY_METHOD: invalid argument count')
                     ref='&ctx->arrays[%dU]'%data_index[node.func.value.id]
-                    return ('ESCX_Array%sNumber(%s,%s)'%(method.title(),ref,emit(node.args[0]))) if node.args else 'ESCX_Array%sNumber(%s)'%(method.title(),ref)
+                    return ('ESCX_ArrayIndexOfNumber(%s,%s)'%(ref,emit(node.args[0]))) if method=='indexOf' else ('ESCX_Array%sNumber(%s,%s)'%(method.title(),ref,emit(node.args[0]))) if node.args else 'ESCX_Array%sNumber(%s)'%(method.title(),ref)
                 if isinstance(node,ast.Call):
                     if isinstance(node.func,ast.Attribute) and isinstance(node.func.value,ast.Name):
                         owner=node.func.value.id; method=node.func.attr
@@ -211,7 +211,7 @@ class CBackend(Backend):
                     ops={ast.Eq:'==',ast.NotEq:'!=',ast.Is:'==',ast.IsNot:'!=',ast.Lt:'<',ast.LtE:'<=',ast.Gt:'>',ast.GtE:'>='}; parts=[];left=node.left
                     def value_type(n):
                         if isinstance(n,ast.Constant): return 'Boolean' if isinstance(n.value,bool) else 'Number'
-                        if isinstance(n,ast.Call): return 'Number' if isinstance(n.func,ast.Attribute) and n.func.attr in ('charCodeAt','indexOf','lastIndexOf','push','pop','shift','unshift') else 'Boolean'
+                        if isinstance(n,ast.Call): return 'Number' if isinstance(n.func,ast.Attribute) and n.func.attr in ('charCodeAt','indexOf','lastIndexOf','push','pop','shift','unshift','indexOf') else 'Boolean'
                         if isinstance(n,(ast.Compare,ast.BoolOp)) or (isinstance(n,ast.UnaryOp) and isinstance(n.op,ast.Not)): return 'Boolean'
                         return 'Number'
                     for op,right in zip(node.ops,node.comparators):
@@ -221,7 +221,7 @@ class CBackend(Backend):
                             if isinstance(n,ast.Name) and n.id=='_name': return utf16_literal_value(machine.name or safe)
                             if isinstance(n,ast.Name) and n.id=='_ioprocessors': return 'ESCX_ValueBoolean(ESCX_StateMachineGetSystemContext(m)->io_processors!=(const void*)0)'
                             if isinstance(n,ast.Call) and isinstance(n.func,ast.Name) and n.func.id=='ESCX_TYPEOF': return utf16_literal_value('string')
-                            if isinstance(n,ast.Call) and isinstance(n.func,ast.Attribute) and isinstance(n.func.value,ast.Name) and n.func.value.id in array_literals and n.func.attr in ('push','pop','shift','unshift'): return 'ESCX_ValueNumber(%s)'%emit(n)
+                            if isinstance(n,ast.Call) and isinstance(n.func,ast.Attribute) and isinstance(n.func.value,ast.Name) and n.func.value.id in array_literals and n.func.attr in ('push','pop','shift','unshift','indexOf'): return 'ESCX_ValueNumber(%s)'%emit(n)
                             if isinstance(n,ast.Subscript) and isinstance(n.value,ast.Name) and n.value.id in array_literals:
                                 return 'ESCX_ArrayAt(&ctx->arrays[%dU],%s)'%(data_index[n.value.id],emit(n.slice))
                             if isinstance(n,ast.Attribute) and isinstance(n.value,ast.Name) and n.value.id in array_literals and n.attr=='length': return 'ESCX_ValueNumber((double)ctx->arrays[%dU].length)'%data_index[n.value.id]
