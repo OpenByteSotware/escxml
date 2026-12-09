@@ -130,6 +130,14 @@ class CBackend(Backend):
                     return 'ESCX_ValueToNumber(ESCX_ArrayAt(&ctx->arrays[%dU],%s))'%(data_index[node.value.id],emit(node.slice))
                 if isinstance(node,ast.Subscript):
                     raise ValueError('ESCX1695: string indexing requires tagged lowering')
+                if isinstance(node,ast.Call) and isinstance(node.func,ast.Attribute) and isinstance(node.func.value,ast.Name) and node.func.value.id in array_literals and node.func.attr in ('push','pop','shift','unshift'):
+                    method=node.func.attr
+                    if node.keywords or len(node.args)!=(0 if method in ('pop','shift') else 1):
+                        raise ValueError('ESCX_ARRAY_METHOD: invalid argument count')
+                    array_ref='&ctx->arrays[%dU]'%data_index[node.func.value.id]
+                    if method in ('push','unshift'):
+                        return 'ESCX_Array%sNumber(%s,%s)'%(method.title(),array_ref,emit(node.args[0]))
+                    return 'ESCX_Array%sNumber(%s)'%(method.title(),array_ref)
                 if isinstance(node,ast.Call):
                     if isinstance(node.func,ast.Attribute) and isinstance(node.func.value,ast.Name):
                         owner=node.func.value.id; method=node.func.attr

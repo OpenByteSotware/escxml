@@ -1,0 +1,1 @@
+Stage 15 preliminary, NOT validated. Added bounded numeric array push/pop/shift/unshift helpers and numeric-expression converter lowering. The end-to-end explicit-final pass fixture currently FAILS (exit 1): condition lowering uses callback instead of native method calls. Do not treat this as a completed Stage 15 release.

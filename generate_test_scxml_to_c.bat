@@ -306,4 +306,7 @@ python converter\escxmlc.py converter\tests\fixtures\foreach\test_02_index.scxml
 
 python converter\escxmlc.py converter\tests\fixtures\foreach\test_01_sum.scxml --backend c --output generated --name test_foreach_sum_pass --explicit-final pass
 
+python converter\escxmlc.py converter\tests\fixtures\stage15_array_methods_pass_fail.scxml --backend c --output generated --name array_methods_pass --explicit-final pass
+
+
 REM python converter\escxmlc.py --backend c --output generated --name --explicit-final pass

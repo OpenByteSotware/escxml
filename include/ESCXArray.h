@@ -58,4 +58,32 @@ static ESCX_Value ESCX_ArrayAt(const ESCX_Array *a, double index) {
  if(index<0.0 || index>=((double)a->length) || index!=floor(index)) return ESCX_ValueUndefined();
  ESCX_ArrayGet(a,(ESCX_UINT16_T)index,&v); return v;
 }
+
+/* Stage 15 numeric ECMAScript array methods. Bounded, allocation-free. */
+static double ESCX_ArrayPushNumber(ESCX_Array *a, double value) {
+    if(!ESCX_ArrayPush(a,ESCX_ValueNumber(value))) return -1.0;
+    return (double)a->length;
+}
+static double ESCX_ArrayPopNumber(ESCX_Array *a) {
+    if(a->length==0U) return ESCX_ValueToNumber(ESCX_ValueUndefined());
+    return ESCX_ValueToNumber(ESCX_ArrayPop(a));
+}
+static double ESCX_ArrayShiftNumber(ESCX_Array *a) {
+    ESCX_UINT16_T i;
+    double result;
+    if(a->length==0U) return ESCX_ValueToNumber(ESCX_ValueUndefined());
+    result=ESCX_ValueToNumber(a->elements[0]);
+    for(i=1U;i<a->length;++i) a->elements[i-1U]=a->elements[i];
+    --a->length;
+    a->elements[a->length]=ESCX_ValueUndefined();
+    return result;
+}
+static double ESCX_ArrayUnshiftNumber(ESCX_Array *a, double value) {
+    ESCX_UINT16_T i;
+    if(a->length>=(ESCX_UINT16_T)ESCX_ARRAY_CAPACITY) return -1.0;
+    for(i=a->length;i>0U;--i) a->elements[i]=a->elements[i-1U];
+    a->elements[0]=ESCX_ValueNumber(value);
+    ++a->length;
+    return (double)a->length;
+}
 #endif
