@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" datamodel="ecmascript" initial="run">
+ <datamodel><data id="a" expr="[]"/><data id="item" expr="0"/><data id="idx" expr="0"/><data id="sum" expr="0"/></datamodel>
+ <state id="run"><onentry><foreach array="a" item="item" index="idx"><assign location="sum" expr="sum + 1"/></foreach></onentry>
+ <transition cond="sum == 0" target="pass"/><transition target="fail"/></state>
+ <final id="pass"/><final id="fail"/>
+</scxml>

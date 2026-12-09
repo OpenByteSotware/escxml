@@ -274,6 +274,36 @@ python converter\escxmlc.py converter\tests\fixtures\stage12_array_write_pass_fa
 
 python converter\escxmlc.py converter\tests\fixtures\stage13_foreach_pass_fail.scxml --backend c --output generated --name foreach_construct_pass --explicit-final pass
 
+python converter\escxmlc.py converter\tests\fixtures\foreach\test_16_nested.scxml --backend c --output generated --name test_foreach_nested_pass --explicit-final pass
 
+python converter\escxmlc.py converter\tests\fixtures\foreach\test_15_reverse_weight.scxml --backend c --output generated --name test_foreach_reverse_weight_pass --explicit-final pass
+
+python converter\escxmlc.py converter\tests\fixtures\foreach\test_14_large.scxml --backend c --output generated --name test_foreach_large_pass --explicit-final pass
+
+python converter\escxmlc.py converter\tests\fixtures\foreach\test_13_decimal.scxml --backend c --output generated --name test_foreach_decimal_pass --explicit-final pass
+
+python converter\escxmlc.py converter\tests\fixtures\foreach\test_12_zero_values.scxml --backend c --output generated --name test_foreach_values_pass --explicit-final pass
+
+python converter\escxmlc.py converter\tests\fixtures\foreach\test_11_index_binding.scxml --backend c --output generated --name test_foreach_index_binding_pass --explicit-final pass
+
+python converter\escxmlc.py converter\tests\fixtures\foreach\test_10_mutation.scxml --backend c --output generated --name test_foreach_mutation_pass --explicit-final pass
+
+python converter\escxmlc.py converter\tests\fixtures\foreach\test_09_conditional.scxml --backend c --output generated --name test_foreach_conditional_pass --explicit-final pass
+
+python converter\escxmlc.py converter\tests\fixtures\foreach\test_08_no_index.scxml --backend c --output generated --name test_foreach_no_index_pass --explicit-final pass
+
+python converter\escxmlc.py converter\tests\fixtures\foreach\test_07_item_final.scxml --backend c --output generated --name test_foreach_item_final_pass --explicit-final pass
+
+python converter\escxmlc.py converter\tests\fixtures\foreach\test_06_order.scxml --backend c --output generated --name test_foreach_order_pass --explicit-final pass
+
+python converter\escxmlc.py converter\tests\fixtures\foreach\test_05_negative.scxml --backend c --output generated --name test_foreach_negative_pass --explicit-final pass
+
+python converter\escxmlc.py converter\tests\fixtures\foreach\test_04_single.scxml --backend c --output generated --name test_foreach_single_pass --explicit-final pass
+
+python converter\escxmlc.py converter\tests\fixtures\foreach\test_03_empty.scxml --backend c --output generated --name test_foreach_empty_pass --explicit-final pass
+
+python converter\escxmlc.py converter\tests\fixtures\foreach\test_02_index.scxml --backend c --output generated --name test_foreach_index_pass --explicit-final pass
+
+python converter\escxmlc.py converter\tests\fixtures\foreach\test_01_sum.scxml --backend c --output generated --name test_foreach_sum_pass --explicit-final pass
 
 REM python converter\escxmlc.py --backend c --output generated --name --explicit-final pass

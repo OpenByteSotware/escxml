@@ -1,0 +1,4 @@
+<?xml version="1.0"?>
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" datamodel="ecmascript" initial="run">
+<datamodel><data id="a" expr="[1,2,3]"/><data id="b" expr="[4,5]"/><data id="item" expr="0"/><data id="idx" expr="0"/><data id="inner" expr="0"/><data id="j" expr="0"/><data id="sum" expr="0"/></datamodel>
+<state id="run"><onentry><foreach array="a" item="item" index="idx"><foreach array="b" item="inner" index="j"><assign location="sum" expr="sum + item * inner"/></foreach></foreach></onentry><transition cond="sum == 54" target="pass"/><transition target="fail"/></state><final id="pass"/><final id="fail"/></scxml>
