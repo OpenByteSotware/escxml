@@ -74,4 +74,15 @@ static double ESCX_ArrayIndexOfNumber(const ESCX_Array *a, double needle) {
     }
     return -1.0;
 }
+/* Reverse strict numeric search, without allocating storage. */
+static double ESCX_ArrayLastIndexOfNumber(const ESCX_Array *a, double needle) {
+    ESCX_UINT16_T i;
+    if (needle != needle) return -1.0;
+    for (i = a->length; i > 0U; --i) {
+        ESCX_Value v = a->elements[i - 1U];
+        if (v.type == ESCX_VALUE_NUMBER && v.number_value == needle) return (double)(i - 1U);
+    }
+    return -1.0;
+}
+
 #endif

@@ -310,5 +310,6 @@ python converter\escxmlc.py converter\tests\fixtures\stage15_array_methods_pass_
 
 python converter\escxmlc.py converter\tests\fixtures\stage16_array_indexof_pass_fail.scxml --backend c --output generated --name array_indexof_pass --explicit-final pass
 
+python converter\escxmlc.py converter\tests\fixtures\stage17_array_lastindexof_pass_fail.scxml --backend c --output generated --name array_lastindexof_pass --explicit-final pass
 
 REM python converter\escxmlc.py --backend c --output generated --name --explicit-final pass
