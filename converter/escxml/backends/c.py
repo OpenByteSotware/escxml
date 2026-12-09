@@ -646,7 +646,7 @@ class CBackend(Backend):
                 if child.kind in ('elseif','else'):
                     branches.append((expr,current)); current=list(child.children); expr=child.attributes.get('cond') if child.kind=='elseif' else None
                 else: current.append(child)
-            branches.append((expr,current)); lines=[]
+            branches.append((expr,current)); lines=[indent+'{ int matched=0;\n']
             for index,(branch_expr,body) in enumerate(branches):
                 if branch_expr is None:
                     lines.append(indent+'if(!matched){\n'); lines.extend(emit_nodes(body,indent+' ')); lines.append(indent+'}\n')
@@ -658,6 +658,7 @@ class CBackend(Backend):
                     else:
                         lines.append(indent+'if(!matched){ if((m->instance==(void*)0)||(((%s_Context*)m->instance)->condition==(%s_ConditionCallback)0))return (int)ESCX_STATUS_CALLBACK_FAILED; enabled=((%s_Context*)m->instance)->condition(m,(ESCX_UINT16_T)%dU,((%s_Context*)m->instance)->user_context); if(enabled<0)return (int)ESCX_STATUS_CALLBACK_FAILED; if(enabled){ matched=1;\n'%(safe,safe,safe,oid,safe))
                     lines.extend(emit_nodes(body,indent+' ')); lines.append(indent+'} }\n')
+            lines.append(indent+'}\n')
             return lines
         def emit_nodes(nodes,indent=' '):
             lines=[]
