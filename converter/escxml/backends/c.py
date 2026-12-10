@@ -5,6 +5,7 @@ import json
 from .base import Backend
 from ..analyze import analyze
 from ..expressions import parse_expression
+from ..function_lowering import parse_event_serializer
 
 def ident(value): return "".join(c if c.isalnum() else "_" for c in value)
 def enum_lines(items): return ",\n".join(items)
@@ -53,10 +54,16 @@ class CBackend(Backend):
         ecma=(machine.datamodel or "").lower()=="ecmascript"
         data_names=[item.id for item in machine.data]
         data_index={name:index for index,name in enumerate(data_names)}
-        string_data_names=set(item.id for item in machine.data if item.expression and isinstance(parse_expression(item.expression).tree,ast.Constant) and isinstance(parse_expression(item.expression).tree.value,str))
+        function_data={}
+        for item in machine.data:
+            if item.expression and item.expression.lstrip().startswith('function'):
+                function_data[item.id]=parse_event_serializer(item.id,item.expression)
+        def ordinary_data(item):
+            return bool(item.expression) and item.id not in function_data
+        string_data_names=set(item.id for item in machine.data if ordinary_data(item) and isinstance(parse_expression(item.expression).tree,ast.Constant) and isinstance(parse_expression(item.expression).tree.value,str))
         array_literals={}
         for index,item in enumerate(machine.data):
-            if item.expression:
+            if ordinary_data(item):
                 node=parse_expression(item.expression).tree
                 if isinstance(node,ast.List): array_literals[item.id]=(index,node)
         external_functions={}
@@ -612,8 +619,8 @@ class CBackend(Backend):
                         out.append(' if(!ESCX_ArrayPush(&ctx->arrays[%dU],ESCX_ValueNumber(%s))) return (int)ESCX_STATUS_CALLBACK_FAILED;\n'%(index,repr(float(element.value))))
                     out.append(' ctx->values[%dU]=ESCX_ValueUndefined(); ctx->data[%dU]=0.0;\n'%(index,index))
                     continue
-                value=expression_c(item.expression) if item.expression else '0L'
-                out.append((' ctx->values[%dU]=%s; ctx->data[%dU]=ESCX_ValueToNumber(ctx->values[%dU]);\n'%(index,value_constructor(item.expression,index,'ctx') if item.expression else 'ESCX_ValueUndefined()',index,index)) if ecma else (' ctx->data[%dU]=%s;\n'%(index,value)))
+                value=expression_c(item.expression) if ordinary_data(item) and not ecma else '0L'
+                out.append((' ctx->values[%dU]=%s; ctx->data[%dU]=ESCX_ValueToNumber(ctx->values[%dU]);\n'%(index,value_constructor(item.expression,index,'ctx') if ordinary_data(item) else 'ESCX_ValueUndefined()',index,index)) if ecma else (' ctx->data[%dU]=%s;\n'%(index,value)))
             out.append(' return (int)ESCX_STATUS_PROCESSED; }\n')
             data_init_actions.append(function)
         out.append(c_array('ESCX_BYTE_T',safe+'_children',[str(v) for v in children]))
@@ -891,7 +898,7 @@ class CBackend(Backend):
                 out.append(' instance->values[%dU]=ESCX_ValueUndefined(); instance->data[%dU]=0.0;\n'%(index,index))
                 continue
             value=expression_c(item.expression) if (item.expression and not ecma) else '0L'
-            out.append((' instance->values[%dU]=%s; instance->data[%dU]=ESCX_ValueToNumber(instance->values[%dU]);\n'%(index,value_constructor(item.expression,index,'instance') if item.expression else 'ESCX_ValueUndefined()',index,index)) if ecma else (' instance->data[%dU]=%s;\n'%(index,value)))
+            out.append((' instance->values[%dU]=%s; instance->data[%dU]=ESCX_ValueToNumber(instance->values[%dU]);\n'%(index,value_constructor(item.expression,index,'instance') if ordinary_data(item) else 'ESCX_ValueUndefined()',index,index)) if ecma else (' instance->data[%dU]=%s;\n'%(index,value)))
         for index,item in enumerate(machine.data):
             if item.owner_state is not None: out.append((' instance->values[%dU]=ESCX_ValueUndefined(); instance->data[%dU]=ESCX_ValueToNumber(instance->values[%dU]);\n'%(index,index,index)) if ecma else (' instance->data[%dU]=0L;\n'%index))
         out.append(' { ESCX_SystemContext system_context; system_context.session_id=1U; system_context.machine_name_id=%dU; system_context.io_processors=(const void*)%s_io_processors; system_context.platform_data=(void*)0; r=ESCX_StateMachineConfigureSystemContext(m,&system_context); if(r!=ESCX_STATUS_PROCESSED)return r; }\n'%(machine_name_id,safe))

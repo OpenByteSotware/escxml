@@ -107,7 +107,13 @@ class Parser:
                 self.diagnostics.append(Diagnostic("ESCX1015", "duplicate data id '%s'" % data_id, location))
             else:
                 self.data_ids[data_id] = location
-                self.data.append(DataItem(data_id, item.get("expr"), location, owner_state))
+                # SCXML permits the initial value in the element body, not only expr.
+                # Preserve function-valued ECMAScript data for backend lowering.
+                expression = item.get("expr")
+                body = (item.text or "").strip()
+                if expression is None and body:
+                    expression = body
+                self.data.append(DataItem(data_id, expression, location, owner_state))
 
     def state(self, element, parent, depth):
         namespace, local = split_tag(element.tag)
