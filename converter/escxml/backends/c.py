@@ -185,6 +185,7 @@ class CBackend(Backend):
                         return '%s(%s)'%(name,','.join(emit(arg) for arg in node.args))
                     if isinstance(node.func,ast.Name) and node.func.id=='ESCX_TYPEOF':
                         return 'ESCX_ValueToNumber(%s)'%utf16_literal_value('string')
+                    if isinstance(node.func,ast.Name) and node.func.id in function_data: return {'kind':'event_serializer','name':node.func.id,'arguments':[tree(v) for v in node.args],'value_type':'String'}
                     if isinstance(node.func,ast.Name) and node.func.id=='In':
                         state=node.args[0].value
                         if state not in sid: raise ValueError("unknown state in In(): '%s'"%state)
@@ -287,6 +288,13 @@ class CBackend(Backend):
             node=parse_expression(text).tree
             destination=('%s->string_data[%dU]'%(context_name,destination_index)) if destination_index is not None else '(char*)0'
             def tagged_value(n):
+                if isinstance(n,ast.Call) and isinstance(n.func,ast.Name) and n.func.id in function_data:
+                    descriptor=function_data[n.func.id]
+                    if len(n.args)!=1 or not isinstance(n.args[0],ast.Name) or n.args[0].id!='_event' or n.keywords:
+                        raise ValueError('ESCX2305: event serializer requires _event')
+                    if destination_index is None:
+                        raise ValueError('ESCX2306: event serializer requires persistent destination storage')
+                    return '%s_serialize_%s(m,%s,ESCX_VALUE_STRING_CAPACITY)'%(safe,ident(descriptor.name),destination)
                 if isinstance(n,ast.Call) and isinstance(n.func,ast.Name) and n.func.id.startswith('ESCX_EXTV_'):
                     value=typed_external_call(n,context_name)
                     return ('ESCX_ValueAssign(%s,ESCX_VALUE_STRING_CAPACITY,%s)'%(destination,value)) if destination_index is not None else value
@@ -335,6 +343,7 @@ class CBackend(Backend):
                     left=tagged_value(n.left); right=tagged_value(n.right)
                     return 'ESCX_ValueStringConcat(%s,ESCX_VALUE_STRING_CAPACITY,%s,%s)'%(destination,left,right)
                 raise ValueError('ESCX1493: expression is not a supported tagged string value')
+            if isinstance(node,ast.Call) and isinstance(node.func,ast.Name) and node.func.id in function_data: return tagged_value(node)
             if isinstance(node,ast.Constant) and isinstance(node.value,str): return tagged_value(node)
             if isinstance(node,ast.Subscript): return tagged_value(node)
             if isinstance(node,ast.Call) and isinstance(node.func,ast.Attribute) and node.func.attr in ('charAt','fromCharCode','substring','slice','substr','replace','replaceAll'): return tagged_value(node)
@@ -600,6 +609,16 @@ class CBackend(Backend):
             out.append('static ESCX_Value %s_current_event_invokeid(ESCX_StateMachine* m) { const ESCX_Event* e; %s_Context* ctx; e=ESCX_StateMachineGetCurrentEvent(m); if((e==(const ESCX_Event*)0)||(e->name_id==ESCX_NO_EVENT)||(e->invoke_id==ESCX_NO_INVOKE)||(m->instance==(void*)0))return ESCX_ValueUndefined(); ctx=(%s_Context*)m->instance; return %s_event_unsigned_string((ESCX_UINT16_T)e->invoke_id,ctx->event_invokeid_string,4U); }\n'%(safe,safe,safe,safe))
             out.append('static ESCX_Value %s_current_event_origin(ESCX_StateMachine* m) { const ESCX_Event* e; e=ESCX_StateMachineGetCurrentEvent(m); if((e==(const ESCX_Event*)0)||(e->name_id==ESCX_NO_EVENT))return ESCX_ValueUndefined(); return ESCX_ValueUndefined(); }\n'%safe)
             out.append('static ESCX_Value %s_current_event_origintype(ESCX_StateMachine* m) { const ESCX_Event* e; e=ESCX_StateMachineGetCurrentEvent(m); if((e==(const ESCX_Event*)0)||(e->name_id==ESCX_NO_EVENT))return ESCX_ValueUndefined(); if(e->origin_type==ESCX_EVENT_ORIGIN_PLATFORM)return %s; if(e->origin_type==ESCX_EVENT_ORIGIN_SCXML)return %s; if(e->origin_type==ESCX_EVENT_ORIGIN_INVOKE)return %s; if(e->origin_type==ESCX_EVENT_ORIGIN_TIMER)return %s; return ESCX_ValueUndefined(); }\n'%(safe,utf16_literal_value('platform'),utf16_literal_value('http://www.w3.org/TR/scxml/#SCXMLEventProcessor'),utf16_literal_value('invoke'),utf16_literal_value('timer')))
+        # Bounded C90 lowering of the recognized event serializer.
+        if function_data:
+            out.append("static int %s_append_value(ESCX_UINT16_T*dst,ESCX_UINT16_T cap,ESCX_UINT16_T*len,ESCX_Value v){ESCX_UINT16_T i,n;const ESCX_UINT16_T*src;static const ESCX_UINT16_T undef[]={117U,110U,100U,101U,102U,105U,110U,101U,100U}; if(v.type==ESCX_VALUE_STRING){src=v.string_value;n=v.string_length;}else if(v.type==ESCX_VALUE_UNDEFINED){src=undef;n=9U;}else{return 0;}if(src==(const ESCX_UINT16_T*)0 || n>=cap || *len>=cap-n)return 0;for(i=0U;i<n;++i)dst[(*len)++]=src[i];dst[*len]=0U;return 1;}\n"%safe)
+            for descriptor in function_data.values():
+                parts=[]
+                for pos,field in enumerate(descriptor.fields):
+                    prefix=(descriptor.separator if pos else '')+field+'='
+                    parts.append('if(!%s_append_value(dst,cap,&length,ESCX_ValueStringCopyUtf8(tmp,64U,%s)))return ESCX_ValueUndefined();'%(safe,c_utf8_literal(prefix)))
+                    parts.append('if(!%s_append_value(dst,cap,&length,%s_current_event_%s(m)))return ESCX_ValueUndefined();'%(safe,safe,field))
+                out.append('static ESCX_Value %s_serialize_%s(ESCX_StateMachine*m,ESCX_UINT16_T*dst,ESCX_UINT16_T cap){ESCX_UINT16_T length,tmp[64];if(dst==(ESCX_UINT16_T*)0||cap==0U)return ESCX_ValueUndefined();length=0U;dst[0]=0U;%s return ESCX_ValueStringView(dst,length); }\n'%(safe,ident(descriptor.name),''.join(parts)))
         state_data={state.id:[] for state in flat}
         root_data=[]
         for index,item in enumerate(machine.data):
@@ -1103,6 +1122,7 @@ set_target_properties(%s PROPERTIES C_STANDARD 90 C_STANDARD_REQUIRED YES C_EXTE
                 if isinstance(node,ast.Subscript): return {'kind':'index','value':tree(node.value),'index':tree(node.slice),'value_type':'StringOrUndefined'}
                 if isinstance(node,ast.Call):
                     if isinstance(node.func,ast.Name) and node.func.id=='ESCX_TYPEOF': return {'kind':'typeof','operand':tree(node.args[0]),'value_type':'String'}
+                    if isinstance(node.func,ast.Name) and node.func.id in function_data: return {'kind':'event_serializer','name':node.func.id,'arguments':[tree(v) for v in node.args],'value_type':'String'}
                     if isinstance(node.func,ast.Name) and node.func.id=='In': return {'kind':'In','state':node.args[0].value}
                     if isinstance(node.func,ast.Name) and node.func.id.startswith('ESCX_EXTV_'): return {'kind':'external_call','name':node.func.id,'arguments':[tree(v) for v in node.args],'value_type':'Tagged'}
                     if isinstance(node.func,ast.Name) and node.func.id.startswith('ESCX_EXT_'): return {'kind':'external_call','name':node.func.id,'arguments':[tree(v) for v in node.args],'value_type':'Number'}
