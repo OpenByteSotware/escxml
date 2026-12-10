@@ -4,7 +4,7 @@
 #include "DataTypes.h"
 #include <limits.h>
 #ifndef ESCX_VALUE_STRING_CAPACITY
-#define ESCX_VALUE_STRING_CAPACITY 64U
+#define ESCX_VALUE_STRING_CAPACITY 512U
 #endif
 typedef enum ESCX_ValueType { ESCX_VALUE_UNDEFINED=0,ESCX_VALUE_NULL=1,ESCX_VALUE_BOOLEAN=2,ESCX_VALUE_NUMBER=3,ESCX_VALUE_STRING=4 } ESCX_ValueType;
 typedef struct ESCX_Value { ESCX_BYTE_T type;ESCX_BOOL_T boolean_value;double number_value;const ESCX_UINT16_T* string_value;ESCX_UINT16_T string_length; } ESCX_Value;
