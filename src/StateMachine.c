@@ -1058,7 +1058,19 @@ static ESCX_ProcessStatus ExecuteSet(ESCX_StateMachine* m, ESCX_UINT16_T* ids, E
 	r = ExecuteWorkspaceExits(m, d); if (r != ESCX_STATUS_PROCESSED)return r; SortTransitionsByDocumentOrder(m, ids, count);
 	for (i = 0U; i < count; ++i) {
 		ESCX_StatusActionFunction checked; int action_status; t = &m->definition->transitions[ids[i]]; checked = ReadStatusAction(&t->status_action); if (checked != (ESCX_StatusActionFunction)0) {
-			action_status = checked(m, d); if (action_status != (int)ESCX_STATUS_PROCESSED)return ReportErrorInternal(m, ESCX_ERROR_EXECUTION, (ESCX_ProcessStatus)action_status);
+			action_status = checked(m, d);
+            if (action_status != (int)ESCX_STATUS_PROCESSED) {
+                ESCX_ProcessStatus reported;
+                reported = ReportErrorInternal(m, ESCX_ERROR_EXECUTION, (ESCX_ProcessStatus)action_status);
+                /* A failed transition executable block is abandoned, but the
+                   already selected target states must still be entered. The
+                   queued error.execution is handled during stabilization. */
+                if ((m->error_execution_event != ESCX_NO_EVENT) &&
+                    (m->running != ESCX_FALSE) &&
+                    ((m->reporting_error != ESCX_FALSE) || (m->pending_error_delivery != ESCX_FALSE)))
+                    continue;
+                return reported;
+            }
 		}
 		else {
 			action = ReadAction(&t->action); if (action != (ESCX_ActionFunction)0)action(m, d);
