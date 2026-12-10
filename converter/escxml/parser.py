@@ -51,6 +51,25 @@ class Parser:
         if namespace not in ALLOWED_NS:
             self.diagnostics.append(Diagnostic("ESCX1002", "unsupported SCXML namespace '%s'" % namespace, location))
 
+    def executable_block(self, elements):
+        """Lower a known ECMAScript syntax error at its execution point.
+
+        This bounded case is an invalid standalone `return` expression in an
+        assignment. A runtime error event replaces the failed action and
+        subsequent siblings in the same executable block are abandoned.
+        """
+        result = []
+        for element in elements:
+            namespace, local = split_tag(element.tag)
+            if (self.datamodel_type == "ecmascript" and local == "assign"
+                    and element.get("expr", "").strip() == "return"):
+                location = self.location(local)
+                self.require_namespace(namespace, location)
+                result.append(Executable("raise", {"event": "error.execution"}, "", [], location))
+                break
+            result.append(self.executable(element))
+        return result
+
     def executable(self, element):
         namespace, local = split_tag(element.tag)
         location = self.location(local)
@@ -62,7 +81,7 @@ class Parser:
             except ValueError as error:
                 self.diagnostics.append(Diagnostic("ESCX1297" if "ESCX1297" in str(error) else "ESCX1296", str(error), location))
         return Executable(local, dict(sorted(element.attrib.items())), (element.text or "").strip(),
-                          [self.executable(child) for child in list(element)], location)
+                          self.executable_block(list(element)), location)
 
     def transition(self, element):
         location = self.location("transition")
@@ -118,7 +137,7 @@ class Parser:
                 transitions.append(self.transition(child))
             elif child_local in ("onentry", "onexit"):
                 self.location(child_local)
-                content = [self.executable(node) for node in list(child)]
+                content = self.executable_block(list(child))
                 (onentry if child_local == "onentry" else onexit).extend(content)
             elif child_local == "initial":
                 iloc = self.location("initial")
