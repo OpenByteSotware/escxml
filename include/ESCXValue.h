@@ -3,16 +3,18 @@
 #include "ESCXNumber.h"
 #include "DataTypes.h"
 #include <limits.h>
+#include <stdio.h>
+#include <math.h>
 #ifndef ESCX_VALUE_STRING_CAPACITY
 #define ESCX_VALUE_STRING_CAPACITY 512U
 #endif
-typedef enum ESCX_ValueType { ESCX_VALUE_UNDEFINED=0,ESCX_VALUE_NULL=1,ESCX_VALUE_BOOLEAN=2,ESCX_VALUE_NUMBER=3,ESCX_VALUE_STRING=4 } ESCX_ValueType;
-typedef struct ESCX_Value { ESCX_BYTE_T type;ESCX_BOOL_T boolean_value;double number_value;const ESCX_UINT16_T* string_value;ESCX_UINT16_T string_length; } ESCX_Value;
-static ESCX_Value ESCX_ValueUndefined(void){ESCX_Value v;v.type=ESCX_VALUE_UNDEFINED;v.boolean_value=ESCX_FALSE;v.number_value=0.0;v.string_value=(const ESCX_UINT16_T*)0;v.string_length=0U;return v;}
-static ESCX_Value ESCX_ValueNull(void){ESCX_Value v;v.type=ESCX_VALUE_NULL;v.boolean_value=ESCX_FALSE;v.number_value=0.0;v.string_value=(const ESCX_UINT16_T*)0;v.string_length=0U;return v;}
-static ESCX_Value ESCX_ValueBoolean(int x){ESCX_Value v;v.type=ESCX_VALUE_BOOLEAN;v.boolean_value=x?ESCX_TRUE:ESCX_FALSE;v.number_value=x?1.0:0.0;v.string_value=(const ESCX_UINT16_T*)0;v.string_length=0U;return v;}
-static ESCX_Value ESCX_ValueNumber(double x){ESCX_Value v;v.type=ESCX_VALUE_NUMBER;v.boolean_value=ESCX_FALSE;v.number_value=x;v.string_value=(const ESCX_UINT16_T*)0;v.string_length=0U;return v;}
-static ESCX_Value ESCX_ValueStringView(const ESCX_UINT16_T* source,ESCX_UINT16_T length){ESCX_Value v;v.type=ESCX_VALUE_STRING;v.boolean_value=length?ESCX_TRUE:ESCX_FALSE;v.number_value=ESCX_NumberNaN();v.string_value=source;v.string_length=length;return v;}
+typedef enum ESCX_ValueType { ESCX_VALUE_UNDEFINED=0,ESCX_VALUE_NULL=1,ESCX_VALUE_BOOLEAN=2,ESCX_VALUE_NUMBER=3,ESCX_VALUE_STRING=4,ESCX_VALUE_ARRAY=5,ESCX_VALUE_OBJECT=6 } ESCX_ValueType;
+typedef struct ESCX_Value { ESCX_BYTE_T type;ESCX_BOOL_T boolean_value;double number_value;const ESCX_UINT16_T* string_value;ESCX_UINT16_T string_length;const struct ESCX_Value* array_elements;ESCX_UINT16_T array_length; } ESCX_Value;
+static ESCX_Value ESCX_ValueUndefined(void){ESCX_Value v;v.type=ESCX_VALUE_UNDEFINED;v.boolean_value=ESCX_FALSE;v.number_value=0.0;v.string_value=(const ESCX_UINT16_T*)0;v.string_length=0U;v.array_elements=(const ESCX_Value*)0;v.array_length=0U;return v;}
+static ESCX_Value ESCX_ValueNull(void){ESCX_Value v;v.type=ESCX_VALUE_NULL;v.boolean_value=ESCX_FALSE;v.number_value=0.0;v.string_value=(const ESCX_UINT16_T*)0;v.string_length=0U;v.array_elements=(const ESCX_Value*)0;v.array_length=0U;return v;}
+static ESCX_Value ESCX_ValueBoolean(int x){ESCX_Value v;v.type=ESCX_VALUE_BOOLEAN;v.boolean_value=x?ESCX_TRUE:ESCX_FALSE;v.number_value=x?1.0:0.0;v.string_value=(const ESCX_UINT16_T*)0;v.string_length=0U;v.array_elements=(const ESCX_Value*)0;v.array_length=0U;return v;}
+static ESCX_Value ESCX_ValueNumber(double x){ESCX_Value v;v.type=ESCX_VALUE_NUMBER;v.boolean_value=ESCX_FALSE;v.number_value=x;v.string_value=(const ESCX_UINT16_T*)0;v.string_length=0U;v.array_elements=(const ESCX_Value*)0;v.array_length=0U;return v;}
+static ESCX_Value ESCX_ValueStringView(const ESCX_UINT16_T* source,ESCX_UINT16_T length){ESCX_Value v;v.type=ESCX_VALUE_STRING;v.boolean_value=length?ESCX_TRUE:ESCX_FALSE;v.number_value=ESCX_NumberNaN();v.string_value=source;v.string_length=length;v.array_elements=(const ESCX_Value*)0;v.array_length=0U;return v;}
 static ESCX_BOOL_T ESCX_Utf8Next(const unsigned char** cursor,unsigned long* scalar){const unsigned char* p;unsigned long c,min;ESCX_BYTE_T count,i;p=*cursor;c=*p++;if(c<0x80UL){*scalar=c;*cursor=p;return ESCX_TRUE;}if((c&0xE0UL)==0xC0UL){count=1U;c&=0x1FUL;min=0x80UL;}else if((c&0xF0UL)==0xE0UL){count=2U;c&=0x0FUL;min=0x800UL;}else if((c&0xF8UL)==0xF0UL){count=3U;c&=0x07UL;min=0x10000UL;}else return ESCX_FALSE;for(i=0U;i<count;++i){if((p[i]&0xC0U)!=0x80U)return ESCX_FALSE;c=(c<<6)|(unsigned long)(p[i]&0x3FU);}p+=count;if(c<min||c>0x10FFFFUL||(c>=0xD800UL&&c<=0xDFFFUL))return ESCX_FALSE;*scalar=c;*cursor=p;return ESCX_TRUE;}
 static ESCX_Value ESCX_ValueStringCopyUtf8(ESCX_UINT16_T* destination,ESCX_UINT16_T capacity,const char* source){const unsigned char* p;unsigned long scalar;ESCX_UINT16_T n;if(destination==(ESCX_UINT16_T*)0||capacity==0U||source==(const char*)0)return ESCX_ValueUndefined();p=(const unsigned char*)source;n=0U;while(*p){if(ESCX_Utf8Next(&p,&scalar)==ESCX_FALSE){destination[0]=0U;return ESCX_ValueUndefined();}if(scalar<=0xFFFFUL){if((ESCX_UINT16_T)(n+1U)>=capacity){destination[0]=0U;return ESCX_ValueUndefined();}destination[n++]=(ESCX_UINT16_T)scalar;}else{if((ESCX_UINT16_T)(n+2U)>=capacity){destination[0]=0U;return ESCX_ValueUndefined();}scalar-=0x10000UL;destination[n++]=(ESCX_UINT16_T)(0xD800UL+(scalar>>10));destination[n++]=(ESCX_UINT16_T)(0xDC00UL+(scalar&0x3FFUL));}}destination[n]=0U;return ESCX_ValueStringView(destination,n);}
 static double ESCX_ValueStringLength(ESCX_Value source){return(source.type==ESCX_VALUE_STRING)?(double)source.string_length:ESCX_NumberNaN();}
@@ -44,6 +46,46 @@ static ESCX_Value ESCX_ValueRegexReplace(ESCX_UINT16_T* destination,ESCX_UINT16_
 static ESCX_Value ESCX_ValueStringCopy(ESCX_UINT16_T* destination,ESCX_UINT16_T capacity,ESCX_Value source){ESCX_UINT16_T i;if(source.type!=ESCX_VALUE_STRING||destination==(ESCX_UINT16_T*)0||capacity==0U||source.string_length>=capacity)return ESCX_ValueUndefined();for(i=0U;i<source.string_length;++i)destination[i]=source.string_value[i];destination[source.string_length]=0U;return ESCX_ValueStringView(destination,source.string_length);}
 static ESCX_Value ESCX_ValueAssign(ESCX_UINT16_T* destination,ESCX_UINT16_T capacity,ESCX_Value source){if(source.type==ESCX_VALUE_STRING)return ESCX_ValueStringCopy(destination,capacity,source);return source;}
 static ESCX_Value ESCX_ValueStringConcat(ESCX_UINT16_T* destination,ESCX_UINT16_T capacity,ESCX_Value a,ESCX_Value b){ESCX_UINT16_T i,n;if(a.type!=ESCX_VALUE_STRING||b.type!=ESCX_VALUE_STRING||destination==(ESCX_UINT16_T*)0||(unsigned long)a.string_length+(unsigned long)b.string_length>=(unsigned long)capacity)return ESCX_ValueUndefined();n=0U;for(i=0U;i<a.string_length;++i)destination[n++]=a.string_value[i];for(i=0U;i<b.string_length;++i)destination[n++]=b.string_value[i];destination[n]=0U;return ESCX_ValueStringView(destination,n);}
+static ESCX_Value ESCX_ValueObject(void){ESCX_Value v=ESCX_ValueUndefined();v.type=ESCX_VALUE_OBJECT;return v;}
+static ESCX_Value ESCX_ValueArrayView(const ESCX_Value* elements,ESCX_UINT16_T length){ESCX_Value v=ESCX_ValueUndefined();v.type=ESCX_VALUE_ARRAY;v.array_elements=elements;v.array_length=length;return v;}
+/* Non-owning, bounded views. Caller retains all backing storage through event dispatch. */
+typedef struct ESCX_ObjectEntry { const ESCX_UINT16_T* key; ESCX_UINT16_T key_length; ESCX_Value value; } ESCX_ObjectEntry;
+static ESCX_Value ESCX_ValueObjectView(const ESCX_ObjectEntry* entries,ESCX_UINT16_T length){ESCX_Value v=ESCX_ValueObject();v.array_elements=(const ESCX_Value*)entries;v.array_length=length;return v;}
+static ESCX_Value ESCX_ValueArrayAt(ESCX_Value v,double index){ESCX_UINT16_T i;if(v.type!=ESCX_VALUE_ARRAY||v.array_elements==(const ESCX_Value*)0||index<0.0||index>=(double)v.array_length)return ESCX_ValueUndefined();i=(ESCX_UINT16_T)index;if((double)i!=index)return ESCX_ValueUndefined();return v.array_elements[i];}
+static ESCX_Value ESCX_ValueObjectGet(ESCX_Value v,const ESCX_UINT16_T* key,ESCX_UINT16_T length){const ESCX_ObjectEntry* entries;ESCX_UINT16_T i,j;if(v.type!=ESCX_VALUE_OBJECT||v.array_elements==(const ESCX_Value*)0||key==(const ESCX_UINT16_T*)0)return ESCX_ValueUndefined();entries=(const ESCX_ObjectEntry*)v.array_elements;for(i=0U;i<v.array_length;++i){if(entries[i].key_length!=length||entries[i].key==(const ESCX_UINT16_T*)0)continue;for(j=0U;j<length;++j)if(entries[i].key[j]!=key[j])break;if(j==length)return entries[i].value;}return ESCX_ValueUndefined();}
+/* Bounded ECMAScript-style string conversion; depth guard prevents cyclic views. */
+static ESCX_BOOL_T ESCX_ValueAppendCoerced(ESCX_UINT16_T* dst,ESCX_UINT16_T cap,ESCX_UINT16_T* length,ESCX_Value v,ESCX_BYTE_T depth){
+    const char* ascii;char number[128];ESCX_UINT16_T i;ESCX_UINT16_T n;ESCX_Value item;
+    if(dst==(ESCX_UINT16_T*)0||length==(ESCX_UINT16_T*)0||cap==0U||*length>=cap)return ESCX_FALSE;
+    if(v.type==ESCX_VALUE_ARRAY){
+        if(depth>=8U|| (v.array_length!=0U&&v.array_elements==(const ESCX_Value*)0))return ESCX_FALSE;
+        for(i=0U;i<v.array_length;++i){
+            if(i!=0U){if(*length>=cap-1U)return ESCX_FALSE;dst[(*length)++]=44U;dst[*length]=0U;}
+            item=v.array_elements[i];
+            if(item.type!=ESCX_VALUE_UNDEFINED&&item.type!=ESCX_VALUE_NULL){
+                if(!ESCX_ValueAppendCoerced(dst,cap,length,item,(ESCX_BYTE_T)(depth+1U)))return ESCX_FALSE;
+            }
+        }
+        return ESCX_TRUE;
+    }
+    if(v.type==ESCX_VALUE_STRING){
+        if(v.string_length!=0U&&v.string_value==(const ESCX_UINT16_T*)0)return ESCX_FALSE;
+        if((unsigned long)*length+(unsigned long)v.string_length>=(unsigned long)cap)return ESCX_FALSE;
+        for(i=0U;i<v.string_length;++i)dst[(*length)++]=v.string_value[i];dst[*length]=0U;return ESCX_TRUE;
+    }
+    if(v.type==ESCX_VALUE_UNDEFINED)ascii="undefined";
+    else if(v.type==ESCX_VALUE_NULL)ascii="null";
+    else if(v.type==ESCX_VALUE_BOOLEAN)ascii=v.boolean_value?"true":"false";
+    else if(v.type==ESCX_VALUE_OBJECT)ascii="[object Object]";
+    else if(v.type==ESCX_VALUE_NUMBER){
+        if(v.number_value!=v.number_value)ascii="NaN";
+        else if(v.number_value>1.0e308)ascii="Infinity";
+        else if(v.number_value< -1.0e308)ascii="-Infinity";
+        else {sprintf(number,"%.15g",v.number_value==0.0?0.0:v.number_value);ascii=number;}
+    }else return ESCX_FALSE;
+    n=0U;while(ascii[n]!='\0'){if(*length>=cap-1U)return ESCX_FALSE;dst[(*length)++]=(ESCX_UINT16_T)(unsigned char)ascii[n++];}
+    dst[*length]=0U;return ESCX_TRUE;
+}
 static ESCX_BOOL_T ESCX_ValueStringEqual(ESCX_Value a,ESCX_Value b){ESCX_UINT16_T i;if(a.type!=ESCX_VALUE_STRING||b.type!=ESCX_VALUE_STRING||a.string_length!=b.string_length)return ESCX_FALSE;for(i=0U;i<a.string_length;++i)if(a.string_value[i]!=b.string_value[i])return ESCX_FALSE;return ESCX_TRUE;}
 static double ESCX_ValueToNumber(ESCX_Value v){if(v.type==ESCX_VALUE_NUMBER)return v.number_value;if(v.type==ESCX_VALUE_BOOLEAN)return v.boolean_value?1.0:0.0;if(v.type==ESCX_VALUE_NULL)return 0.0;return ESCX_NumberNaN();}
 static ESCX_BOOL_T ESCX_ValueToBoolean(ESCX_Value v){if(v.type==ESCX_VALUE_UNDEFINED||v.type==ESCX_VALUE_NULL)return ESCX_FALSE;if(v.type==ESCX_VALUE_BOOLEAN)return v.boolean_value;if(v.type==ESCX_VALUE_NUMBER)return((v.number_value!=0.0)&&(v.number_value==v.number_value))?ESCX_TRUE:ESCX_FALSE;if(v.type==ESCX_VALUE_STRING)return v.string_length?ESCX_TRUE:ESCX_FALSE;return ESCX_FALSE;}

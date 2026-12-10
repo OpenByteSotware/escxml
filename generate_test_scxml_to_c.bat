@@ -2,14 +2,6 @@ REM python converter\escxmlc.py <filename> --backend c --output generated --name
 
 REM python converter\escxmlc.py --backend c --output generated --name w3c_mand_test --explicit-final pass
 
-REM conformance\w3c\mandatory\Manual\test415.scxml
-REM conformance\w3c\mandatory\Manual\test314.scxml
-REM conformance\w3c\mandatory\Manual\test313.scxml
-REM conformance\w3c\mandatory\Manual\test307.scxml
-REM conformance\w3c\mandatory\Manual\test301.scxml
-REM conformance\w3c\mandatory\Manual\test250.scxml
-REM conformance\w3c\mandatory\Manual\test230.scxml
-REM conformance\w3c\mandatory\Manual\test178.scxml
 REM conformance\w3c\mandatory\Auto\test580.scxml
 REM conformance\w3c\mandatory\Auto\test579.scxml
 REM conformance\w3c\mandatory\Auto\test576.scxml

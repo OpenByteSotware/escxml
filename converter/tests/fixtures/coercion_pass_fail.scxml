@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" datamodel="ecmascript" initial="start">
+  <state id="start"><transition event="go" target="pass"/><transition event="error.execution" target="fail"/><onentry><raise event="go"/></onentry></state>
+  <final id="pass"/><final id="fail"/>
+</scxml>

@@ -33,13 +33,29 @@ class CBackend(Backend):
         def collect_nodes(nodes):
             for node in nodes:all_states.append(node);collect_nodes(node.states)
         collect_nodes(machine.states);child_specs=[]
+        # Namespace inline invoke artifacts by the parent output identity.  The
+        # parser's __escx_inline_0001 counter restarts for each input file.
+        parent_stem=ident(Path(machine.source).stem if machine.source else 'machine')
+        parent_identity=ident(getattr(options, 'name', None) or machine.name or parent_stem)
         if any(st.invokes for st in all_states):
             from ..parser import parse_file, parse_text
             for owner in all_states:
                 for invoke in owner.invokes:
                     child_path=(Path(machine.source).parent/invoke.src).resolve()
                     if child_path.suffix.lower() not in ('.scxml','.xml'):raise ValueError('ESCX2494: invoke src must name a local SCXML file')
-                    child=(parse_text(invoke.inline_xml, str(child_path)) if invoke.inline_xml else parse_file(child_path));child_name=ident(child.name or child_path.stem);self.emit(child,output,ValueOptions(child_name,invoke_stack));child_specs.append((owner,invoke,child_name,child_path.stem,child_path))
+                    if invoke.inline_xml:
+                        # Inline SCXML is a separate invoked session, but its
+                        # generated C symbols and directory must be unique.
+                        child_folder=ident(parent_stem+'_'+parent_identity+'_'+child_path.stem)
+                        child_path=child_path.with_name(child_folder+'.scxml')
+                        child=parse_text(invoke.inline_xml, str(child_path))
+                        child_name=child_folder
+                    else:
+                        child=parse_file(child_path)
+                        child_name=ident(child.name or child_path.stem)
+                        child_folder=child_path.stem
+                    self.emit(child,output,ValueOptions(child_name,invoke_stack))
+                    child_specs.append((owner,invoke,child_name,child_folder,child_path))
         source_stem=Path(machine.source).stem if machine.source else "machine"
         safe=ident(getattr(options,"name",None) or machine.name or source_stem or "machine")
         folder=ident(source_stem or safe)
@@ -122,6 +138,8 @@ class CBackend(Backend):
                     if node.id not in data_index: raise ValueError("unknown datamodel variable '%s'"%node.id)
                     return 'ctx->data[%dU]'%data_index[node.id]
                 if isinstance(node,ast.Attribute):
+                    if ecma and isinstance(node.value,ast.Attribute) and isinstance(node.value.value,ast.Name) and node.value.value.id=='_event' and node.value.attr=='data':
+                        return 'ESCX_ValueToNumber(%s)'%value_constructor(ast.unparse(node))
                     if isinstance(node.value,ast.Name) and node.value.id=='Math' and node.attr in ('E','LN2','LN10','LOG2E','LOG10E','PI','SQRT1_2','SQRT2'):
                         if not ecma: raise ValueError('ESCX3001: Math requires ECMAScript datamodel')
                         constants={'E':'2.7182818284590452354','LN2':'0.69314718055994530942','LN10':'2.30258509299404568402','LOG2E':'1.44269504088896340736','LOG10E':'0.43429448190325182765','PI':'3.14159265358979323846','SQRT1_2':'0.70710678118654752440','SQRT2':'1.41421356237309504880'}
@@ -136,6 +154,8 @@ class CBackend(Backend):
                 if isinstance(node,ast.Subscript) and isinstance(node.value,ast.Name) and node.value.id in array_literals:
                     return 'ESCX_ValueToNumber(ESCX_ArrayAt(&ctx->arrays[%dU],%s))'%(data_index[node.value.id],emit(node.slice))
                 if isinstance(node,ast.Subscript):
+                    if ecma and isinstance(node.value,ast.Attribute) and isinstance(node.value.value,ast.Name) and node.value.value.id=='_event' and node.value.attr=='data':
+                        return 'ESCX_ValueToNumber(%s)'%value_constructor(ast.unparse(node))
                     raise ValueError('ESCX1695: string indexing requires tagged lowering')
                 if isinstance(node,ast.Call) and isinstance(node.func,ast.Attribute) and isinstance(node.func.value,ast.Name) and node.func.value.id in array_literals and node.func.attr in ('push','pop','shift','unshift','indexOf','lastIndexOf','includes'):
                     method=node.func.attr
@@ -270,6 +290,45 @@ class CBackend(Backend):
         def condition_expression_c(text):
             expression=parse_expression(text)
             node=expression.tree
+            # Keep event payload values tagged through condition truthiness and
+            # equality; converting to number loses string/object semantics.
+            if ecma:
+                def event_accessor(n):
+                    return (isinstance(n,ast.Attribute) and isinstance(n.value,ast.Name)
+                            and n.value.id=='_event' and n.attr=='data') or (
+                            isinstance(n,(ast.Attribute,ast.Subscript)) and
+                            isinstance(n.value,ast.Attribute) and
+                            isinstance(n.value.value,ast.Name) and
+                            n.value.value.id=='_event' and n.value.attr=='data')
+                def tagged_operand(n):
+                    if event_accessor(n): return value_constructor(ast.unparse(n))
+                    if isinstance(n,ast.Name) and n.id in data_index:
+                        return 'ctx->values[%dU]'%data_index[n.id]
+                    if isinstance(n,ast.Constant):
+                        if isinstance(n.value,str): return utf16_literal_value(n.value)
+                        if n.value is None: return 'ESCX_ValueNull()'
+                        if isinstance(n.value,bool): return 'ESCX_ValueBoolean(%s)'%('ESCX_TRUE' if n.value else 'ESCX_FALSE')
+                        if isinstance(n.value,(int,float)): return 'ESCX_ValueNumber(%s)'%repr(float(n.value))
+                    if isinstance(n,ast.Name) and n.id=='ESCX_NULL': return 'ESCX_ValueNull()'
+                    return None
+                def condition_node(n):
+                    if event_accessor(n):
+                        return 'ESCX_ValueToBoolean(%s)'%tagged_operand(n)
+                    if isinstance(n,ast.UnaryOp) and isinstance(n.op,ast.Not):
+                        return '(!(%s))'%condition_node(n.operand)
+                    if isinstance(n,ast.BoolOp):
+                        joiner=' && ' if isinstance(n.op,ast.And) else ' || '
+                        return '('+joiner.join(condition_node(v) for v in n.values)+')'
+                    if isinstance(n,ast.Compare) and len(n.ops)==1 and isinstance(n.ops[0],(ast.Eq,ast.NotEq,ast.Is,ast.IsNot)):
+                        left=tagged_operand(n.left); right=tagged_operand(n.comparators[0])
+                        if left is not None and right is not None and (event_accessor(n.left) or event_accessor(n.comparators[0])):
+                            strict=isinstance(n.ops[0],(ast.Is,ast.IsNot))
+                            eq='ESCX_ValueStrictEqual' if strict else 'ESCX_ValueAbstractEqual'
+                            result='%s(%s,%s)'%(eq,left,right)
+                            return '(!%s)'%result if isinstance(n.ops[0],(ast.NotEq,ast.IsNot)) else result
+                    return expression_c(ast.unparse(n))
+                if any(event_accessor(n) for n in ast.walk(node)):
+                    return condition_node(node)
             if ecma and isinstance(node,ast.Name) and node.id in data_index:
                 return 'ESCX_ValueToBoolean(ctx->values[%dU])'%data_index[node.id]
             if ecma and isinstance(node,ast.Subscript) and isinstance(node.value,ast.Name) and node.value.id in data_index:
@@ -334,6 +393,16 @@ class CBackend(Backend):
                     if n.func.value.id=='String' and n.func.attr=='fromCharCode':
                         if destination_index is None: raise ValueError('ESCX1796: fromCharCode destination storage is required')
                         return 'ESCX_ValueStringFromCharCode(%s,ESCX_VALUE_STRING_CAPACITY,%s)'%(destination,argument)
+                if isinstance(n,ast.Attribute) and isinstance(n.value,ast.Name) and n.value.id=='_event' and n.attr=='data':
+                    return '%s_current_event_data(m)'%safe
+                if isinstance(n,ast.Subscript) and isinstance(n.value,ast.Attribute) and isinstance(n.value.value,ast.Name) and n.value.value.id=='_event' and n.value.attr=='data':
+                    if isinstance(n.slice,ast.Constant) and isinstance(n.slice.value,str):
+                        literal=utf16_literal_value(n.slice.value)
+                        return 'ESCX_ValueObjectGet(%s_current_event_data(m),%s.string_value,%s.string_length)'%(safe,literal,literal)
+                    return 'ESCX_ValueArrayAt(%s_current_event_data(m),%s)'%(safe,expression_c(ast.unparse(n.slice)))
+                if isinstance(n,ast.Attribute) and isinstance(n.value,ast.Attribute) and isinstance(n.value.value,ast.Name) and n.value.value.id=='_event' and n.value.attr=='data':
+                    literal=utf16_literal_value(n.attr)
+                    return 'ESCX_ValueObjectGet(%s_current_event_data(m),%s.string_value,%s.string_length)'%(safe,literal,literal)
                 if isinstance(n,ast.Subscript) and isinstance(n.value,ast.Name) and n.value.id in data_index:
                     indexed='ESCX_ValueStringAt(%s->values[%dU],%s)'%(context_name,data_index[n.value.id],expression_c(ast.unparse(n.slice) if hasattr(ast,'unparse') else str(n.slice.value)))
                     if destination_index is None: return indexed
@@ -611,7 +680,7 @@ class CBackend(Backend):
             out.append('static ESCX_Value %s_current_event_origintype(ESCX_StateMachine* m) { const ESCX_Event* e; e=ESCX_StateMachineGetCurrentEvent(m); if((e==(const ESCX_Event*)0)||(e->name_id==ESCX_NO_EVENT))return ESCX_ValueUndefined(); if(e->origin_type==ESCX_EVENT_ORIGIN_PLATFORM)return %s; if(e->origin_type==ESCX_EVENT_ORIGIN_SCXML)return %s; if(e->origin_type==ESCX_EVENT_ORIGIN_INVOKE)return %s; if(e->origin_type==ESCX_EVENT_ORIGIN_TIMER)return %s; return ESCX_ValueUndefined(); }\n'%(safe,utf16_literal_value('platform'),utf16_literal_value('http://www.w3.org/TR/scxml/#SCXMLEventProcessor'),utf16_literal_value('invoke'),utf16_literal_value('timer')))
         # Bounded C90 lowering of the recognized event serializer.
         if function_data:
-            out.append("static int %s_append_value(ESCX_UINT16_T*dst,ESCX_UINT16_T cap,ESCX_UINT16_T*len,ESCX_Value v){ESCX_UINT16_T i,n;const ESCX_UINT16_T*src;static const ESCX_UINT16_T undef[]={117U,110U,100U,101U,102U,105U,110U,101U,100U}; if(v.type==ESCX_VALUE_STRING){src=v.string_value;n=v.string_length;}else if(v.type==ESCX_VALUE_UNDEFINED){src=undef;n=9U;}else if(v.type==ESCX_VALUE_NULL){static const ESCX_UINT16_T z[]={110U,117U,108U,108U};src=z;n=4U;}else if(v.type==ESCX_VALUE_BOOLEAN){static const ESCX_UINT16_T t[]={116U,114U,117U,101U};static const ESCX_UINT16_T f[]={102U,97U,108U,115U,101U};src=v.boolean_value?t:f;n=v.boolean_value?4U:5U;}else{return 0;}if(src==(const ESCX_UINT16_T*)0 || n>=cap || *len>=cap-n)return 0;for(i=0U;i<n;++i)dst[(*len)++]=src[i];dst[*len]=0U;return 1;}\n"%safe)
+            out.append('static int %s_append_value(ESCX_UINT16_T*dst,ESCX_UINT16_T cap,ESCX_UINT16_T*len,ESCX_Value v){return ESCX_ValueAppendCoerced(dst,cap,len,v,0U)!=ESCX_FALSE;}\n'%safe)
             for descriptor in function_data.values():
                 parts=[]
                 for pos,field in enumerate(descriptor.fields):
@@ -1023,6 +1092,9 @@ int main(void)
         cmake='''cmake_minimum_required(VERSION 3.15)
 project(%s_generated LANGUAGES C)
 
+# Record the source directory so the generated aggregator does not add it twice.
+set_property(GLOBAL APPEND PROPERTY ESCXML_GENERATED_REGISTERED_DIRS "${CMAKE_CURRENT_LIST_DIR}")
+
 if(NOT TARGET ESCXML::Runtime)
     set(ESCXML_RUNTIME_DIR "${CMAKE_CURRENT_LIST_DIR}/../.." CACHE PATH "ESCXML runtime source directory")
     add_subdirectory(${ESCXML_RUNTIME_DIR} escxml_runtime_build EXCLUDE_FROM_ALL)
@@ -1156,8 +1228,13 @@ list(SORT ESCXML_GENERATED_CHILDREN)
 foreach(ESCXML_GENERATED_CHILD IN LISTS ESCXML_GENERATED_CHILDREN)
     if(IS_DIRECTORY "${CMAKE_CURRENT_LIST_DIR}/${ESCXML_GENERATED_CHILD}" AND
        EXISTS "${CMAKE_CURRENT_LIST_DIR}/${ESCXML_GENERATED_CHILD}/CMakeLists.txt")
-        message(STATUS "Adding generated ESCXML machine: ${ESCXML_GENERATED_CHILD}")
-        add_subdirectory("${ESCXML_GENERATED_CHILD}")
+        # A parent invoke may already have added this directory as a dependency.
+        get_property(ESCXML_REGISTERED GLOBAL PROPERTY ESCXML_GENERATED_REGISTERED_DIRS)
+        list(FIND ESCXML_REGISTERED "${CMAKE_CURRENT_LIST_DIR}/${ESCXML_GENERATED_CHILD}" ESCXML_ALREADY_ADDED)
+        if(ESCXML_ALREADY_ADDED EQUAL -1)
+            message(STATUS "Adding generated ESCXML machine: ${ESCXML_GENERATED_CHILD}")
+            add_subdirectory("${ESCXML_GENERATED_CHILD}")
+        endif()
     endif()
 endforeach()
 """
