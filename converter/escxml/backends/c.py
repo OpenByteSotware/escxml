@@ -717,16 +717,14 @@ class CBackend(Backend):
                     elif method=='sort' and len(args)==0:
                         stmt='ESCX_ArraySortNumeric(&ctx->arrays[%dU])'%idx
                     elif method=='splice' and len(args)>=1 and dest!=source:
-                        delete_count=args[1] if len(args)>1 else '((double)ctx->arrays[%dU].length)'%idx
+                        deletion=args[1] if len(args)>1 else '((double)ctx->arrays[%dU].length)'%idx
                         insert=args[2:]
-                        if len(insert)>16: raise ValueError('ESCX_ARRAY_STAGE22: insertion exceeds fixed array capacity')
+                        if len(insert)>16:raise ValueError('ESCX_ARRAY_STAGE22: too many insertion arguments')
                         if insert:
-                            lines.append(indent+'{ ESCX_Value escx_insert[%d];\n'%len(insert))
-                            for j,value in enumerate(insert):
-                                lines.append(indent+'escx_insert[%d]=ESCX_ValueNumber(%s);\n'%(j,value))
-                            stmt='ESCX_ArraySplice(&ctx->arrays[%dU],&ctx->arrays[%dU],%s,%s,escx_insert,%dU)'%(data_index[dest],idx,args[0],delete_count,len(insert))
-                        else:
-                            stmt='ESCX_ArraySplice(&ctx->arrays[%dU],&ctx->arrays[%dU],%s,%s,(const ESCX_Value*)0,0U)'%(data_index[dest],idx,args[0],delete_count)
+                            lines.append(indent+'{ ESCX_Value escx_splice_items[%d];\n'%len(insert))
+                            for j,expression in enumerate(insert):
+                                lines.append(indent+'escx_splice_items[%d]=ESCX_ValueNumber(%s);\n'%(j,expression))
+                        stmt='ESCX_ArraySplice(&ctx->arrays[%dU],&ctx->arrays[%dU],%s,%s,%s,%dU)'%(data_index[dest],idx,args[0],deletion,'escx_splice_items' if insert else '(const ESCX_Value*)0',len(insert))
                     else:raise ValueError('ESCX_ARRAY_STAGE22: unsupported method arguments')
                     lines.append(indent+'if(m->instance==(void*)0)return (int)ESCX_STATUS_CALLBACK_FAILED; ctx=(%s_Context*)m->instance;\n'%safe)
                     lines.append(indent+'if(!%s)return (int)ESCX_STATUS_CALLBACK_FAILED;\n'%stmt)

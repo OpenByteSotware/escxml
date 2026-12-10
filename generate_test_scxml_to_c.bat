@@ -1,4 +1,181 @@
 REM python converter\escxmlc.py <filename> --backend c --output generated --name <testname>
+
+REM python converter\escxmlc.py --backend c --output generated --name w3c_mand_test --explicit-final pass
+
+REM conformance\w3c\mandatory\Manual\test415.scxml
+REM conformance\w3c\mandatory\Manual\test314.scxml
+REM conformance\w3c\mandatory\Manual\test313.scxml
+REM conformance\w3c\mandatory\Manual\test307.scxml
+REM conformance\w3c\mandatory\Manual\test301.scxml
+REM conformance\w3c\mandatory\Manual\test250.scxml
+REM conformance\w3c\mandatory\Manual\test230.scxml
+REM conformance\w3c\mandatory\Manual\test178.scxml
+REM conformance\w3c\mandatory\Auto\test580.scxml
+REM conformance\w3c\mandatory\Auto\test579.scxml
+REM conformance\w3c\mandatory\Auto\test576.scxml
+REM conformance\w3c\mandatory\Auto\test570.scxml
+REM conformance\w3c\mandatory\Auto\test554.scxml
+REM conformance\w3c\mandatory\Auto\test553.scxml
+REM conformance\w3c\mandatory\Auto\test552.txt
+REM conformance\w3c\mandatory\Auto\test552.scxml
+REM conformance\w3c\mandatory\Auto\test551.scxml
+REM conformance\w3c\mandatory\Auto\test550.scxml
+REM conformance\w3c\mandatory\Auto\test533.scxml
+REM conformance\w3c\mandatory\Auto\test530.scxml
+REM conformance\w3c\mandatory\Auto\test529.scxml
+REM conformance\w3c\mandatory\Auto\test528.scxml
+REM conformance\w3c\mandatory\Auto\test527.scxml
+REM conformance\w3c\mandatory\Auto\test525.scxml
+REM conformance\w3c\mandatory\Auto\test521.scxml
+REM conformance\w3c\mandatory\Auto\test506.scxml
+REM conformance\w3c\mandatory\Auto\test505.scxml
+REM conformance\w3c\mandatory\Auto\test504.scxml
+REM conformance\w3c\mandatory\Auto\test503.scxml
+REM conformance\w3c\mandatory\Auto\test501.scxml
+REM conformance\w3c\mandatory\Auto\test500.scxml
+REM conformance\w3c\mandatory\Auto\test496.scxml
+REM conformance\w3c\mandatory\Auto\test495.scxml
+REM conformance\w3c\mandatory\Auto\test488.scxml
+REM conformance\w3c\mandatory\Auto\test487.scxml
+REM conformance\w3c\mandatory\Auto\test423.scxml
+REM conformance\w3c\mandatory\Auto\test422.scxml
+REM conformance\w3c\mandatory\Auto\test421.scxml
+REM conformance\w3c\mandatory\Auto\test419.scxml
+REM conformance\w3c\mandatory\Auto\test417.scxml
+REM conformance\w3c\mandatory\Auto\test416.scxml
+REM conformance\w3c\mandatory\Auto\test413.scxml
+REM conformance\w3c\mandatory\Auto\test412.scxml
+REM conformance\w3c\mandatory\Auto\test411.scxml
+REM conformance\w3c\mandatory\Auto\test409.scxml
+REM conformance\w3c\mandatory\Auto\test407.scxml
+REM conformance\w3c\mandatory\Auto\test406.scxml
+REM conformance\w3c\mandatory\Auto\test405.scxml
+REM conformance\w3c\mandatory\Auto\test404.scxml
+REM conformance\w3c\mandatory\Auto\test403c.scxml
+REM conformance\w3c\mandatory\Auto\test403b.scxml
+REM conformance\w3c\mandatory\Auto\test403a.scxml
+REM conformance\w3c\mandatory\Auto\test402.scxml
+REM conformance\w3c\mandatory\Auto\test401.scxml
+REM conformance\w3c\mandatory\Auto\test399.scxml
+REM conformance\w3c\mandatory\Auto\test396.scxml
+REM conformance\w3c\mandatory\Auto\test388.scxml
+REM conformance\w3c\mandatory\Auto\test387.scxml
+REM conformance\w3c\mandatory\Auto\test378.scxml
+REM conformance\w3c\mandatory\Auto\test377.scxml
+REM conformance\w3c\mandatory\Auto\test376.scxml
+REM conformance\w3c\mandatory\Auto\test375.scxml
+REM conformance\w3c\mandatory\Auto\test372.scxml
+REM conformance\w3c\mandatory\Auto\test364.scxml
+REM conformance\w3c\mandatory\Auto\test355.scxml
+REM conformance\w3c\mandatory\Auto\test354.scxml
+REM conformance\w3c\mandatory\Auto\test352.scxml
+REM conformance\w3c\mandatory\Auto\test351.scxml
+REM conformance\w3c\mandatory\Auto\test350.scxml
+REM conformance\w3c\mandatory\Auto\test349.scxml
+REM conformance\w3c\mandatory\Auto\test348.scxml
+REM conformance\w3c\mandatory\Auto\test347.scxml
+REM conformance\w3c\mandatory\Auto\test346.scxml
+REM conformance\w3c\mandatory\Auto\test344.scxml
+REM conformance\w3c\mandatory\Auto\test343.scxml
+REM conformance\w3c\mandatory\Auto\test342.scxml
+REM conformance\w3c\mandatory\Auto\test339.scxml
+REM conformance\w3c\mandatory\Auto\test338.scxml
+REM conformance\w3c\mandatory\Auto\test337.scxml
+REM conformance\w3c\mandatory\Auto\test336.scxml
+REM conformance\w3c\mandatory\Auto\test335.scxml
+REM conformance\w3c\mandatory\Auto\test333.scxml
+REM conformance\w3c\mandatory\Auto\test332.scxml
+REM conformance\w3c\mandatory\Auto\test331.scxml
+REM conformance\w3c\mandatory\Auto\test330.scxml
+REM conformance\w3c\mandatory\Auto\test329.scxml
+REM conformance\w3c\mandatory\Auto\test326.scxml
+REM conformance\w3c\mandatory\Auto\test325.scxml
+REM conformance\w3c\mandatory\Auto\test324.scxml
+REM conformance\w3c\mandatory\Auto\test323.scxml
+REM conformance\w3c\mandatory\Auto\test322.scxml
+REM conformance\w3c\mandatory\Auto\test321.scxml
+REM conformance\w3c\mandatory\Auto\test319.scxml
+REM conformance\w3c\mandatory\Auto\test318.scxml
+REM conformance\w3c\mandatory\Auto\test312.scxml
+REM conformance\w3c\mandatory\Auto\test311.scxml
+REM conformance\w3c\mandatory\Auto\test310.scxml
+REM conformance\w3c\mandatory\Auto\test309.scxml
+REM conformance\w3c\mandatory\Auto\test304.scxml
+REM conformance\w3c\mandatory\Auto\test303.scxml
+REM conformance\w3c\mandatory\Auto\test302.scxml
+REM conformance\w3c\mandatory\Auto\test298.scxml
+REM conformance\w3c\mandatory\Auto\test294.scxml
+REM conformance\w3c\mandatory\Auto\test287.scxml
+REM conformance\w3c\mandatory\Auto\test286.scxml
+REM conformance\w3c\mandatory\Auto\test280.scxml
+REM conformance\w3c\mandatory\Auto\test279.scxml
+REM conformance\w3c\mandatory\Auto\test277.scxml
+REM conformance\w3c\mandatory\Auto\test276sub1.scxml
+REM conformance\w3c\mandatory\Auto\test276.scxml
+REM conformance\w3c\mandatory\Auto\test253.scxml
+REM conformance\w3c\mandatory\Auto\test252.scxml
+REM conformance\w3c\mandatory\Auto\test247.scxml
+REM conformance\w3c\mandatory\Auto\test245.scxml
+REM conformance\w3c\mandatory\Auto\test244.scxml
+REM conformance\w3c\mandatory\Auto\test243.scxml
+REM conformance\w3c\mandatory\Auto\test242.scxml
+REM conformance\w3c\mandatory\Auto\test241.scxml
+REM conformance\w3c\mandatory\Auto\test240.scxml
+REM conformance\w3c\mandatory\Auto\test239sub1.scxml
+REM conformance\w3c\mandatory\Auto\test239.scxml
+REM conformance\w3c\mandatory\Auto\test237.scxml
+REM conformance\w3c\mandatory\Auto\test236.scxml
+REM conformance\w3c\mandatory\Auto\test235.scxml
+REM conformance\w3c\mandatory\Auto\test234.scxml
+REM conformance\w3c\mandatory\Auto\test233.scxml
+REM conformance\w3c\mandatory\Auto\test232.scxml
+REM conformance\w3c\mandatory\Auto\test229.scxml
+REM conformance\w3c\mandatory\Auto\test228.scxml
+REM conformance\w3c\mandatory\Auto\test226sub1.scxml
+REM conformance\w3c\mandatory\Auto\test226.scxml
+REM conformance\w3c\mandatory\Auto\test225.scxml
+REM conformance\w3c\mandatory\Auto\test224.scxml
+REM conformance\w3c\mandatory\Auto\test223.scxml
+REM conformance\w3c\mandatory\Auto\test220.scxml
+REM conformance\w3c\mandatory\Auto\test216sub1.scxml
+REM conformance\w3c\mandatory\Auto\test216.scxml
+REM conformance\w3c\mandatory\Auto\test215.scxml
+REM conformance\w3c\mandatory\Auto\test210.scxml
+REM conformance\w3c\mandatory\Auto\test208.scxml
+REM conformance\w3c\mandatory\Auto\test207.scxml
+REM conformance\w3c\mandatory\Auto\test205.scxml
+REM conformance\w3c\mandatory\Auto\test200.scxml
+REM conformance\w3c\mandatory\Auto\test199.scxml
+REM conformance\w3c\mandatory\Auto\test198.scxml
+REM conformance\w3c\mandatory\Auto\test194.scxml
+REM conformance\w3c\mandatory\Auto\test192.scxml
+REM conformance\w3c\mandatory\Auto\test191.scxml
+REM conformance\w3c\mandatory\Auto\test190.scxml
+REM conformance\w3c\mandatory\Auto\test189.scxml
+REM conformance\w3c\mandatory\Auto\test187.scxml
+REM conformance\w3c\mandatory\Auto\test186.scxml
+REM conformance\w3c\mandatory\Auto\test185.scxml
+REM conformance\w3c\mandatory\Auto\test183.scxml
+REM conformance\w3c\mandatory\Auto\test179.scxml
+REM conformance\w3c\mandatory\Auto\test176.scxml
+REM conformance\w3c\mandatory\Auto\test175.scxml
+REM conformance\w3c\mandatory\Auto\test174.scxml
+REM conformance\w3c\mandatory\Auto\test173.scxml
+REM conformance\w3c\mandatory\Auto\test172.scxml
+REM conformance\w3c\mandatory\Auto\test159.scxml
+REM conformance\w3c\mandatory\Auto\test158.scxml
+REM conformance\w3c\mandatory\Auto\test156.scxml
+REM conformance\w3c\mandatory\Auto\test155.scxml
+REM conformance\w3c\mandatory\Auto\test153.scxml
+REM conformance\w3c\mandatory\Auto\test152.scxml
+REM conformance\w3c\mandatory\Auto\test151.scxml
+REM conformance\w3c\mandatory\Auto\test150.scxml
+REM conformance\w3c\mandatory\Auto\test149.scxml
+REM conformance\w3c\mandatory\Auto\test148.scxml
+REM conformance\w3c\mandatory\Auto\test147.scxml
+REM conformance\w3c\mandatory\Auto\test144.scxml
+
+
 python converter\escxmlc.py converter/tests/fixtures/benchmark_256_states.scxml --backend c --output generated --name benchmark_256
 
 python converter\escxmlc.py C:\projects\SourceCode\git_repos\open_source\escxml\converter\tests\fixtures\stage88_late_binding.scxml --backend c --output generated --name late_binding
@@ -324,9 +501,18 @@ python converter\escxmlc.py converter\tests\fixtures\stage22_array_operations_pa
 
 python converter\escxmlc.py converter\tests\fixtures\stage22_splice_insert_pass_fail.scxml --backend c --output generated --name array_splice_insert_pass --explicit-final pass
 
+python converter\escxmlc.py converter\tests\fixtures\stage23_splice_insert_pass_fail.scxml --backend c --output generated --name array_splice_insert_2_pass --explicit-final pass
 
 
+python converter\escxmlc.py conformance\w3c\mandatory\ManualAsAuto\test415a.scxml --backend c --output generated --name w3c_mand_test415a --explicit-final pass
 
+python converter\escxmlc.py conformance\w3c\mandatory\ManualAsAuto\test314a.scxml --backend c --output generated --name w3c_mand_test314a --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\mandatory\ManualAsAuto\test313a.scxml --backend c --output generated --name w3c_mand_test313a --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\mandatory\ManualAsAuto\test307a.scxml --backend c --output generated --name w3c_mand_test307a --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\mandatory\ManualAsAuto\test230a.scxml --backend c --output generated --name w3c_mand_test230a --explicit-final pass
 
 
 
