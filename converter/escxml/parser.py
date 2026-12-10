@@ -172,7 +172,7 @@ class Parser:
                     src = "__escx_inline_%04d.scxml" % self.invoke_order
                 if (not src or (list(child) and not inline_ok)
                         or child.get("srcexpr") or child.get("typeexpr") or child.get("idlocation")
-                        or invoke_type not in (None, "scxml", "http://www.w3.org/TR/scxml")
+                        or invoke_type not in (None, "scxml", "http://www.w3.org/TR/scxml", "http://www.w3.org/TR/scxml/")
                         or src.lower().startswith(("http://", "https://"))):
                     self.diagnostics.append(Diagnostic("ESCX2494", "unsupported invoke source or content", iloc))
                 else:
