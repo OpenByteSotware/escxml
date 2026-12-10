@@ -31,6 +31,7 @@ class Parser:
         self.source = source
         self.lines = line_map(text)
         self.line_index = 0
+        self.invoke_order = 0
         self.state_order = 0
         self.transition_order = 0
         self.generated = 0
@@ -157,10 +158,26 @@ class Parser:
                 else:
                     done_data_expression = content[0].get("expr")
             elif child_local == "invoke":
-                iloc=self.location(child_local); invoke_id=child.get("id"); src=child.get("src"); invoke_type=child.get("type")
-                if (not invoke_id) or (not src) or list(child) or child.get("srcexpr") or child.get("typeexpr") or child.get("idlocation") or (invoke_type not in (None,"scxml","http://www.w3.org/TR/scxml")) or src.lower().startswith(("http://","https://")):
-                    self.diagnostics.append(Diagnostic("ESCX2494", "bounded invoke requires literal id, local SCXML src, optional SCXML type, and no child content", iloc))
-                else: invokes.append(Invoke(invoke_id,src,child.get("autoforward","false").lower()=="true",iloc))
+                iloc = self.location(child_local)
+                self.invoke_order += 1
+                invoke_id = child.get("id") or "__escx_inline_%04d" % self.invoke_order
+                src = child.get("src")
+                invoke_type = child.get("type")
+                contents = [node for node in child if split_tag(node.tag)[1] == "content"]
+                inline_nodes = list(contents[0]) if len(contents) == 1 else []
+                inline_ok = (not src and len(contents) == 1 and len(list(child)) == 1
+                             and len(inline_nodes) == 1 and split_tag(inline_nodes[0].tag)[1] == "scxml"
+                             and not contents[0].get("expr") and not contents[0].get("src"))
+                if inline_ok:
+                    src = "__escx_inline_%04d.scxml" % self.invoke_order
+                if (not src or (list(child) and not inline_ok)
+                        or child.get("srcexpr") or child.get("typeexpr") or child.get("idlocation")
+                        or invoke_type not in (None, "scxml", "http://www.w3.org/TR/scxml")
+                        or src.lower().startswith(("http://", "https://"))):
+                    self.diagnostics.append(Diagnostic("ESCX2494", "unsupported invoke source or content", iloc))
+                else:
+                    invokes.append(Invoke(invoke_id, src, child.get("autoforward", "false").lower() == "true",
+                                          iloc, ET.tostring(inline_nodes[0], encoding="unicode") if inline_ok else ""))
             else:
                 self.diagnostics.append(Diagnostic("ESCX1004", "unsupported element '%s' in state" % child_local, self.location(child_local)))
             self.require_namespace(child_ns, location)

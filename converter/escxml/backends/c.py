@@ -33,12 +33,12 @@ class CBackend(Backend):
             for node in nodes:all_states.append(node);collect_nodes(node.states)
         collect_nodes(machine.states);child_specs=[]
         if any(st.invokes for st in all_states):
-            from ..parser import parse_file
+            from ..parser import parse_file, parse_text
             for owner in all_states:
                 for invoke in owner.invokes:
                     child_path=(Path(machine.source).parent/invoke.src).resolve()
                     if child_path.suffix.lower() not in ('.scxml','.xml'):raise ValueError('ESCX2494: invoke src must name a local SCXML file')
-                    child=parse_file(child_path);child_name=ident(child.name or child_path.stem);self.emit(child,output,ValueOptions(child_name,invoke_stack));child_specs.append((owner,invoke,child_name,child_path.stem,child_path))
+                    child=(parse_text(invoke.inline_xml, str(child_path)) if invoke.inline_xml else parse_file(child_path));child_name=ident(child.name or child_path.stem);self.emit(child,output,ValueOptions(child_name,invoke_stack));child_specs.append((owner,invoke,child_name,child_path.stem,child_path))
         source_stem=Path(machine.source).stem if machine.source else "machine"
         safe=ident(getattr(options,"name",None) or machine.name or source_stem or "machine")
         folder=ident(source_stem or safe)
