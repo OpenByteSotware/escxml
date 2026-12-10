@@ -716,12 +716,21 @@ class CBackend(Backend):
                         stmt='ESCX_ArrayCopyWithin(&ctx->arrays[%dU],%s,%s,%s)'%(idx,args[0],args[1],args[2] if len(args)>2 else '((double)ctx->arrays[%dU].length)'%idx)
                     elif method=='sort' and len(args)==0:
                         stmt='ESCX_ArraySortNumeric(&ctx->arrays[%dU])'%idx
-                    elif method=='splice' and 2<=len(args)<=3 and dest!=source:
-                        stmt='ESCX_ArraySplice(&ctx->arrays[%dU],&ctx->arrays[%dU],%s,%s,%s,%s)'%(data_index[dest],idx,args[0],args[1],('&(ESCX_Value){0}' if False else '(const ESCX_Value*)0') if len(args)==2 else '(const ESCX_Value*)0','0U')
-                        if len(args)==3:raise ValueError('ESCX_ARRAY_STAGE22: splice insertion is not yet supported')
+                    elif method=='splice' and len(args)>=1 and dest!=source:
+                        delete_count=args[1] if len(args)>1 else '((double)ctx->arrays[%dU].length)'%idx
+                        insert=args[2:]
+                        if len(insert)>16: raise ValueError('ESCX_ARRAY_STAGE22: insertion exceeds fixed array capacity')
+                        if insert:
+                            lines.append(indent+'{ ESCX_Value escx_insert[%d];\n'%len(insert))
+                            for j,value in enumerate(insert):
+                                lines.append(indent+'escx_insert[%d]=ESCX_ValueNumber(%s);\n'%(j,value))
+                            stmt='ESCX_ArraySplice(&ctx->arrays[%dU],&ctx->arrays[%dU],%s,%s,escx_insert,%dU)'%(data_index[dest],idx,args[0],delete_count,len(insert))
+                        else:
+                            stmt='ESCX_ArraySplice(&ctx->arrays[%dU],&ctx->arrays[%dU],%s,%s,(const ESCX_Value*)0,0U)'%(data_index[dest],idx,args[0],delete_count)
                     else:raise ValueError('ESCX_ARRAY_STAGE22: unsupported method arguments')
                     lines.append(indent+'if(m->instance==(void*)0)return (int)ESCX_STATUS_CALLBACK_FAILED; ctx=(%s_Context*)m->instance;\n'%safe)
                     lines.append(indent+'if(!%s)return (int)ESCX_STATUS_CALLBACK_FAILED;\n'%stmt)
+                    if method=='splice' and len(args)>2:lines.append(indent+'}\n')
                 elif node.kind == 'assign' and re.fullmatch(r'[A-Za-z_$][A-Za-z0-9_$]*\[[^]\n]+\]',node.attributes.get('location','')):
                     location=node.attributes['location']; array_name,index_expr=location.split('[',1); index_expr=index_expr[:-1]
                     if array_name not in array_literals: raise ValueError('ESCX_ARRAY_ASSIGN: target must be a declared array literal')

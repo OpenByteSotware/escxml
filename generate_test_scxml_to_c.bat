@@ -322,5 +322,13 @@ python converter\escxmlc.py converter\tests\fixtures\stage21_array_concat_revers
 
 python converter\escxmlc.py converter\tests\fixtures\stage22_array_operations_pass_fail.scxml --backend c --output generated --name array_operations_pass --explicit-final pass
 
+python converter\escxmlc.py converter\tests\fixtures\stage22_splice_insert_pass_fail.scxml --backend c --output generated --name array_splice_insert_pass --explicit-final pass
+
+
+
+
+
+
+
 
 REM python converter\escxmlc.py --backend c --output generated --name --explicit-final pass
