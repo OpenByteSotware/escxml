@@ -14,5 +14,16 @@ int main(void)
     if (result.type != ESCX_VALUE_UNDEFINED) return 2;
     result = ESCX_ValueJoinStrings(buffer, 4U, parts, 0U, separator);
     if (result.type != ESCX_VALUE_STRING || result.string_length != 0U) return 3;
+    /* Failure must not partially overwrite the caller's output. */
+    buffer[0] = 99U;
+    result = ESCX_ValueJoinStrings(buffer, 3U, parts, 2U, separator);
+    if (result.type != ESCX_VALUE_UNDEFINED || buffer[0] != 99U) return 4;
+    parts[1] = ESCX_ValueUndefined();
+    result = ESCX_ValueJoinStrings(buffer, 4U, parts, 2U, separator);
+    if (result.type != ESCX_VALUE_UNDEFINED || buffer[0] != 99U) return 5;
+    parts[1] = ESCX_ValueStringView(b, 1U);
+    separator.string_value = (const ESCX_UINT16_T *)0;
+    result = ESCX_ValueJoinStrings(buffer, 4U, parts, 2U, separator);
+    if (result.type != ESCX_VALUE_UNDEFINED || buffer[0] != 99U) return 6;
     return 0;
 }
