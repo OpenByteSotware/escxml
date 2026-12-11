@@ -1,0 +1,9 @@
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" name="tagged_event_assignment_pass_fail" datamodel="ecmascript" initial="outer">
+  <datamodel><data id="payload" expr="318"/><data id="received" expr="0"/></datamodel>
+  <state id="outer" initial="done">
+    <final id="done"><donedata><content expr="payload"/></donedata></final>
+    <transition event="done.state.outer" target="check"><assign location="received" expr="_event.data"/></transition>
+  </state>
+  <state id="check"><transition cond="received === 318" target="pass"/><transition target="fail"/></state>
+  <final id="pass"/><final id="fail"/>
+</scxml>

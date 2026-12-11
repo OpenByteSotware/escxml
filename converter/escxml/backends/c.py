@@ -420,6 +420,17 @@ class CBackend(Backend):
                 raise ValueError('ESCX1493: expression is not a supported tagged string value')
             if isinstance(node,ast.Call) and isinstance(node.func,ast.Name) and node.func.id in function_data: return tagged_value(node)
             if isinstance(node,ast.Constant) and isinstance(node.value,str): return tagged_value(node)
+            # Event payloads are tagged ESCX_Value objects, not numeric expressions.
+            # Preserve the tag and copy string payloads into destination-owned storage.
+            if (isinstance(node,ast.Attribute) and
+                ((isinstance(node.value,ast.Name) and node.value.id=='_event' and node.attr=='data') or
+                 (isinstance(node.value,ast.Attribute) and isinstance(node.value.value,ast.Name) and
+                  node.value.value.id=='_event' and node.value.attr=='data'))):
+                value=tagged_value(node)
+                return ('ESCX_ValueAssign(%s,ESCX_VALUE_STRING_CAPACITY,%s)'%(destination,value)) if destination_index is not None else value
+            if isinstance(node,ast.Subscript) and isinstance(node.value,ast.Attribute) and isinstance(node.value.value,ast.Name) and node.value.value.id=='_event' and node.value.attr=='data':
+                value=tagged_value(node)
+                return ('ESCX_ValueAssign(%s,ESCX_VALUE_STRING_CAPACITY,%s)'%(destination,value)) if destination_index is not None else value
             if isinstance(node,ast.Subscript): return tagged_value(node)
             if isinstance(node,ast.Call) and isinstance(node.func,ast.Attribute) and node.func.attr in ('charAt','fromCharCode','substring','slice','substr','replace','replaceAll'): return tagged_value(node)
             if isinstance(node,ast.BinOp) and isinstance(node.op,ast.Add):
