@@ -264,6 +264,7 @@ class CBackend(Backend):
                             if isinstance(n,ast.Attribute) and isinstance(n.value,ast.Name) and n.value.id in array_literals and n.attr=='length': return 'ESCX_ValueNumber((double)ctx->arrays[%dU].length)'%data_index[n.value.id]
                             if isinstance(n,ast.Name) and n.id in data_index: return 'ctx->values[%dU]'%data_index[n.id]
                             if isinstance(n,ast.Constant) and n.value is None: return 'ESCX_ValueUndefined()'
+                            if isinstance(n,ast.Name) and n.id=='ESCX_UNDEFINED': return 'ESCX_ValueUndefined()'
                             if isinstance(n,ast.Name) and n.id=='ESCX_NULL': return 'ESCX_ValueNull()'
                             if isinstance(n,ast.Constant) and isinstance(n.value,bool): return 'ESCX_ValueBoolean(%s)'%emit(n)
                             if isinstance(n,ast.Constant) and isinstance(n.value,(int,float)): return 'ESCX_ValueNumber(%s)'%emit(n)
@@ -308,6 +309,7 @@ class CBackend(Backend):
                             n.value.value.id=='_event' and n.value.attr=='data')
                 def tagged_operand(n):
                     if event_accessor(n): return value_constructor(ast.unparse(n))
+                    if isinstance(n,ast.Name) and n.id=='ESCX_UNDEFINED': return 'ESCX_ValueUndefined()'
                     if isinstance(n,ast.Name) and n.id in data_index:
                         return 'ctx->values[%dU]'%data_index[n.id]
                     if isinstance(n,ast.Constant):

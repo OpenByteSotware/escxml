@@ -12,7 +12,7 @@ def _normalize(text):
     text=re.sub(r'(?<=[(,])\s*/((?:\\.|[^/])*)/([gi]*)',lambda m:'RegExp('+repr(m.group(1))+','+repr(m.group(2))+')',text)
     text=re.sub(r'\btrue\b','True',text,flags=re.I)
     text=re.sub(r'\bfalse\b','False',text,flags=re.I)
-    text=re.sub(r'\bundefined\b','None',text,flags=re.I)
+    text=re.sub(r'\bundefined\b','ESCX_UNDEFINED',text,flags=re.I)
     text=re.sub(r'\bnull\b','ESCX_NULL',text,flags=re.I)
     text=text.replace('===',' is ').replace('!==',' is not ')
     text=text.replace('&&',' and ').replace('||',' or ')
