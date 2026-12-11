@@ -512,5 +512,7 @@ python converter\escxmlc.py converter\tests\fixtures\event_payload_tagged.scxml 
 
 python converter\escxmlc.py converter\tests\fixtures\coercion_pass_fail.scxml --backend c --output generated --name paylaod_coercion_pass --explicit-final pass
 
+python converter\escxmlc.py converter\tests\fixtures\explicit_final_cpp17_timer.scxml --backend c --output generated --name explicit_final_timer_test_pass --explicit-final pass
+
 
 REM python converter\escxmlc.py --backend c --output generated --name --explicit-final pass

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" initial="waiting">
+  <state id="waiting">
+    <onentry><send event="timer.done" delay="30ms"/></onentry>
+    <transition event="timer.done" target="pass"/>
+    <transition event="error.execution" target="fail"/>
+  </state>
+  <final id="pass"/>
+  <final id="fail"/>
+</scxml>
