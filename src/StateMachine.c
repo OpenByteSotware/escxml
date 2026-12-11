@@ -165,13 +165,31 @@ ESCX_BOOL_T ESCX_StateMachineIsDataInitialized(const ESCX_StateMachine* m, ESCX_
 static ESCX_UINT16_T FirstChild(const ESCX_StateMachine*, ESCX_BYTE_T);
 static ESCX_BYTE_T ChildCount(const ESCX_StateMachine*, ESCX_BYTE_T);
 static ESCX_BOOL_T IsCompletionRegionType(const ESCX_StateMachine* m, ESCX_BYTE_T state)
-{ ESCX_BYTE_T type; type=Type(m,state); return((type==ESCX_STATE_HISTORY_SHALLOW)||(type==ESCX_STATE_HISTORY_DEEP))?ESCX_FALSE:ESCX_TRUE; }
+{
+	ESCX_BYTE_T type; type = Type(m, state); return((type == ESCX_STATE_HISTORY_SHALLOW) || (type == ESCX_STATE_HISTORY_DEEP)) ? ESCX_FALSE : ESCX_TRUE;
+}
 static void InitializeCompletionMetadata(ESCX_StateMachine* m)
-{ ESCX_UINT16_T state,first,i; ESCX_BYTE_T count,child,required; for(state=0U;state<ESCX_MAX_STATES;++state){m->completion_ready[state]=ESCX_FALSE;m->completion_child_count[state]=0U;m->completion_child_required[state]=0U;} for(state=1U;state<m->definition->state_count;++state){if(Type(m,(ESCX_BYTE_T)state)!=ESCX_STATE_PARALLEL)continue;first=FirstChild(m,(ESCX_BYTE_T)state);count=ChildCount(m,(ESCX_BYTE_T)state);required=0U;if((ESCX_UINT16_T)(first+count)<=m->definition->child_count)for(i=0U;i<count;++i){child=ESCX_ROM_READ_U8(&m->definition->children[first+i]);if(IsCompletionRegionType(m,child)!=ESCX_FALSE)++required;}m->completion_child_required[state]=required;} }
+{
+	ESCX_UINT16_T state, first, i; ESCX_BYTE_T count, child, required; for (state = 0U; state < ESCX_MAX_STATES; ++state) {
+		m->completion_ready[state] = ESCX_FALSE; m->completion_child_count[state] = 0U; m->completion_child_required[state] = 0U;
+	} for (state = 1U; state < m->definition->state_count; ++state) {
+		if (Type(m, (ESCX_BYTE_T)state) != ESCX_STATE_PARALLEL)continue; first = FirstChild(m, (ESCX_BYTE_T)state); count = ChildCount(m, (ESCX_BYTE_T)state); required = 0U; if ((ESCX_UINT16_T)(first + count) <= m->definition->child_count)for (i = 0U; i < count; ++i) {
+			child = ESCX_ROM_READ_U8(&m->definition->children[first + i]); if (IsCompletionRegionType(m, child) != ESCX_FALSE)++required;
+		}m->completion_child_required[state] = required;
+	}
+}
 static void ResetCompletionTracking(ESCX_StateMachine* m)
-{ ESCX_UINT16_T state;for(state=0U;state<ESCX_MAX_STATES;++state){m->completion_ready[state]=ESCX_FALSE;m->completion_child_count[state]=0U;} }
+{
+	ESCX_UINT16_T state; for (state = 0U; state < ESCX_MAX_STATES; ++state) {
+		m->completion_ready[state] = ESCX_FALSE; m->completion_child_count[state] = 0U;
+	}
+}
 static void ClearCompletionReady(ESCX_StateMachine* m, ESCX_BYTE_T state)
-{ ESCX_BYTE_T parent;if((state==ESCX_NO_STATE)||(m->completion_ready[state]==ESCX_FALSE))return;m->completion_ready[state]=ESCX_FALSE;parent=Parent(m,state);if((parent!=ESCX_NO_STATE)&&(Type(m,parent)==ESCX_STATE_PARALLEL)&&(m->completion_child_count[parent]!=0U)){--m->completion_child_count[parent];ClearCompletionReady(m,parent);} }
+{
+	ESCX_BYTE_T parent; if ((state == ESCX_NO_STATE) || (m->completion_ready[state] == ESCX_FALSE))return; m->completion_ready[state] = ESCX_FALSE; parent = Parent(m, state); if ((parent != ESCX_NO_STATE) && (Type(m, parent) == ESCX_STATE_PARALLEL) && (m->completion_child_count[parent] != 0U)) {
+		--m->completion_child_count[parent]; ClearCompletionReady(m, parent);
+	}
+}
 static void ResetAtomicConfiguration(ESCX_StateMachine* m)
 {
 	ESCX_UINT16_T state; ESCX_BYTE_T slot;
@@ -237,45 +255,72 @@ static ESCX_BOOL_T InvokeRange(const ESCX_StateMachine* m, ESCX_BYTE_T state, ES
 }
 static void ResetInvokeWorkLists(ESCX_StateMachine* m)
 {
-	ESCX_BYTE_T i; m->pending_invoke_head=ESCX_NO_INVOKE; m->pending_invoke_tail=ESCX_NO_INVOKE; m->pending_invoke_count=0U; m->active_autoforward_count=0U;
-	for(i=0U;i<ESCX_MAX_INVOKES;++i){m->pending_invokes[i]=ESCX_FALSE;m->pending_invoke_next[i]=ESCX_NO_INVOKE;m->pending_invoke_previous[i]=ESCX_NO_INVOKE;m->active_autoforward_invokes[i]=ESCX_NO_INVOKE;m->active_autoforward_position[i]=ESCX_NO_INVOKE;}
+	ESCX_BYTE_T i; m->pending_invoke_head = ESCX_NO_INVOKE; m->pending_invoke_tail = ESCX_NO_INVOKE; m->pending_invoke_count = 0U; m->active_autoforward_count = 0U;
+	for (i = 0U; i < ESCX_MAX_INVOKES; ++i) {
+		m->pending_invokes[i] = ESCX_FALSE; m->pending_invoke_next[i] = ESCX_NO_INVOKE; m->pending_invoke_previous[i] = ESCX_NO_INVOKE; m->active_autoforward_invokes[i] = ESCX_NO_INVOKE; m->active_autoforward_position[i] = ESCX_NO_INVOKE;
+	}
 }
-static ESCX_BOOL_T QueuePendingInvoke(ESCX_StateMachine* m,ESCX_BYTE_T index)
+static ESCX_BOOL_T QueuePendingInvoke(ESCX_StateMachine* m, ESCX_BYTE_T index)
 {
-	if((index>=m->invoke_count)||(m->pending_invokes[index]!=ESCX_FALSE))return ESCX_TRUE;if(m->pending_invoke_count>=ESCX_MAX_INVOKES)return ESCX_FALSE;
-	m->pending_invokes[index]=ESCX_TRUE;m->pending_invoke_previous[index]=m->pending_invoke_tail;m->pending_invoke_next[index]=ESCX_NO_INVOKE;
-	if(m->pending_invoke_tail!=ESCX_NO_INVOKE)m->pending_invoke_next[m->pending_invoke_tail]=index;else m->pending_invoke_head=index;m->pending_invoke_tail=index;++m->pending_invoke_count;return ESCX_TRUE;
+	if ((index >= m->invoke_count) || (m->pending_invokes[index] != ESCX_FALSE))return ESCX_TRUE; if (m->pending_invoke_count >= ESCX_MAX_INVOKES)return ESCX_FALSE;
+	m->pending_invokes[index] = ESCX_TRUE; m->pending_invoke_previous[index] = m->pending_invoke_tail; m->pending_invoke_next[index] = ESCX_NO_INVOKE;
+	if (m->pending_invoke_tail != ESCX_NO_INVOKE)m->pending_invoke_next[m->pending_invoke_tail] = index; else m->pending_invoke_head = index; m->pending_invoke_tail = index; ++m->pending_invoke_count; return ESCX_TRUE;
 }
-static void RemovePendingInvoke(ESCX_StateMachine* m,ESCX_BYTE_T index)
+static void RemovePendingInvoke(ESCX_StateMachine* m, ESCX_BYTE_T index)
 {
-	ESCX_BYTE_T previous,next;if((index>=ESCX_MAX_INVOKES)||(m->pending_invokes[index]==ESCX_FALSE))return;previous=m->pending_invoke_previous[index];next=m->pending_invoke_next[index];
-	if(previous!=ESCX_NO_INVOKE)m->pending_invoke_next[previous]=next;else m->pending_invoke_head=next;if(next!=ESCX_NO_INVOKE)m->pending_invoke_previous[next]=previous;else m->pending_invoke_tail=previous;
-	m->pending_invokes[index]=ESCX_FALSE;m->pending_invoke_next[index]=ESCX_NO_INVOKE;m->pending_invoke_previous[index]=ESCX_NO_INVOKE;if(m->pending_invoke_count!=0U)--m->pending_invoke_count;
+	ESCX_BYTE_T previous, next; if ((index >= ESCX_MAX_INVOKES) || (m->pending_invokes[index] == ESCX_FALSE))return; previous = m->pending_invoke_previous[index]; next = m->pending_invoke_next[index];
+	if (previous != ESCX_NO_INVOKE)m->pending_invoke_next[previous] = next; else m->pending_invoke_head = next; if (next != ESCX_NO_INVOKE)m->pending_invoke_previous[next] = previous; else m->pending_invoke_tail = previous;
+	m->pending_invokes[index] = ESCX_FALSE; m->pending_invoke_next[index] = ESCX_NO_INVOKE; m->pending_invoke_previous[index] = ESCX_NO_INVOKE; if (m->pending_invoke_count != 0U)--m->pending_invoke_count;
 }
-static ESCX_BYTE_T PopPendingInvoke(ESCX_StateMachine* m){ESCX_BYTE_T i;i=m->pending_invoke_head;if(i!=ESCX_NO_INVOKE)RemovePendingInvoke(m,i);return i;}
-static void AddActiveAutoforwardInvoke(ESCX_StateMachine* m,ESCX_BYTE_T index)
+static ESCX_BYTE_T PopPendingInvoke(ESCX_StateMachine* m)
 {
-	ESCX_InvokeDescriptor d;ESCX_BYTE_T p;if((index>=m->invoke_count)||(m->active_autoforward_position[index]!=ESCX_NO_INVOKE))return;ReadInvokeDescriptor(m,index,&d);if(d.autoforward==ESCX_FALSE)return;p=m->active_autoforward_count;if(p>=ESCX_MAX_INVOKES)return;m->active_autoforward_invokes[p]=index;m->active_autoforward_position[index]=p;++m->active_autoforward_count;
+	ESCX_BYTE_T i; i = m->pending_invoke_head; if (i != ESCX_NO_INVOKE)RemovePendingInvoke(m, i); return i;
 }
-static void RemoveActiveAutoforwardInvoke(ESCX_StateMachine* m,ESCX_BYTE_T index)
+static void AddActiveAutoforwardInvoke(ESCX_StateMachine* m, ESCX_BYTE_T index)
 {
-	ESCX_BYTE_T p,last,moved;if(index>=ESCX_MAX_INVOKES)return;p=m->active_autoforward_position[index];if(p==ESCX_NO_INVOKE)return;last=(ESCX_BYTE_T)(m->active_autoforward_count-1U);moved=m->active_autoforward_invokes[last];m->active_autoforward_invokes[p]=moved;m->active_autoforward_position[moved]=p;m->active_autoforward_invokes[last]=ESCX_NO_INVOKE;m->active_autoforward_position[index]=ESCX_NO_INVOKE;--m->active_autoforward_count;
+	ESCX_InvokeDescriptor d; ESCX_BYTE_T p; if ((index >= m->invoke_count) || (m->active_autoforward_position[index] != ESCX_NO_INVOKE))return; ReadInvokeDescriptor(m, index, &d); if (d.autoforward == ESCX_FALSE)return; p = m->active_autoforward_count; if (p >= ESCX_MAX_INVOKES)return; m->active_autoforward_invokes[p] = index; m->active_autoforward_position[index] = p; ++m->active_autoforward_count;
 }
-static void ScheduleInvokesForState(ESCX_StateMachine* m,ESCX_BYTE_T state)
+static void RemoveActiveAutoforwardInvoke(ESCX_StateMachine* m, ESCX_BYTE_T index)
 {
-	ESCX_BYTE_T i,count;ESCX_UINT16_T first,index;ESCX_InvokeDescriptor d;if((m->invokes==(const ESCX_InvokeDescriptor*)0)||(m->invoke_instances==(ESCX_InvokeInstance*)0))return;if(InvokeRange(m,state,&first,&count)!=ESCX_FALSE){for(index=first;index<(ESCX_UINT16_T)(first+count);++index)if(m->invoke_instances[index].active==ESCX_FALSE)(void)QueuePendingInvoke(m,(ESCX_BYTE_T)index);return;}for(i=0U;i<m->invoke_count;++i){ReadInvokeDescriptor(m,i,&d);if((d.owner_state==state)&&(m->invoke_instances[i].active==ESCX_FALSE))(void)QueuePendingInvoke(m,i);}
+	ESCX_BYTE_T p, last, moved; if (index >= ESCX_MAX_INVOKES)return; p = m->active_autoforward_position[index]; if (p == ESCX_NO_INVOKE)return; last = (ESCX_BYTE_T)(m->active_autoforward_count - 1U); moved = m->active_autoforward_invokes[last]; m->active_autoforward_invokes[p] = moved; m->active_autoforward_position[moved] = p; m->active_autoforward_invokes[last] = ESCX_NO_INVOKE; m->active_autoforward_position[index] = ESCX_NO_INVOKE; --m->active_autoforward_count;
+}
+static void ScheduleInvokesForState(ESCX_StateMachine* m, ESCX_BYTE_T state)
+{
+	ESCX_BYTE_T i, count; ESCX_UINT16_T first, index; ESCX_InvokeDescriptor d; if ((m->invokes == (const ESCX_InvokeDescriptor*)0) || (m->invoke_instances == (ESCX_InvokeInstance*)0))return; if (InvokeRange(m, state, &first, &count) != ESCX_FALSE) {
+		for (index = first; index < (ESCX_UINT16_T)(first + count); ++index)if (m->invoke_instances[index].active == ESCX_FALSE)(void)QueuePendingInvoke(m, (ESCX_BYTE_T)index); return;
+	}for (i = 0U; i < m->invoke_count; ++i) {
+		ReadInvokeDescriptor(m, i, &d); if ((d.owner_state == state) && (m->invoke_instances[i].active == ESCX_FALSE))(void)QueuePendingInvoke(m, i);
+	}
 }
 static ESCX_ProcessStatus StartPendingInvokes(ESCX_StateMachine* m)
 {
-	ESCX_BYTE_T i;ESCX_InvokeDescriptor d;ESCX_InvokeInitializeFunction initialize;ESCX_InvokeToken token;int status;for(;;){i=PopPendingInvoke(m);if(i==ESCX_NO_INVOKE)break;ReadInvokeDescriptor(m,i,&d);if((d.owner_state==ESCX_NO_STATE)||(IsActive(m,d.owner_state)==ESCX_FALSE))continue;if(m->invoke_instances[i].active!=ESCX_FALSE)continue;++m->invoke_instances[i].generation;if(m->invoke_instances[i].generation==0U)++m->invoke_instances[i].generation;token.descriptor_index=i;token.generation=m->invoke_instances[i].generation;initialize=ReadInvokeInitialize(&d.initialize);if(initialize!=(ESCX_InvokeInitializeFunction)0){status=initialize(m,d.child_storage,token);if(status!=(int)ESCX_STATUS_PROCESSED)return ReportErrorInternal(m,ESCX_ERROR_EXECUTION,(ESCX_ProcessStatus)status);}if(d.start==(ESCX_InvokeStartFunction)0)return ReportErrorInternal(m,ESCX_ERROR_COMMUNICATION,ESCX_STATUS_INVALID_ARGUMENT);m->invoke_instances[i].active=ESCX_TRUE;AddActiveAutoforwardInvoke(m,i);status=d.start(m,d.child_storage,token);if(status!=(int)ESCX_STATUS_PROCESSED){if((m->invoke_instances[i].active!=ESCX_FALSE)&&(m->invoke_instances[i].generation==token.generation)){m->invoke_instances[i].active=ESCX_FALSE;RemoveActiveAutoforwardInvoke(m,i);}return ReportErrorInternal(m,ESCX_ERROR_COMMUNICATION,(ESCX_ProcessStatus)status);}}return ESCX_STATUS_PROCESSED;
+	ESCX_BYTE_T i; ESCX_InvokeDescriptor d; ESCX_InvokeInitializeFunction initialize; ESCX_InvokeToken token; int status; for (;;) {
+		i = PopPendingInvoke(m); if (i == ESCX_NO_INVOKE)break; ReadInvokeDescriptor(m, i, &d); if ((d.owner_state == ESCX_NO_STATE) || (IsActive(m, d.owner_state) == ESCX_FALSE))continue; if (m->invoke_instances[i].active != ESCX_FALSE)continue; ++m->invoke_instances[i].generation; if (m->invoke_instances[i].generation == 0U)++m->invoke_instances[i].generation; token.descriptor_index = i; token.generation = m->invoke_instances[i].generation; initialize = ReadInvokeInitialize(&d.initialize); if (initialize != (ESCX_InvokeInitializeFunction)0) {
+			status = initialize(m, d.child_storage, token); if (status != (int)ESCX_STATUS_PROCESSED)return ReportErrorInternal(m, ESCX_ERROR_EXECUTION, (ESCX_ProcessStatus)status);
+		}if (d.start == (ESCX_InvokeStartFunction)0)return ReportErrorInternal(m, ESCX_ERROR_COMMUNICATION, ESCX_STATUS_INVALID_ARGUMENT); m->invoke_instances[i].active = ESCX_TRUE; AddActiveAutoforwardInvoke(m, i); status = d.start(m, d.child_storage, token); if (status != (int)ESCX_STATUS_PROCESSED) {
+			if ((m->invoke_instances[i].active != ESCX_FALSE) && (m->invoke_instances[i].generation == token.generation)) {
+				m->invoke_instances[i].active = ESCX_FALSE; RemoveActiveAutoforwardInvoke(m, i);
+			}return ReportErrorInternal(m, ESCX_ERROR_COMMUNICATION, (ESCX_ProcessStatus)status);
+		}
+	}return ESCX_STATUS_PROCESSED;
 }
-static ESCX_ProcessStatus CancelInvokeInstance(ESCX_StateMachine* m,ESCX_BYTE_T index)
+static ESCX_ProcessStatus CancelInvokeInstance(ESCX_StateMachine* m, ESCX_BYTE_T index)
 {
-	ESCX_InvokeDescriptor d;int status;ESCX_InvokeToken token;if((m->invoke_instances==(ESCX_InvokeInstance*)0)||(index>=m->invoke_count)||(m->invoke_instances[index].active==ESCX_FALSE))return ESCX_STATUS_PROCESSED;token=InvokeTokenFor(m,index);ReadInvokeDescriptor(m,index,&d);m->invoke_instances[index].active=ESCX_FALSE;RemoveActiveAutoforwardInvoke(m,index);if(d.cancel==(ESCX_InvokeCancelFunction)0)return ESCX_STATUS_PROCESSED;status=d.cancel(m,d.child_storage,token);if(status!=(int)ESCX_STATUS_PROCESSED){(void)ReportErrorInternal(m,ESCX_ERROR_COMMUNICATION,(ESCX_ProcessStatus)status);return(ESCX_ProcessStatus)status;}return ESCX_STATUS_PROCESSED;
+	ESCX_InvokeDescriptor d; int status; ESCX_InvokeToken token; if ((m->invoke_instances == (ESCX_InvokeInstance*)0) || (index >= m->invoke_count) || (m->invoke_instances[index].active == ESCX_FALSE))return ESCX_STATUS_PROCESSED; token = InvokeTokenFor(m, index); ReadInvokeDescriptor(m, index, &d); m->invoke_instances[index].active = ESCX_FALSE; RemoveActiveAutoforwardInvoke(m, index); if (d.cancel == (ESCX_InvokeCancelFunction)0)return ESCX_STATUS_PROCESSED; status = d.cancel(m, d.child_storage, token); if (status != (int)ESCX_STATUS_PROCESSED) {
+		(void)ReportErrorInternal(m, ESCX_ERROR_COMMUNICATION, (ESCX_ProcessStatus)status); return(ESCX_ProcessStatus)status;
+	}return ESCX_STATUS_PROCESSED;
 }
-static ESCX_ProcessStatus CancelInvokesForState(ESCX_StateMachine* m,ESCX_BYTE_T state)
+static ESCX_ProcessStatus CancelInvokesForState(ESCX_StateMachine* m, ESCX_BYTE_T state)
 {
-	ESCX_BYTE_T i,count;ESCX_UINT16_T first,index;ESCX_InvokeDescriptor d;ESCX_ProcessStatus first_failure,status;first_failure=ESCX_STATUS_PROCESSED;if((m->invokes==(const ESCX_InvokeDescriptor*)0)||(m->invoke_instances==(ESCX_InvokeInstance*)0))return first_failure;if(InvokeRange(m,state,&first,&count)!=ESCX_FALSE){for(index=first;index<(ESCX_UINT16_T)(first+count);++index){RemovePendingInvoke(m,(ESCX_BYTE_T)index);status=CancelInvokeInstance(m,(ESCX_BYTE_T)index);if((first_failure==ESCX_STATUS_PROCESSED)&&(status!=ESCX_STATUS_PROCESSED))first_failure=status;}return first_failure;}for(i=0U;i<m->invoke_count;++i){ReadInvokeDescriptor(m,i,&d);if(d.owner_state==state){RemovePendingInvoke(m,i);status=CancelInvokeInstance(m,i);if((first_failure==ESCX_STATUS_PROCESSED)&&(status!=ESCX_STATUS_PROCESSED))first_failure=status;}}return first_failure;
+	ESCX_BYTE_T i, count; ESCX_UINT16_T first, index; ESCX_InvokeDescriptor d; ESCX_ProcessStatus first_failure, status; first_failure = ESCX_STATUS_PROCESSED; if ((m->invokes == (const ESCX_InvokeDescriptor*)0) || (m->invoke_instances == (ESCX_InvokeInstance*)0))return first_failure; if (InvokeRange(m, state, &first, &count) != ESCX_FALSE) {
+		for (index = first; index < (ESCX_UINT16_T)(first + count); ++index) {
+			RemovePendingInvoke(m, (ESCX_BYTE_T)index); status = CancelInvokeInstance(m, (ESCX_BYTE_T)index); if ((first_failure == ESCX_STATUS_PROCESSED) && (status != ESCX_STATUS_PROCESSED))first_failure = status;
+		}return first_failure;
+	}for (i = 0U; i < m->invoke_count; ++i) {
+		ReadInvokeDescriptor(m, i, &d); if (d.owner_state == state) {
+			RemovePendingInvoke(m, i); status = CancelInvokeInstance(m, i); if ((first_failure == ESCX_STATUS_PROCESSED) && (status != ESCX_STATUS_PROCESSED))first_failure = status;
+		}
+	}return first_failure;
 }
 static ESCX_ProcessStatus CallState(ESCX_StateMachine* m, ESCX_BYTE_T s, void* d, int which)
 {
@@ -285,7 +330,9 @@ static ESCX_ProcessStatus CallState(ESCX_StateMachine* m, ESCX_BYTE_T s, void* d
 	}
 	checked = (which == 0) ? ReadStatusState(&x->on_entry_status) : ((which == 1) ? ReadStatusState(&x->on_exit_status) : ReadStatusState(&x->on_state_status));
 	if (checked != (ESCX_StatusStateFunction)0) {
-		status = checked(m, d); if (status != (int)ESCX_STATUS_PROCESSED) { ESCX_ProcessStatus reported; reported = ReportErrorInternal(m, ESCX_ERROR_EXECUTION, (ESCX_ProcessStatus)status); if ((m->error_execution_event != ESCX_NO_EVENT) && (m->running != ESCX_FALSE))return ESCX_STATUS_PROCESSED; return reported; }
+		status = checked(m, d); if (status != (int)ESCX_STATUS_PROCESSED) {
+			ESCX_ProcessStatus reported; reported = ReportErrorInternal(m, ESCX_ERROR_EXECUTION, (ESCX_ProcessStatus)status); if ((m->error_execution_event != ESCX_NO_EVENT) && (m->running != ESCX_FALSE))return ESCX_STATUS_PROCESSED; return reported;
+		}
 	}
 	else {
 		legacy = (which == 0) ? ReadStateFn(&x->on_entry) : ((which == 1) ? ReadStateFn(&x->on_exit) : ReadStateFn(&x->on_state)); if (legacy != (ESCX_StateFunction)0)legacy(m, d);
@@ -295,7 +342,9 @@ static ESCX_ProcessStatus CallState(ESCX_StateMachine* m, ESCX_BYTE_T s, void* d
 }
 static ESCX_ProcessStatus ExecuteGeneratedAction(ESCX_StateMachine* m, const ESCX_StatusActionFunction* p, void* d)
 {
-	ESCX_StatusActionFunction action; int status; action = ReadStatusAction(p); if (action == (ESCX_StatusActionFunction)0)return ESCX_STATUS_PROCESSED; status = action(m, d); if (status != (int)ESCX_STATUS_PROCESSED) { ESCX_ProcessStatus reported; reported = ReportErrorInternal(m, ESCX_ERROR_EXECUTION, (ESCX_ProcessStatus)status); if ((m->error_execution_event != ESCX_NO_EVENT) && (m->running != ESCX_FALSE))return ESCX_STATUS_PROCESSED; return reported; } return ESCX_STATUS_PROCESSED;
+	ESCX_StatusActionFunction action; int status; action = ReadStatusAction(p); if (action == (ESCX_StatusActionFunction)0)return ESCX_STATUS_PROCESSED; status = action(m, d); if (status != (int)ESCX_STATUS_PROCESSED) {
+		ESCX_ProcessStatus reported; reported = ReportErrorInternal(m, ESCX_ERROR_EXECUTION, (ESCX_ProcessStatus)status); if ((m->error_execution_event != ESCX_NO_EVENT) && (m->running != ESCX_FALSE))return ESCX_STATUS_PROCESSED; return reported;
+	} return ESCX_STATUS_PROCESSED;
 }
 static ESCX_ProcessStatus InitializeStateData(ESCX_StateMachine*, ESCX_BYTE_T, void*);
 static ESCX_ProcessStatus NotifyFinalEntered(ESCX_StateMachine* m, ESCX_BYTE_T final_state);
@@ -370,47 +419,47 @@ void ESCX_StateMachineInit(ESCX_StateMachine* m, const ESCX_StateMachineDefiniti
 
 static ESCX_BOOL_T DefinitionUsesHistory(const ESCX_StateMachine* m)
 {
-    ESCX_UINT16_T state;
-    ESCX_BYTE_T type;
-    for (state = 1U; state < m->definition->state_count; ++state)
-    {
-        type = Type(m, (ESCX_BYTE_T)state);
-        if ((type == ESCX_STATE_HISTORY_SHALLOW) || (type == ESCX_STATE_HISTORY_DEEP))return ESCX_TRUE;
-    }
-    return ESCX_FALSE;
+	ESCX_UINT16_T state;
+	ESCX_BYTE_T type;
+	for (state = 1U; state < m->definition->state_count; ++state)
+	{
+		type = Type(m, (ESCX_BYTE_T)state);
+		if ((type == ESCX_STATE_HISTORY_SHALLOW) || (type == ESCX_STATE_HISTORY_DEEP))return ESCX_TRUE;
+	}
+	return ESCX_FALSE;
 }
 static ESCX_ProcessStatus ValidateStrictRuntimeMetadata(const ESCX_StateMachine* m)
 {
-    ESCX_BYTE_T required_seen;
-    if (m->runtime_profile != (ESCX_BYTE_T)ESCX_RUNTIME_PROFILE_STRICT_O1)return ESCX_STATUS_PROCESSED;
-    if ((m->fast_dispatch == (const ESCX_FastDispatch*)0) ||
-        (m->fast_dispatch->eventless_selector == (const ESCX_UINT16_T*)0) ||
-        (m->fast_dispatch->eventless_count < m->definition->state_count) ||
-        (m->conflict_map == (const ESCX_ConflictMap*)0) ||
-        (m->preemption_map == (const ESCX_PreemptionMap*)0) ||
-        (m->transition_domain_map == (const ESCX_TransitionDomainMap*)0) ||
-        (m->workspace == (ESCX_MicrostepWorkspace*)0) ||
-        (m->exit_order == (const ESCX_ExitOrder*)0))
-        return ESCX_STATUS_STRICT_METADATA_REQUIRED;
-    required_seen = (ESCX_BYTE_T)ESCX_ACTIVE_BYTES(m->definition->state_count);
-    if ((m->workspace->seen_byte_count < required_seen) ||
-        (m->workspace->exit_capacity == 0U) ||
-        (m->workspace->entry_capacity == 0U))
-        return ESCX_STATUS_STRICT_METADATA_REQUIRED;
-    if ((m->invoke_count != 0U) && (m->invoke_map == (const ESCX_InvokeMap*)0))
-        return ESCX_STATUS_STRICT_METADATA_REQUIRED;
-    if ((DefinitionUsesHistory(m) != ESCX_FALSE) &&
-        ((m->history == (ESCX_HistoryStorage*)0) || (m->history_map == (const ESCX_HistoryMap*)0)))
-        return ESCX_STATUS_STRICT_METADATA_REQUIRED;
-    return ESCX_STATUS_PROCESSED;
+	ESCX_BYTE_T required_seen;
+	if (m->runtime_profile != (ESCX_BYTE_T)ESCX_RUNTIME_PROFILE_STRICT_O1)return ESCX_STATUS_PROCESSED;
+	if ((m->fast_dispatch == (const ESCX_FastDispatch*)0) ||
+		(m->fast_dispatch->eventless_selector == (const ESCX_UINT16_T*)0) ||
+		(m->fast_dispatch->eventless_count < m->definition->state_count) ||
+		(m->conflict_map == (const ESCX_ConflictMap*)0) ||
+		(m->preemption_map == (const ESCX_PreemptionMap*)0) ||
+		(m->transition_domain_map == (const ESCX_TransitionDomainMap*)0) ||
+		(m->workspace == (ESCX_MicrostepWorkspace*)0) ||
+		(m->exit_order == (const ESCX_ExitOrder*)0))
+		return ESCX_STATUS_STRICT_METADATA_REQUIRED;
+	required_seen = (ESCX_BYTE_T)ESCX_ACTIVE_BYTES(m->definition->state_count);
+	if ((m->workspace->seen_byte_count < required_seen) ||
+		(m->workspace->exit_capacity == 0U) ||
+		(m->workspace->entry_capacity == 0U))
+		return ESCX_STATUS_STRICT_METADATA_REQUIRED;
+	if ((m->invoke_count != 0U) && (m->invoke_map == (const ESCX_InvokeMap*)0))
+		return ESCX_STATUS_STRICT_METADATA_REQUIRED;
+	if ((DefinitionUsesHistory(m) != ESCX_FALSE) &&
+		((m->history == (ESCX_HistoryStorage*)0) || (m->history_map == (const ESCX_HistoryMap*)0)))
+		return ESCX_STATUS_STRICT_METADATA_REQUIRED;
+	return ESCX_STATUS_PROCESSED;
 }
 ESCX_ProcessStatus ESCX_StateMachineConfigureRuntimeProfile(ESCX_StateMachine* m, ESCX_RuntimeProfile profile)
 {
-    if ((m == (ESCX_StateMachine*)0) ||
-        ((profile != ESCX_RUNTIME_PROFILE_COMPATIBILITY) && (profile != ESCX_RUNTIME_PROFILE_STRICT_O1)) ||
-        (m->running != ESCX_FALSE))return ESCX_STATUS_INVALID_ARGUMENT;
-    m->runtime_profile = (ESCX_BYTE_T)profile;
-    return ESCX_STATUS_PROCESSED;
+	if ((m == (ESCX_StateMachine*)0) ||
+		((profile != ESCX_RUNTIME_PROFILE_COMPATIBILITY) && (profile != ESCX_RUNTIME_PROFILE_STRICT_O1)) ||
+		(m->running != ESCX_FALSE))return ESCX_STATUS_INVALID_ARGUMENT;
+	m->runtime_profile = (ESCX_BYTE_T)profile;
+	return ESCX_STATUS_PROCESSED;
 }
 
 static ESCX_ProcessStatus Stabilize(ESCX_StateMachine* m);
@@ -533,7 +582,9 @@ static ESCX_BOOL_T ExitPlanMatchesDomain(const ESCX_StateMachine* m, ESCX_UINT16
 {
 	const ESCX_StatePlan* p; ESCX_UINT16_T first, i; ESCX_BYTE_T count, state; if (pid == ESCX_NO_PLAN)return ESCX_FALSE; p = &m->definition->plans[pid]; first = ESCX_ROM_READ_U16(&p->first_state); count = ESCX_ROM_READ_U8(&p->state_count); for (i = 0U; i < count; ++i) {
 		state = ESCX_ROM_READ_U8(&m->definition->plan_states[first + i]);
-		if (domain != ESCX_NO_STATE) { if ((state == domain) || (IsDescendantOf(m, state, domain) == ESCX_FALSE))return ESCX_FALSE; }
+		if (domain != ESCX_NO_STATE) {
+			if ((state == domain) || (IsDescendantOf(m, state, domain) == ESCX_FALSE))return ESCX_FALSE;
+		}
 	}return ESCX_TRUE;
 }
 static ESCX_BOOL_T EntryPlanContainsState(const ESCX_StateMachine* m, ESCX_UINT16_T pid, ESCX_BYTE_T required)
@@ -563,7 +614,9 @@ static ESCX_BOOL_T EntryPlanStateClosure(const ESCX_StateMachine* m, ESCX_UINT16
 	if (type != ESCX_STATE_COMPOUND)return ESCX_FALSE; if (count == 0U) {
 		initial_plan = InitialEntryPlan(m, state); if (initial_plan != ESCX_NO_PLAN)return EntryPlanContainsPlan(m, pid, initial_plan); child = Initial(m, state); if ((child == ESCX_NO_STATE) || (EntryPlanContainsState(m, pid, child) == ESCX_FALSE))return ESCX_FALSE; return EntryPlanStateClosure(m, pid, child, (ESCX_BYTE_T)(depth + 1U));
 	} if ((ESCX_UINT16_T)(first + count) > m->definition->child_count)return ESCX_FALSE; represented = 0U; selected = ESCX_NO_STATE; for (i = 0U; i < count; ++i) {
-		child = ESCX_ROM_READ_U8(&m->definition->children[first + i]); if ((Type(m, child) == ESCX_STATE_HISTORY_SHALLOW) || (Type(m, child) == ESCX_STATE_HISTORY_DEEP)) { if (EntryPlanContainsState(m, pid, child) != ESCX_FALSE)return ESCX_TRUE; continue; } if ((EntryPlanContainsState(m, pid, child) != ESCX_FALSE) || (EntryPlanContainsDescendantOf(m, pid, child) != ESCX_FALSE)) {
+		child = ESCX_ROM_READ_U8(&m->definition->children[first + i]); if ((Type(m, child) == ESCX_STATE_HISTORY_SHALLOW) || (Type(m, child) == ESCX_STATE_HISTORY_DEEP)) {
+			if (EntryPlanContainsState(m, pid, child) != ESCX_FALSE)return ESCX_TRUE; continue;
+		} if ((EntryPlanContainsState(m, pid, child) != ESCX_FALSE) || (EntryPlanContainsDescendantOf(m, pid, child) != ESCX_FALSE)) {
 			selected = child; ++represented;
 		}
 	}
@@ -582,7 +635,9 @@ static ESCX_BOOL_T EntryPlanMatchesTargets(const ESCX_StateMachine* m, ESCX_UINT
 {
 	const ESCX_StatePlan* p; ESCX_UINT16_T first, i, j; ESCX_BYTE_T count, state, target, depth; if (pid == ESCX_NO_PLAN)return ESCX_FALSE; p = &m->definition->plans[pid]; first = ESCX_ROM_READ_U16(&p->first_state); count = ESCX_ROM_READ_U8(&p->state_count); for (i = 0U; i < count; ++i) {
 		state = ESCX_ROM_READ_U8(&m->definition->plan_states[first + i]);
-		if (domain != ESCX_NO_STATE) { if ((state == domain) || (IsDescendantOf(m, state, domain) == ESCX_FALSE))return ESCX_FALSE; }
+		if (domain != ESCX_NO_STATE) {
+			if ((state == domain) || (IsDescendantOf(m, state, domain) == ESCX_FALSE))return ESCX_FALSE;
+		}
 	}
 	for (j = 0U; j < d->target_count; ++j) {
 		target = ESCX_ROM_READ_U8(&map->targets[d->first_target + j]); state = target; depth = 0U; while (state != domain) {
@@ -787,25 +842,73 @@ ESCX_ProcessStatus ESCX_StateMachineCompleteInvokeEvent(ESCX_StateMachine* m, ES
 
 ESCX_ProcessStatus ESCX_StateMachineCompleteInvoke(ESCX_StateMachine* m, ESCX_InvokeToken token, void* data)
 {
-	ESCX_InvokeDescriptor d; ESCX_Event event; if ((m == (ESCX_StateMachine*)0) || (token.descriptor_index >= m->invoke_count))return ESCX_STATUS_INVALID_ARGUMENT; ReadInvokeDescriptor(m, token.descriptor_index, &d); event.name_id = d.done_event; event.type = ESCX_EVENT_TYPE_INTERNAL; event.origin_type = ESCX_EVENT_ORIGIN_INVOKE; event.invoke_id = token.descriptor_index; event.send_id = ESCX_NO_SEND_ID; event.data = data; return ESCX_StateMachineCompleteInvokeEvent(m, token, &event);
+	ESCX_InvokeDescriptor d; ESCX_Event event;
+	if ((m == (ESCX_StateMachine*)0) || (token.descriptor_index >= m->invoke_count))
+		return ESCX_STATUS_INVALID_ARGUMENT; ReadInvokeDescriptor(m, token.descriptor_index, &d);
+	event.name_id = d.done_event;
+	event.type = ESCX_EVENT_TYPE_INTERNAL;
+	event.origin_type = ESCX_EVENT_ORIGIN_INVOKE;
+	event.invoke_id = token.descriptor_index;
+	event.send_id = ESCX_NO_SEND_ID;
+	event.data = data;
+	return ESCX_StateMachineCompleteInvokeEvent(m, token, &event);
 }
 
 ESCX_ProcessStatus ESCX_StateMachineReceiveInvokeEventDescriptor(ESCX_StateMachine* m, ESCX_InvokeToken token, const ESCX_Event* event)
 {
-	ESCX_InvokeDescriptor d; ESCX_ProcessStatus fs; ESCX_Event normalized; if ((event == (const ESCX_Event*)0) || (InvokeTokenMatches(m, token) == ESCX_FALSE))return ESCX_STATUS_INVALID_ARGUMENT; if (event->name_id >= m->definition->event_count)return ESCX_STATUS_INVALID_EVENT;
+	ESCX_InvokeDescriptor d;
+	ESCX_ProcessStatus fs;
+	ESCX_Event normalized;
+	if ((event == (const ESCX_Event*)0) || (InvokeTokenMatches(m, token) == ESCX_FALSE))
+		return ESCX_STATUS_INVALID_ARGUMENT;
+	if (event->name_id >= m->definition->event_count)return ESCX_STATUS_INVALID_EVENT;
 	/* Acceptance is transactional: queue pressure must not execute finalize before the event can be published. */
 	if (ESCX_EventQueueIsFull(&m->internal_queue) != ESCX_FALSE)return ESCX_STATUS_QUEUE_FULL;
-	normalized = *event; normalized.origin_type = ESCX_EVENT_ORIGIN_INVOKE; normalized.invoke_id = token.descriptor_index; ReadInvokeDescriptor(m, token.descriptor_index, &d); fs = ExecuteInvokeFinalizeEvent(m, &d, &normalized); if (fs != ESCX_STATUS_PROCESSED)return fs; if (ESCX_EventQueuePushEx(&m->internal_queue, normalized.name_id, normalized.type, normalized.origin_type, normalized.invoke_id, normalized.send_id, normalized.data) == ESCX_FALSE)return ESCX_STATUS_QUEUE_FULL; if (m->processing == ESCX_FALSE) {
-		ESCX_ProcessStatus result; m->processing = ESCX_TRUE; result = Stabilize(m); m->processing = ESCX_FALSE; if ((result == ESCX_STATUS_PROCESSED) && (m->finish_pending != ESCX_FALSE))FinishInterpreter(m); return result;
-	}return ESCX_STATUS_PROCESSED;
+	normalized = *event; normalized.origin_type = ESCX_EVENT_ORIGIN_INVOKE; 
+	normalized.invoke_id = token.descriptor_index;
+	ReadInvokeDescriptor(m, token.descriptor_index, &d); 
+	fs = ExecuteInvokeFinalizeEvent(m, &d, &normalized);
+	if (fs != ESCX_STATUS_PROCESSED)
+		return fs; 
+	if (ESCX_EventQueuePushEx(&m->internal_queue, normalized.name_id, normalized.type, normalized.origin_type, normalized.invoke_id, normalized.send_id, normalized.data) == ESCX_FALSE)
+		return ESCX_STATUS_QUEUE_FULL; if (m->processing == ESCX_FALSE)
+	{
+		ESCX_ProcessStatus result;
+		m->processing = ESCX_TRUE;
+		result = Stabilize(m);
+		m->processing = ESCX_FALSE; 
+		if ((result == ESCX_STATUS_PROCESSED) && (m->finish_pending != ESCX_FALSE))
+			FinishInterpreter(m); 
+		return result;
+	}
+	return ESCX_STATUS_PROCESSED;
 }
 ESCX_ProcessStatus ESCX_StateMachineReceiveInvokeEvent(ESCX_StateMachine* m, ESCX_InvokeToken token, ESCX_BYTE_T event_id, void* data)
 {
-	ESCX_Event event; event.name_id = event_id; event.type = ESCX_EVENT_TYPE_EXTERNAL; event.origin_type = ESCX_EVENT_ORIGIN_INVOKE; event.invoke_id = token.descriptor_index; event.send_id = ESCX_NO_SEND_ID; event.data = data; return ESCX_StateMachineReceiveInvokeEventDescriptor(m, token, &event);
+	ESCX_Event event; event.name_id = event_id; 
+	event.type = ESCX_EVENT_TYPE_EXTERNAL; event.origin_type = ESCX_EVENT_ORIGIN_INVOKE;
+	event.invoke_id = token.descriptor_index; 
+	event.send_id = ESCX_NO_SEND_ID; event.data = data; 
+	return ESCX_StateMachineReceiveInvokeEventDescriptor(m, token, &event);
 }
-static ESCX_ProcessStatus ForwardExternalToInvokes(ESCX_StateMachine* m,ESCX_BYTE_T event_id,void* data)
+static ESCX_ProcessStatus ForwardExternalToInvokes(ESCX_StateMachine* m, ESCX_BYTE_T event_id, void* data)
 {
-	ESCX_BYTE_T position,i;ESCX_InvokeDescriptor d;int status;const ESCX_Event* event;event=ESCX_StateMachineGetCurrentEvent(m);position=0U;while(position<m->active_autoforward_count){i=m->active_autoforward_invokes[position];if((i>=m->invoke_count)||(m->invoke_instances[i].active==ESCX_FALSE)){RemoveActiveAutoforwardInvoke(m,i);continue;}ReadInvokeDescriptor(m,i,&d);if(d.forward_event!=(ESCX_InvokeForwardEventFunction)0){status=d.forward_event(m,d.child_storage,event);if(status!=(int)ESCX_STATUS_PROCESSED)return ReportErrorInternal(m,ESCX_ERROR_COMMUNICATION,(ESCX_ProcessStatus)status);}else if(d.forward!=(ESCX_InvokeForwardFunction)0){status=d.forward(m,d.child_storage,event_id,data);if(status!=(int)ESCX_STATUS_PROCESSED)return ReportErrorInternal(m,ESCX_ERROR_COMMUNICATION,(ESCX_ProcessStatus)status);}if((position<m->active_autoforward_count)&&(m->active_autoforward_invokes[position]==i))++position;}return ESCX_STATUS_PROCESSED;
+	ESCX_BYTE_T position, i;
+	ESCX_InvokeDescriptor d; 
+	int status; 
+	const ESCX_Event* event; 
+	event = ESCX_StateMachineGetCurrentEvent(m);
+	position = 0U; 
+	while (position < m->active_autoforward_count) {
+		i = m->active_autoforward_invokes[position]; if ((i >= m->invoke_count) || (m->invoke_instances[i].active == ESCX_FALSE)) {
+			RemoveActiveAutoforwardInvoke(m, i); continue;
+		}ReadInvokeDescriptor(m, i, &d); if (d.forward_event != (ESCX_InvokeForwardEventFunction)0) {
+			status = d.forward_event(m, d.child_storage, event); if (status != (int)ESCX_STATUS_PROCESSED)return ReportErrorInternal(m, ESCX_ERROR_COMMUNICATION, (ESCX_ProcessStatus)status);
+		}
+		else if (d.forward != (ESCX_InvokeForwardFunction)0) {
+			status = d.forward(m, d.child_storage, event_id, data); if (status != (int)ESCX_STATUS_PROCESSED)return ReportErrorInternal(m, ESCX_ERROR_COMMUNICATION, (ESCX_ProcessStatus)status);
+		}if ((position < m->active_autoforward_count) && (m->active_autoforward_invokes[position] == i))++position;
+	}return ESCX_STATUS_PROCESSED;
 }
 static ESCX_UINT16_T FindSelector(const ESCX_StateMachine* m, ESCX_BYTE_T state, ESCX_BYTE_T event)
 {
@@ -829,10 +932,34 @@ static ESCX_UINT16_T FindMatchingSelector(const ESCX_StateMachine* m, ESCX_BYTE_
 	if ((m->wildcard_event != ESCX_NO_EVENT) && (m->wildcard_event != event))return FindSelector(m, state, m->wildcard_event);
 	return ESCX_NO_SELECTOR;
 }
-static ESCX_BOOL_T MarkCompletionReady(ESCX_StateMachine* m,ESCX_BYTE_T state)
-{ ESCX_BYTE_T parent,required;if((state==ESCX_NO_STATE)||(m->completion_ready[state]!=ESCX_FALSE))return ESCX_FALSE;m->completion_ready[state]=ESCX_TRUE;parent=Parent(m,state);if((parent!=ESCX_NO_STATE)&&(Type(m,parent)==ESCX_STATE_PARALLEL)){required=m->completion_child_required[parent];if(m->completion_child_count[parent]<required)++m->completion_child_count[parent];}return ESCX_TRUE;}
+static ESCX_BOOL_T MarkCompletionReady(ESCX_StateMachine* m, ESCX_BYTE_T state)
+{
+	ESCX_BYTE_T parent, required; if ((state == ESCX_NO_STATE) || (m->completion_ready[state] != ESCX_FALSE))return ESCX_FALSE; m->completion_ready[state] = ESCX_TRUE; parent = Parent(m, state); if ((parent != ESCX_NO_STATE) && (Type(m, parent) == ESCX_STATE_PARALLEL)) {
+		required = m->completion_child_required[parent]; if (m->completion_child_count[parent] < required)++m->completion_child_count[parent];
+	}return ESCX_TRUE;
+}
 static ESCX_ProcessStatus NotifyFinalEntered(ESCX_StateMachine* m, ESCX_BYTE_T final_state)
-{ ESCX_BYTE_T state,immediate_parent,event_id,parent,required;ESCX_DoneDataFunction done_data;void* payload;void* completion_payload;int status;payload=(void*)0;done_data=ReadDoneData(&m->definition->states[final_state].done_data);if(done_data!=(ESCX_DoneDataFunction)0){status=done_data(m,&payload);if(status!=(int)ESCX_STATUS_PROCESSED)return ReportErrorInternal(m,ESCX_ERROR_EXECUTION,(ESCX_ProcessStatus)status);}immediate_parent=Parent(m,final_state);state=immediate_parent;while(state!=ESCX_NO_STATE){if(MarkCompletionReady(m,state)==ESCX_FALSE)break;if(CompletionWasEmitted(m,state)==ESCX_FALSE){SetCompletionEmitted(m,state,ESCX_TRUE);parent=Parent(m,state);if(parent==ESCX_NO_STATE){event_id=DoneEvent(m,state);if(event_id!=ESCX_NO_EVENT){completion_payload=(state==immediate_parent)?payload:(void*)0;if(ESCX_EventQueuePushEx(&m->internal_queue,event_id,ESCX_EVENT_TYPE_INTERNAL,ESCX_EVENT_ORIGIN_SCXML,ESCX_NO_INVOKE,ESCX_NO_SEND_ID,completion_payload)==ESCX_FALSE){SetCompletionEmitted(m,state,ESCX_FALSE);ClearCompletionReady(m,state);return ESCX_STATUS_QUEUE_FULL;}}break;}event_id=DoneEvent(m,state);if(event_id!=ESCX_NO_EVENT){completion_payload=(state==immediate_parent)?payload:(void*)0;if(ESCX_EventQueuePushEx(&m->internal_queue,event_id,ESCX_EVENT_TYPE_INTERNAL,ESCX_EVENT_ORIGIN_SCXML,ESCX_NO_INVOKE,ESCX_NO_SEND_ID,completion_payload)==ESCX_FALSE){SetCompletionEmitted(m,state,ESCX_FALSE);ClearCompletionReady(m,state);return ESCX_STATUS_QUEUE_FULL;}}}parent=Parent(m,state);if((parent==ESCX_NO_STATE)||(Type(m,parent)!=ESCX_STATE_PARALLEL))break;required=m->completion_child_required[parent];if((required==0U)||(m->completion_child_count[parent]!=required))break;state=parent;}if(immediate_parent==ESCX_NO_STATE){m->final_state=final_state;m->final_data=payload;m->finished=ESCX_TRUE;m->finish_pending=ESCX_TRUE;}return ESCX_STATUS_PROCESSED;}
+{
+	ESCX_BYTE_T state, immediate_parent, event_id, parent, required; ESCX_DoneDataFunction done_data; void* payload; void* completion_payload; int status; payload = (void*)0; done_data = ReadDoneData(&m->definition->states[final_state].done_data); if (done_data != (ESCX_DoneDataFunction)0) {
+		status = done_data(m, &payload); if (status != (int)ESCX_STATUS_PROCESSED)return ReportErrorInternal(m, ESCX_ERROR_EXECUTION, (ESCX_ProcessStatus)status);
+	}immediate_parent = Parent(m, final_state); state = immediate_parent; while (state != ESCX_NO_STATE) {
+		if (MarkCompletionReady(m, state) == ESCX_FALSE)break; if (CompletionWasEmitted(m, state) == ESCX_FALSE) {
+			SetCompletionEmitted(m, state, ESCX_TRUE); parent = Parent(m, state); if (parent == ESCX_NO_STATE) {
+				event_id = DoneEvent(m, state); if (event_id != ESCX_NO_EVENT) {
+					completion_payload = (state == immediate_parent) ? payload : (void*)0; if (ESCX_EventQueuePushEx(&m->internal_queue, event_id, ESCX_EVENT_TYPE_INTERNAL, ESCX_EVENT_ORIGIN_SCXML, ESCX_NO_INVOKE, ESCX_NO_SEND_ID, completion_payload) == ESCX_FALSE) {
+						SetCompletionEmitted(m, state, ESCX_FALSE); ClearCompletionReady(m, state); return ESCX_STATUS_QUEUE_FULL;
+					}
+				}break;
+			}event_id = DoneEvent(m, state); if (event_id != ESCX_NO_EVENT) {
+				completion_payload = (state == immediate_parent) ? payload : (void*)0; if (ESCX_EventQueuePushEx(&m->internal_queue, event_id, ESCX_EVENT_TYPE_INTERNAL, ESCX_EVENT_ORIGIN_SCXML, ESCX_NO_INVOKE, ESCX_NO_SEND_ID, completion_payload) == ESCX_FALSE) {
+					SetCompletionEmitted(m, state, ESCX_FALSE); ClearCompletionReady(m, state); return ESCX_STATUS_QUEUE_FULL;
+				}
+			}
+		}parent = Parent(m, state); if ((parent == ESCX_NO_STATE) || (Type(m, parent) != ESCX_STATE_PARALLEL))break; required = m->completion_child_required[parent]; if ((required == 0U) || (m->completion_child_count[parent] != required))break; state = parent;
+	}if (immediate_parent == ESCX_NO_STATE) {
+		m->final_state = final_state; m->final_data = payload; m->finished = ESCX_TRUE; m->finish_pending = ESCX_TRUE;
+	}return ESCX_STATUS_PROCESSED;
+}
 static ESCX_BOOL_T IsDescendantOf(const ESCX_StateMachine* m, ESCX_BYTE_T state, ESCX_BYTE_T ancestor)
 {
 	ESCX_BYTE_T depth = 0U; while (state != ESCX_NO_STATE) {
@@ -1059,18 +1186,18 @@ static ESCX_ProcessStatus ExecuteSet(ESCX_StateMachine* m, ESCX_UINT16_T* ids, E
 	for (i = 0U; i < count; ++i) {
 		ESCX_StatusActionFunction checked; int action_status; t = &m->definition->transitions[ids[i]]; checked = ReadStatusAction(&t->status_action); if (checked != (ESCX_StatusActionFunction)0) {
 			action_status = checked(m, d);
-            if (action_status != (int)ESCX_STATUS_PROCESSED) {
-                ESCX_ProcessStatus reported;
-                reported = ReportErrorInternal(m, ESCX_ERROR_EXECUTION, (ESCX_ProcessStatus)action_status);
-                /* A failed transition executable block is abandoned, but the
-                   already selected target states must still be entered. The
-                   queued error.execution is handled during stabilization. */
-                if ((m->error_execution_event != ESCX_NO_EVENT) &&
-                    (m->running != ESCX_FALSE) &&
-                    ((m->reporting_error != ESCX_FALSE) || (m->pending_error_delivery != ESCX_FALSE)))
-                    continue;
-                return reported;
-            }
+			if (action_status != (int)ESCX_STATUS_PROCESSED) {
+				ESCX_ProcessStatus reported;
+				reported = ReportErrorInternal(m, ESCX_ERROR_EXECUTION, (ESCX_ProcessStatus)action_status);
+				/* A failed transition executable block is abandoned, but the
+				   already selected target states must still be entered. The
+				   queued error.execution is handled during stabilization. */
+				if ((m->error_execution_event != ESCX_NO_EVENT) &&
+					(m->running != ESCX_FALSE) &&
+					((m->reporting_error != ESCX_FALSE) || (m->pending_error_delivery != ESCX_FALSE)))
+					continue;
+				return reported;
+			}
 		}
 		else {
 			action = ReadAction(&t->action); if (action != (ESCX_ActionFunction)0)action(m, d);
@@ -1262,7 +1389,7 @@ static ESCX_ProcessStatus Stabilize(ESCX_StateMachine* m)
 				return ESCX_STATUS_MICROSTEP_LIMIT;
 			}
 			continue;
-		}r = StartPendingInvokes(m); if (r != ESCX_STATUS_PROCESSED)return r; if(ESCX_EventQueueIsEmpty(&m->internal_queue)==ESCX_FALSE)continue; return ESCX_STATUS_PROCESSED;
+		}r = StartPendingInvokes(m); if (r != ESCX_STATUS_PROCESSED)return r; if (ESCX_EventQueueIsEmpty(&m->internal_queue) == ESCX_FALSE)continue; return ESCX_STATUS_PROCESSED;
 	}
 }
 static ESCX_ProcessStatus Macrostep(ESCX_StateMachine* m, ESCX_BYTE_T e, void* d)
@@ -1283,10 +1410,22 @@ static void FinishInterpreter(ESCX_StateMachine* m)
 {
 	ESCX_StateMachine* parent; ESCX_InvokeToken token;
 	if ((m == (ESCX_StateMachine*)0) || (m->finish_pending == ESCX_FALSE))return;
-	parent=m->parent_machine; token=m->parent_invoke_token;
-	ExitCompleteConfiguration(m, (void*)0); ResetInvokeWorkLists(m); CancelDelayedSends(m); ESCX_EventQueueInit(&m->internal_queue); ESCX_EventQueueInit(&m->external_queue);
-	memset(m->active_bits, 0, m->active_byte_count); if (m->completion_bits != (ESCX_BYTE_T*)0)memset(m->completion_bits, 0, m->completion_byte_count); ResetCompletionTracking(m); ResetAtomicConfiguration(m); m->running = ESCX_FALSE; m->processing = ESCX_FALSE; m->finished = ESCX_TRUE; m->finish_pending = ESCX_FALSE; m->pending_error_delivery = ESCX_FALSE;
-	if((parent!=(ESCX_StateMachine*)0)&&(token.descriptor_index!=ESCX_NO_INVOKE))(void)ESCX_StateMachineCompleteInvoke(parent,token,m->final_data);
+	parent = m->parent_machine; token = m->parent_invoke_token;
+	ExitCompleteConfiguration(m, (void*)0); ResetInvokeWorkLists(m);
+	CancelDelayedSends(m);
+	ESCX_EventQueueInit(&m->internal_queue); ESCX_EventQueueInit(&m->external_queue);
+	memset(m->active_bits, 0, m->active_byte_count);
+	if (m->completion_bits != (ESCX_BYTE_T*)0)
+		memset(m->completion_bits, 0, m->completion_byte_count);
+	ResetCompletionTracking(m);
+	ResetAtomicConfiguration(m);
+	m->running = ESCX_FALSE;
+	m->processing = ESCX_FALSE;
+	m->finished = ESCX_TRUE;
+	m->finish_pending = ESCX_FALSE;
+	m->pending_error_delivery = ESCX_FALSE;
+	if ((parent != (ESCX_StateMachine*)0) && (token.descriptor_index != ESCX_NO_INVOKE))
+		(void)ESCX_StateMachineCompleteInvoke(parent, token, m->final_data);
 }
 static void RollbackFailedStart(ESCX_StateMachine* m)
 {
@@ -1333,11 +1472,13 @@ const ESCX_MacrostepResult* ESCX_StateMachineGetLastMacrostepResult(const ESCX_S
 }
 ESCX_ProcessStatus ESCX_StateMachineSendEvent(ESCX_StateMachine* m, const ESCX_Event* event)
 {
-	ESCX_ProcessStatus r; ESCX_QueuedEvent q; if ((m == (ESCX_StateMachine*)0) || (event == (const ESCX_Event*)0) || (m->definition == (const ESCX_StateMachineDefinition*)0))return ESCX_STATUS_INVALID_ARGUMENT; if (m->running == ESCX_FALSE)return ESCX_STATUS_NOT_RUNNING; if (event->name_id >= m->definition->event_count)return ESCX_STATUS_INVALID_EVENT; if (m->processing != ESCX_FALSE)return ESCX_EventQueuePushEx(&m->external_queue, event->name_id, event->type, event->origin_type, event->invoke_id, event->send_id, event->data) ? ESCX_STATUS_PROCESSED : ESCX_STATUS_QUEUE_FULL; m->processing = ESCX_TRUE; SetTriggeringEvent(m, event); r = Macrostep(m, event->name_id, event->data); while ((r == ESCX_STATUS_PROCESSED) && (m->finish_pending == ESCX_FALSE) && (ESCX_EventQueuePop(&m->external_queue, &q) != ESCX_FALSE)) {
+	ESCX_ProcessStatus r; ESCX_QueuedEvent q;
+	if ((m == (ESCX_StateMachine*)0) || (event == (const ESCX_Event*)0) || (m->definition == (const ESCX_StateMachineDefinition*)0))
+		return ESCX_STATUS_INVALID_ARGUMENT; if (m->running == ESCX_FALSE)return ESCX_STATUS_NOT_RUNNING; if (event->name_id >= m->definition->event_count)return ESCX_STATUS_INVALID_EVENT; if (m->processing != ESCX_FALSE)return ESCX_EventQueuePushEx(&m->external_queue, event->name_id, event->type, event->origin_type, event->invoke_id, event->send_id, event->data) ? ESCX_STATUS_PROCESSED : ESCX_STATUS_QUEUE_FULL; m->processing = ESCX_TRUE; SetTriggeringEvent(m, event); r = Macrostep(m, event->name_id, event->data); while ((r == ESCX_STATUS_PROCESSED) && (m->finish_pending == ESCX_FALSE) && (ESCX_EventQueuePop(&m->external_queue, &q) != ESCX_FALSE)) {
 #if ESCX_ENABLE_EVENT_DATA
-		{
-			ESCX_Event queued; queued.name_id = q.event_id; queued.type = q.event_type; queued.origin_type = q.origin_type; queued.invoke_id = q.invoke_id; queued.send_id = q.send_id; queued.data = q.event_data; SetTriggeringEvent(m, &queued);
-		}r = Macrostep(m, q.event_id, q.event_data);
+			{
+				ESCX_Event queued; queued.name_id = q.event_id; queued.type = q.event_type; queued.origin_type = q.origin_type; queued.invoke_id = q.invoke_id; queued.send_id = q.send_id; queued.data = q.event_data; SetTriggeringEvent(m, &queued);
+			}r = Macrostep(m, q.event_id, q.event_data);
 #else
 		r = Macrostep(m, q.event_id, (void*)0);
 #endif
@@ -1430,7 +1571,8 @@ ESCX_ProcessStatus ESCX_StateMachineSendToTarget(ESCX_StateMachine* m, const ESC
 		return ESCX_StateMachineRaiseEvent(m, &internal_event);
 	}if (t->processor == ESCX_IO_PROCESSOR_SCXML) {
 		if (t->target_type == ESCX_IO_TARGET_CURRENT_SESSION)return ESCX_StateMachineSendEvent(m, e); if (t->target_type == ESCX_IO_TARGET_PARENT_SESSION) {
-			if ((m->parent_machine == (ESCX_StateMachine*)0) || (m->parent_invoke_token.descriptor_index == ESCX_NO_INVOKE))return ReportErrorInternal(m, ESCX_ERROR_COMMUNICATION, ESCX_STATUS_NO_PARENT); return ESCX_StateMachineReceiveInvokeEventDescriptor(m->parent_machine, m->parent_invoke_token, e);
+			if ((m->parent_machine == (ESCX_StateMachine*)0) || (m->parent_invoke_token.descriptor_index == ESCX_NO_INVOKE))return ReportErrorInternal(m, ESCX_ERROR_COMMUNICATION, ESCX_STATUS_NO_PARENT);
+			return ESCX_StateMachineReceiveInvokeEventDescriptor(m->parent_machine, m->parent_invoke_token, e);
 		}if (t->target_type == ESCX_IO_TARGET_INVOKE) {
 			if ((t->target_id >= m->invoke_count) || (m->invoke_instances == (ESCX_InvokeInstance*)0) || (m->invoke_instances[t->target_id].active == ESCX_FALSE))return ReportErrorInternal(m, ESCX_ERROR_COMMUNICATION, ESCX_STATUS_INVALID_TARGET); ReadInvokeDescriptor(m, (ESCX_BYTE_T)t->target_id, &d); if (d.forward_event != (ESCX_InvokeForwardEventFunction)0)status = d.forward_event(m, d.child_storage, e); else if (d.forward != (ESCX_InvokeForwardFunction)0)status = d.forward(m, d.child_storage, e->name_id, e->data); else return ReportErrorInternal(m, ESCX_ERROR_COMMUNICATION, ESCX_STATUS_INVALID_TARGET); if (status != (int)ESCX_STATUS_PROCESSED)return ReportErrorInternal(m, ESCX_ERROR_COMMUNICATION, (ESCX_ProcessStatus)status); return ESCX_STATUS_PROCESSED;
 		}if (t->target_type == ESCX_IO_TARGET_SESSION) {
@@ -1624,11 +1766,11 @@ void ESCX_StateMachineClearError(ESCX_StateMachine* m)
 
 /* Bounded, allocation-free ID dispatch. Callback selection is one indirect call. */
 ESCX_Value ESCX_ExternalFunctionCall(ESCX_ExternalFunctionCallback callback,
-    ESCX_UINT16_T function_id, const ESCX_Value* arguments,
-    ESCX_BYTE_T argument_count, void* client_context)
+	ESCX_UINT16_T function_id, const ESCX_Value* arguments,
+	ESCX_BYTE_T argument_count, void* client_context)
 {
-    if (callback == (ESCX_ExternalFunctionCallback)0 ||
-        argument_count > 8U || (argument_count != 0U && arguments == (const ESCX_Value*)0))
-        return ESCX_ValueUndefined();
-    return callback(function_id, arguments, argument_count, client_context);
+	if (callback == (ESCX_ExternalFunctionCallback)0 ||
+		argument_count > 8U || (argument_count != 0U && arguments == (const ESCX_Value*)0))
+		return ESCX_ValueUndefined();
+	return callback(function_id, arguments, argument_count, client_context);
 }
