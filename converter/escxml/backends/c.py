@@ -1096,7 +1096,11 @@ int main(void)
 '''%(safe,safe,safe,safe,safe,safe,fail_check)
         child_cmake=''.join('if(NOT TARGET %s_machine)\n  set(ESCXML_INLINE_CHILD TRUE)\n  add_subdirectory(../%s %s_build)\n  unset(ESCXML_INLINE_CHILD)\nendif()\ntarget_link_libraries(%s_machine PUBLIC %s_machine)\n'%(x[2],x[3],x[2],safe,x[2]) for x in child_specs)
         cmake='''cmake_minimum_required(VERSION 3.15)
-project(%s_generated LANGUAGES C)
+# Inline invoked machines share the parent CMake project and toolchain.
+# Do not create a nested project() or its independent Visual Studio solution.
+if(NOT ESCXML_INLINE_CHILD)
+  project(%s_generated LANGUAGES C)
+endif()
 
 # Record the source directory so the generated aggregator does not add it twice.
 set_property(GLOBAL APPEND PROPERTY ESCXML_GENERATED_REGISTERED_DIRS "${CMAKE_CURRENT_LIST_DIR}")
