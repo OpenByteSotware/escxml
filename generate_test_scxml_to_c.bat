@@ -506,7 +506,11 @@ python converter\escxmlc.py conformance\w3c\mandatory\ManualAsAuto\test307a.scxm
 
 python converter\escxmlc.py conformance\w3c\mandatory\ManualAsAuto\test230a.scxml --backend c --output generated --name w3c_mand_test230a --explicit-final pass
 
+python converter\escxmlc.py converter\tests\fixtures\tagged_condition_pass_fail.scxml --backend c --output generated --name tagged_condition_pass --explicit-final pass
 
+python converter\escxmlc.py converter\tests\fixtures\event_payload_tagged.scxml --backend c --output generated --name event_payload_tagged_pass --explicit-final pass
+
+python converter\escxmlc.py converter\tests\fixtures\coercion_pass_fail.scxml --backend c --output generated --name paylaod_coercion_pass --explicit-final pass
 
 
 REM python converter\escxmlc.py --backend c --output generated --name --explicit-final pass

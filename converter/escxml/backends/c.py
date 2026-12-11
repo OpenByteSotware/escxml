@@ -2,6 +2,7 @@ import re
 import ast
 from pathlib import Path
 import json
+import hashlib
 from .base import Backend
 from ..analyze import analyze
 from ..expressions import parse_expression
@@ -33,10 +34,11 @@ class CBackend(Backend):
         def collect_nodes(nodes):
             for node in nodes:all_states.append(node);collect_nodes(node.states)
         collect_nodes(machine.states);child_specs=[]
-        # Namespace inline invoke artifacts by the parent output identity.  The
-        # parser's __escx_inline_0001 counter restarts for each input file.
-        parent_stem=ident(Path(machine.source).stem if machine.source else 'machine')
-        parent_identity=ident(getattr(options, 'name', None) or machine.name or parent_stem)
+        # Compact, deterministic names for inline sessions. Include the full
+        # parent identity and source path in the digest so independent parents
+        # do not reuse symbols when their inline counters restart.
+        parent_identity=str(getattr(options, 'name', None) or machine.name or Path(machine.source).stem)
+        inline_names=set()
         if any(st.invokes for st in all_states):
             from ..parser import parse_file, parse_text
             for owner in all_states:
@@ -46,7 +48,16 @@ class CBackend(Backend):
                     if invoke.inline_xml:
                         # Inline SCXML is a separate invoked session, but its
                         # generated C symbols and directory must be unique.
-                        child_folder=ident(parent_stem+'_'+parent_identity+'_'+child_path.stem)
+                        key=(source_key+'\0'+parent_identity+'\0'+invoke.src).encode('utf-8')
+                        digest=hashlib.sha256(key).hexdigest()
+                        width=12
+                        child_folder='ix_'+digest[:width]
+                        while child_folder in inline_names:
+                            width+=2
+                            if width>len(digest):
+                                raise ValueError('ESCX2595: duplicate inline invoke identity')
+                            child_folder='ix_'+digest[:width]
+                        inline_names.add(child_folder)
                         child_path=child_path.with_name(child_folder+'.scxml')
                         child=parse_text(invoke.inline_xml, str(child_path))
                         child_name=child_folder
