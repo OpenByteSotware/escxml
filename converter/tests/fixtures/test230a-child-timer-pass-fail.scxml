@@ -1,0 +1,10 @@
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" initial="start" datamodel="ecmascript">
+  <state id="start">
+    <invoke><content><scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" initial="child">
+      <state id="child"><onentry><send target="#_parent" event="child.ok" delay="20ms"/></onentry></state>
+    </scxml></content></invoke>
+    <transition event="child.ok" target="pass"/>
+    <transition event="error.execution" target="fail"/>
+  </state>
+  <final id="pass"/><final id="fail"/>
+</scxml>

@@ -969,7 +969,7 @@ class CBackend(Backend):
                 owner_id=sid[owner.id];
                 if invoke_counts[owner_id]==0:invoke_first[owner_id]=i
                 invoke_counts[owner_id]+=1
-                out.append('static int %s_invoke_initialize_%d(ESCX_StateMachine*p,void*v,ESCX_InvokeToken t){%s_Storage*s;%s_Context*c;ESCX_ProcessStatus r;s=(%s_Storage*)v;c=&((%s_Context*)p->instance)->invoke_context_%d;c->user_context=0;c->machine=(ESCX_StateMachine*)0;c->external_function=0;c->condition=0;c->execute=0;r=%s_initialize(&s->invoke_machine_%d,&s->invoke_storage_%d,c);if(r!=ESCX_STATUS_PROCESSED)return(int)r;return(int)ESCX_StateMachineConfigureParent(&s->invoke_machine_%d,p,t);}\n'%(safe,i,safe,child_name,safe,safe,i,child_name,i,i,i))
+                out.append('static int %s_invoke_initialize_%d(ESCX_StateMachine*p,void*v,ESCX_InvokeToken t){%s_Storage*s;%s_Context*c;ESCX_ProcessStatus r;s=(%s_Storage*)v;c=&((%s_Context*)p->instance)->invoke_context_%d;c->user_context=0;c->machine=(ESCX_StateMachine*)0;c->external_function=0;c->condition=0;c->execute=0;r=%s_initialize(&s->invoke_machine_%d,&s->invoke_storage_%d,c);if(r!=ESCX_STATUS_PROCESSED)return(int)r;r=ESCX_StateMachineConfigureParent(&s->invoke_machine_%d,p,t);if(r!=ESCX_STATUS_PROCESSED)return(int)r;return(int)ESCX_StateMachineConfigureTimers(&s->invoke_machine_%d,p->start_timer,p->cancel_timer,p->timer_context);}\n'%(safe,i,safe,child_name,safe,safe,i,child_name,i,i,i,i))
                 out.append('static int %s_invoke_start_%d(ESCX_StateMachine*p,void*v,ESCX_InvokeToken t){%s_Storage*s;(void)p;(void)t;s=(%s_Storage*)v;return(int)ESCX_StateMachineStart(&s->invoke_machine_%d);}\n'%(safe,i,safe,safe,i))
                 out.append('static int %s_invoke_cancel_%d(ESCX_StateMachine*p,void*v,ESCX_InvokeToken t){%s_Storage*s;(void)p;(void)t;s=(%s_Storage*)v;ESCX_StateMachineStop(&s->invoke_machine_%d);return(int)ESCX_STATUS_PROCESSED;}\n'%(safe,i,safe,safe,i))
                 mapping=[child_event_tables[i].get(name,255) for name in event_names]; mapping=[255]+mapping
@@ -1101,7 +1101,7 @@ int main(void)
 /* Timer callbacks execute on the state-machine thread. The worker only
  * transfers elapsed timer IDs to a protected ready queue. */
 struct ESCX_HarnessTimer {
-    ESCX_TimerId id; ESCX_DelayedSendToken token;
+    ESCX_TimerId id; ESCX_DelayedSendToken token; ESCX_StateMachine* machine;
     std::chrono::steady_clock::time_point due;
 };
 struct ESCX_HarnessClock {
@@ -1110,13 +1110,13 @@ struct ESCX_HarnessClock {
     std::vector<ESCX_HarnessTimer> ready;
     bool stopped = false; ESCX_TimerId next_id = 1;
 };
-static ESCX_TimerId ESCX_HarnessStart(ESCX_StateMachine*, unsigned long delay,
+static ESCX_TimerId ESCX_HarnessStart(ESCX_StateMachine* machine, unsigned long delay,
                                       ESCX_DelayedSendToken token, void* user)
 {
     auto& clock = *static_cast<ESCX_HarnessClock*>(user);
     std::lock_guard<std::mutex> lock(clock.mutex);
     const ESCX_TimerId id = clock.next_id++;
-    clock.scheduled.push_back({id, token,
+    clock.scheduled.push_back({id, token, machine,
         std::chrono::steady_clock::now() + std::chrono::milliseconds(delay)});
     clock.changed.notify_one();
     return id;
@@ -1180,7 +1180,7 @@ static void ESCX_HarnessWorker(ESCX_HarnessClock& clock)
             }
         }
         if (has_expired) {
-            status = ESCX_StateMachineTimerExpired(&machine, expired.token, expired.id);
+            status = ESCX_StateMachineTimerExpired(expired.machine, expired.token, expired.id);
             if (status != ESCX_STATUS_PROCESSED) {
                 (void)fprintf(stderr, "ESCXML timer failed: %d\\n", (int)status);
                 return (int)status;

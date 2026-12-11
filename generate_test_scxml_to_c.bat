@@ -514,5 +514,7 @@ python converter\escxmlc.py converter\tests\fixtures\coercion_pass_fail.scxml --
 
 python converter\escxmlc.py converter\tests\fixtures\explicit_final_cpp17_timer.scxml --backend c --output generated --name explicit_final_timer_test_pass --explicit-final pass
 
+python converter\escxmlc.py converter\tests\fixtures\test230a-child-timer-pass-fail.scxml --backend c --output generated --name test_child_timer_pass --explicit-final pass
+
 
 REM python converter\escxmlc.py --backend c --output generated --name --explicit-final pass
