@@ -675,7 +675,7 @@ class CBackend(Backend):
         invoke_context=''.join(' %s_Context invoke_context_%d;'%(x[2],i) for i,x in enumerate(child_specs))
         invoke_storage=''.join(' %s_Storage invoke_storage_%d; ESCX_StateMachine invoke_machine_%d;'%(x[2],i,i) for i,x in enumerate(child_specs))
         invoke_array=max(1,len(child_specs))
-        value_storage=(' ESCX_Array arrays[%d]; ESCX_Value values[%d]; ESCX_UINT16_T string_data[%d][ESCX_VALUE_STRING_CAPACITY]; ESCX_UINT16_T event_sendid_string[6]; ESCX_UINT16_T event_invokeid_string[4]; ESCX_UINT16_T event_serialized_string[512];'%(data_storage,data_storage,data_storage)) if ecma else ''
+        value_storage=(' ESCX_Array arrays[%d]; ESCX_Value values[%d]; ESCX_UINT16_T string_data[%d][ESCX_VALUE_STRING_CAPACITY]; ESCX_UINT16_T event_sendid_string[6]; ESCX_UINT16_T event_invokeid_string[4]; ESCX_UINT16_T event_serialized_string[512]; ESCX_UINT16_T send_content_string[512]; ESCX_Value send_content_value;'%(data_storage,data_storage,data_storage)) if ecma else ''
         value_include='#include "ESCXNumber.h"\n#include "ESCXValue.h"\n#include "ESCXArray.h"' if ecma else ''
         header='''#ifndef {guard}\n#define {guard}\n#include "StateMachine.h"
 {value_include}\n#ifdef __cplusplus\nextern "C" {{\n#endif\ntypedef enum {safe}_StateId {{\n{states}\n}} {safe}_StateId;\ntypedef enum {safe}_EventId {{\n{event_lines}\n}} {safe}_EventId;\n#define {up}_VARIABLE_COUNT {data_count}U\ntypedef enum {safe}_DataId {{\n{data_enum}\n}} {safe}_DataId;\ntypedef int (*{safe}_ConditionCallback)(ESCX_StateMachine*, ESCX_UINT16_T, void*);\ntypedef int (*{safe}_ExecutableCallback)(ESCX_StateMachine*, ESCX_UINT16_T, void*);\ntypedef struct {safe}_Context {{ void* user_context; ESCX_StateMachine* machine; ESCX_ExternalFunctionCallback external_function; {data_type} data[{data_storage}];{value_storage}{invoke_context} {safe}_ConditionCallback condition; {safe}_ExecutableCallback execute; }} {safe}_Context;\ntypedef struct {safe}_Storage {{\n ESCX_BYTE_T active_bits[{active}]; ESCX_BYTE_T completion_bits[{completion}];\n ESCX_BYTE_T data_initialized_bits[{active}];\n ESCX_BYTE_T exit_buffer[{exits}]; ESCX_BYTE_T entry_buffer[{entries}];\n ESCX_BYTE_T exit_seen[{active}]; ESCX_BYTE_T entry_seen[{active}];\n ESCX_BYTE_T history_valid[{history_slots}]; ESCX_BYTE_T history_bits[{history_total}];\n{invoke_storage}
@@ -878,7 +878,15 @@ class CBackend(Backend):
                     if event in events and delay is not None and target_code is not None:
                         request='%s_send_request_%d'%(safe,send_counter[0]); send_counter[0]+=1
                         out.append('static const ESCX_SendRequest %s = { (ESCX_BYTE_T)%dU, %s, 0U, (ESCX_UINT16_T)%dU, %dUL, (void*)0 };\n'%(request,events[event],target_code,send_id or 0,delay))
-                        lines.append(indent+'r=(int)ESCX_StateMachineSendRequest(m,&%s); if(r!=(int)ESCX_STATUS_PROCESSED)return r;\n'%request)
+                        content=[child for child in node.children if child.kind=='content']
+                        if content and content[0].attributes.get('expr') and ecma:
+                            expr=content[0].attributes['expr']
+                            lines.append(indent+'if(m->instance==(void*)0)return (int)ESCX_STATUS_CALLBACK_FAILED; ctx=(%s_Context*)m->instance;\n'%safe)
+                            lines.append(indent+'ctx->send_content_value=ESCX_ValueAssign(ctx->send_content_string,512U,%s);\n'%('%s_serialize_%s(m,ctx->event_serialized_string,512U)'%(safe,ident('GetEventData')) if expr.strip()=='GetEventData(_event)' and 'GetEventData' in function_data else value_constructor(expr)))
+                            lines.append(indent+'{ ESCX_SendRequest request_copy=%s; request_copy.event_data=&ctx->send_content_value;\n'%request)
+                            lines.append(indent+'r=(int)ESCX_StateMachineSendRequest(m,&request_copy); } if(r!=(int)ESCX_STATUS_PROCESSED)return r;\n')
+                        else:
+                            lines.append(indent+'r=(int)ESCX_StateMachineSendRequest(m,&%s); if(r!=(int)ESCX_STATUS_PROCESSED)return r;\n'%request)
                     else: lines.append(callback_line(node,indent))
                 elif node.kind == 'cancel':
                     send_id=parse_unsigned(node.attributes.get('sendid'))
