@@ -34,10 +34,7 @@ class CBackend(Backend):
         def collect_nodes(nodes):
             for node in nodes:all_states.append(node);collect_nodes(node.states)
         collect_nodes(machine.states);child_specs=[]
-        # Compact, deterministic names for inline sessions. Include the full
-        # parent identity and source path in the digest so independent parents
-        # do not reuse symbols when their inline counters restart.
-        parent_identity=str(getattr(options, 'name', None) or machine.name or Path(machine.source).stem)
+        parent_identity=str(getattr(options,'name',None) or machine.name or Path(machine.source).stem)
         inline_names=set()
         if any(st.invokes for st in all_states):
             from ..parser import parse_file, parse_text
@@ -48,14 +45,12 @@ class CBackend(Backend):
                     if invoke.inline_xml:
                         # Inline SCXML is a separate invoked session, but its
                         # generated C symbols and directory must be unique.
-                        key=(source_key+'\0'+parent_identity+'\0'+invoke.src).encode('utf-8')
-                        digest=hashlib.sha256(key).hexdigest()
+                        digest=hashlib.sha256((source_key+'\0'+parent_identity+'\0'+invoke.src).encode('utf-8')).hexdigest()
                         width=12
                         child_folder='ix_'+digest[:width]
                         while child_folder in inline_names:
                             width+=2
-                            if width>len(digest):
-                                raise ValueError('ESCX2595: duplicate inline invoke identity')
+                            if width>64: raise ValueError('ESCX2595: duplicate inline invoke identity')
                             child_folder='ix_'+digest[:width]
                         inline_names.add(child_folder)
                         child_path=child_path.with_name(child_folder+'.scxml')
@@ -1099,7 +1094,7 @@ int main(void)
     return 0;
 }
 '''%(safe,safe,safe,safe,safe,safe,fail_check)
-        child_cmake=''.join('if(NOT TARGET %s_machine)\n  add_subdirectory(../%s %s_build)\nendif()\ntarget_link_libraries(%s_machine PUBLIC %s_machine)\n'%(x[2],x[3],x[2],safe,x[2]) for x in child_specs)
+        child_cmake=''.join('if(NOT TARGET %s_machine)\n  set(ESCXML_INLINE_CHILD TRUE)\n  add_subdirectory(../%s %s_build)\n  unset(ESCXML_INLINE_CHILD)\nendif()\ntarget_link_libraries(%s_machine PUBLIC %s_machine)\n'%(x[2],x[3],x[2],safe,x[2]) for x in child_specs)
         cmake='''cmake_minimum_required(VERSION 3.15)
 project(%s_generated LANGUAGES C)
 
@@ -1116,9 +1111,11 @@ target_link_libraries(%s_machine PUBLIC ESCXML::Runtime)
 %starget_include_directories(%s_machine PUBLIC ${CMAKE_CURRENT_LIST_DIR})
 set_target_properties(%s_machine PROPERTIES C_STANDARD 90 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
 
-add_executable(%s main.c)
-target_link_libraries(%s PRIVATE %s_machine)
-set_target_properties(%s PROPERTIES C_STANDARD 90 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
+if(NOT ESCXML_INLINE_CHILD)
+  add_executable(%s main.c)
+  target_link_libraries(%s PRIVATE %s_machine)
+  set_target_properties(%s PROPERTIES C_STANDARD 90 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
+endif()
 '''%(safe,safe,safe,safe,child_cmake,safe,safe,safe,safe,safe,safe)
         if typed_external_functions:
             helpers=[]
@@ -1239,6 +1236,10 @@ list(SORT ESCXML_GENERATED_CHILDREN)
 foreach(ESCXML_GENERATED_CHILD IN LISTS ESCXML_GENERATED_CHILDREN)
     if(IS_DIRECTORY "${CMAKE_CURRENT_LIST_DIR}/${ESCXML_GENERATED_CHILD}" AND
        EXISTS "${CMAKE_CURRENT_LIST_DIR}/${ESCXML_GENERATED_CHILD}/CMakeLists.txt")
+        # Inline children are dependencies of their parent, not standalone projects.
+        if(ESCXML_GENERATED_CHILD MATCHES "^ix_[0-9a-f]+$")
+            continue()
+        endif()
         # A parent invoke may already have added this directory as a dependency.
         get_property(ESCXML_REGISTERED GLOBAL PROPERTY ESCXML_GENERATED_REGISTERED_DIRS)
         list(FIND ESCXML_REGISTERED "${CMAKE_CURRENT_LIST_DIR}/${ESCXML_GENERATED_CHILD}" ESCXML_ALREADY_ADDED)
