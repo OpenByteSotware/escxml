@@ -524,6 +524,8 @@ python converter\escxmlc.py converter\tests\fixtures\worker_harness_pass_fail.sc
 
 
 
+python converter\escxmlc.py converter\tests\test_worker_owned_harness_verification.py --backend c --output generated --name worker_owned_harness_verification --explicit-final pass
+
 
 
 REM python converter\escxmlc.py --backend c --output generated --name --explicit-final pass
