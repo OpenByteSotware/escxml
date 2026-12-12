@@ -518,6 +518,8 @@ python converter\escxmlc.py converter\tests\fixtures\test230a-child-timer-pass-f
 
 python converter\escxmlc.py converter\tests\fixtures\tagged_event_assignment_pass_fail.scxml --backend c --output generated --name tagged_event_assignment_pass --explicit-final pass
 
+python converter\escxmlc.py converter\tests\fixtures\invoke_external_autoforward_pass_fail.scxml --backend c --output generated --name invoke_external_autoforward_pass --explicit-final pass
+
 
 
 REM python converter\escxmlc.py --backend c --output generated --name --explicit-final pass
