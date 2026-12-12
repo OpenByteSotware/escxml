@@ -1,0 +1,10 @@
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" initial="parent">
+ <state id="parent">
+  <invoke autoforward="true"><content><scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" initial="child">
+   <state id="child"><onentry><send event="child.ready" target="#_parent" delay="1ms"/></onentry><transition event="child.ready" target="done"/></state>
+   <final id="done"/>
+  </scxml></content></invoke>
+  <transition event="done.invoke" target="pass"/>
+  <transition event="error.execution" target="fail"/>
+ </state><final id="pass"/><final id="fail"/>
+</scxml>

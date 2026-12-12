@@ -993,7 +993,18 @@ class CBackend(Backend):
                 out.append('static int %s_invoke_initialize_%d(ESCX_StateMachine*p,void*v,ESCX_InvokeToken t){%s_Storage*s;%s_Context*c;ESCX_ProcessStatus r;s=(%s_Storage*)v;c=&((%s_Context*)p->instance)->invoke_context_%d;c->user_context=0;c->machine=(ESCX_StateMachine*)0;c->external_function=0;c->condition=0;c->execute=0;r=%s_initialize(&s->invoke_machine_%d,&s->invoke_storage_%d,c);if(r!=ESCX_STATUS_PROCESSED)return(int)r;r=ESCX_StateMachineConfigureParent(&s->invoke_machine_%d,p,t);if(r!=ESCX_STATUS_PROCESSED)return(int)r;return(int)ESCX_StateMachineConfigureTimers(&s->invoke_machine_%d,p->start_timer,p->cancel_timer,p->timer_context);}\n'%(safe,i,safe,child_name,safe,safe,i,child_name,i,i,i,i))
                 out.append('static int %s_invoke_start_%d(ESCX_StateMachine*p,void*v,ESCX_InvokeToken t){%s_Storage*s;(void)p;(void)t;s=(%s_Storage*)v;return(int)ESCX_StateMachineStart(&s->invoke_machine_%d);}\n'%(safe,i,safe,safe,i))
                 out.append('static int %s_invoke_cancel_%d(ESCX_StateMachine*p,void*v,ESCX_InvokeToken t){%s_Storage*s;(void)p;(void)t;s=(%s_Storage*)v;ESCX_StateMachineStop(&s->invoke_machine_%d);return(int)ESCX_STATUS_PROCESSED;}\n'%(safe,i,safe,safe,i))
-                mapping=[child_event_tables[i].get(name,255) for name in event_names]; mapping=[255]+mapping
+                # Resolve each parent event by its *name* in this specific child's
+                # generated IR. Numeric IDs are local to each machine, and must
+                # never be copied directly across an invoke boundary.
+                child_by_name=child_event_tables[i]
+                mapping=[255]
+                for parent_event_name in event_names:
+                    child_event_id=child_by_name.get(parent_event_name,255)
+                    if not isinstance(child_event_id,int) or not 0 <= child_event_id <= 255:
+                        raise ValueError('ESCX2596: invalid invoked child event ID for %s'%parent_event_name)
+                    mapping.append(child_event_id)
+                if len(mapping)!=event_count:
+                    raise ValueError('ESCX2597: invoked event map size mismatch')
                 out.append(c_array('ESCX_BYTE_T',safe+'_invoke_event_map_%d'%i,[str(x)+'U' for x in mapping]))
                 out.append('static int %s_invoke_forward_%d(ESCX_StateMachine*p,void*v,const ESCX_Event*e){%s_Storage*s;ESCX_Event mapped;ESCX_BYTE_T id;(void)p;s=(%s_Storage*)v;if((e==(const ESCX_Event*)0)||(e->name_id>=%dU))return(int)ESCX_STATUS_INVALID_EVENT;id=ESCX_ROM_READ_U8(&%s_invoke_event_map_%d[e->name_id]);if(id==ESCX_NO_EVENT)return(int)ESCX_STATUS_PROCESSED;mapped=*e;mapped.name_id=id;return(int)ESCX_StateMachineSendEvent(&s->invoke_machine_%d,&mapped);}\n'%(safe,i,safe,safe,event_count,safe,i,i))
                 rows.append('{%dU,(ESCX_BYTE_T)%dU,%s,(void*)0,%s_invoke_start_%d,%s_invoke_cancel_%d,0,0,0,0,%s_invoke_initialize_%d,%s_invoke_forward_%d}'%(owner_id,events['done.invoke.'+invoke.id],'ESCX_TRUE' if invoke.autoforward else 'ESCX_FALSE',safe,i,safe,i,safe,i,safe,i))
