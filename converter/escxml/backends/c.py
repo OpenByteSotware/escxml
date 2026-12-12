@@ -1127,20 +1127,29 @@ int main(void)
 }
 '''%(safe,safe,safe,safe,safe,safe,fail_check)
         if explicit_final_state is not None:
-            # C++17 is confined to the optional executable harness; generated machine remains C90.
-            main_source=main_source.replace('#include <stdio.h>', '#include <stdio.h>\n#include <chrono>\n#include <condition_variable>\n#include <mutex>\n#include <thread>\n#include <vector>\n#include <algorithm>')
-            timer_support=r'''
-/* Timer callbacks execute on the state-machine thread. The worker only
- * transfers elapsed timer IDs to a protected ready queue. */
+            # Only the optional C++17 harness owns threading. All machine calls
+            # (including timer callbacks) execute on its single worker thread.
+            main_source = main_source.replace('#include <stdio.h>', '''#include <stdio.h>
+#include <chrono>
+#include <condition_variable>
+#include <mutex>
+#include <thread>
+#include <vector>
+#include <algorithm>''')
+            support = r'''
 struct ESCX_HarnessTimer {
-    ESCX_TimerId id; ESCX_DelayedSendToken token; ESCX_StateMachine* machine;
+    ESCX_TimerId id;
+    ESCX_DelayedSendToken token;
+    ESCX_StateMachine* machine;
     std::chrono::steady_clock::time_point due;
 };
 struct ESCX_HarnessClock {
-    std::mutex mutex; std::condition_variable changed;
+    std::mutex mutex;
+    std::condition_variable changed;
     std::vector<ESCX_HarnessTimer> scheduled;
-    std::vector<ESCX_HarnessTimer> ready;
-    bool stopped = false; ESCX_TimerId next_id = 1;
+    ESCX_TimerId next_id = 1;
+    bool finished = false;
+    int result = 1;
 };
 static ESCX_TimerId ESCX_HarnessStart(ESCX_StateMachine* machine, unsigned long delay,
                                       ESCX_DelayedSendToken token, void* user)
@@ -1150,78 +1159,63 @@ static ESCX_TimerId ESCX_HarnessStart(ESCX_StateMachine* machine, unsigned long 
     const ESCX_TimerId id = clock.next_id++;
     clock.scheduled.push_back({id, token, machine,
         std::chrono::steady_clock::now() + std::chrono::milliseconds(delay)});
-    clock.changed.notify_one();
+    clock.changed.notify_all();
     return id;
 }
 static ESCX_BOOL_T ESCX_HarnessCancel(ESCX_StateMachine*, ESCX_TimerId id, void* user)
 {
     auto& clock = *static_cast<ESCX_HarnessClock*>(user);
     std::lock_guard<std::mutex> lock(clock.mutex);
-    auto remove_id = [id](const ESCX_HarnessTimer& timer) { return timer.id == id; };
-    const auto old = clock.scheduled.size() + clock.ready.size();
-    clock.scheduled.erase(std::remove_if(clock.scheduled.begin(), clock.scheduled.end(), remove_id), clock.scheduled.end());
-    clock.ready.erase(std::remove_if(clock.ready.begin(), clock.ready.end(), remove_id), clock.ready.end());
-    clock.changed.notify_one();
-    return old != clock.scheduled.size() + clock.ready.size() ? ESCX_TRUE : ESCX_FALSE;
-}
-static void ESCX_HarnessWorker(ESCX_HarnessClock& clock)
-{
-    std::unique_lock<std::mutex> lock(clock.mutex);
-    while (!clock.stopped) {
-        if (clock.scheduled.empty()) {
-            clock.changed.wait(lock);
-            continue;
-        }
-        const auto next = std::min_element(clock.scheduled.begin(), clock.scheduled.end(),
-            [](const ESCX_HarnessTimer& a, const ESCX_HarnessTimer& b) { return a.due < b.due; });
-        if (std::chrono::steady_clock::now() < next->due) {
-            clock.changed.wait_until(lock, next->due);
-            continue;
-        }
-        clock.ready.push_back(*next);
-        clock.scheduled.erase(next);
-        clock.changed.notify_all();
-    }
+    const auto old = clock.scheduled.size();
+    clock.scheduled.erase(std::remove_if(clock.scheduled.begin(), clock.scheduled.end(),
+        [id](const ESCX_HarnessTimer& t) { return t.id == id; }), clock.scheduled.end());
+    clock.changed.notify_all();
+    return old != clock.scheduled.size() ? ESCX_TRUE : ESCX_FALSE;
 }
 '''
-            main_source=main_source.replace('int main(void)',timer_support+'\nint main(void)')
-            main_source=main_source.replace('    ESCX_Event event;','    ESCX_Event event;\n    ESCX_HarnessClock clock;')
-            main_source=main_source.replace('    status = ESCX_StateMachineStart(&machine);', '''    status = ESCX_StateMachineConfigureTimers(&machine, ESCX_HarnessStart, ESCX_HarnessCancel, &clock);
-    if (status != ESCX_STATUS_PROCESSED) return (int)status;
-    std::thread worker(ESCX_HarnessWorker, std::ref(clock));
-    struct ESCX_WorkerGuard {
-        ESCX_HarnessClock& clock; std::thread& worker;
-        ~ESCX_WorkerGuard() {
-            { std::lock_guard<std::mutex> lock(clock.mutex); clock.stopped = true; }
-            clock.changed.notify_all(); worker.join();
-        }
-    } guard{clock, worker};
-    status = ESCX_StateMachineStart(&machine);''')
-            main_source=main_source.replace('    ESCX_StateMachineStop(&machine);', '''    /* Run until the final state is reached, with a bounded test timeout. */
+            main_source = main_source.replace('int main(void)', support + '\nint main(void)')
+            # Keep initialization and all engine operations in the worker, not main.
+            start = main_source.index('    context.user_context=')
+            end = main_source.rindex('\n}', start)
+            original = main_source[start:end]
+            # The existing startup queue drain and final check are reused.
+            original = original.replace('    status = ESCX_StateMachineStart(&machine);',
+                '    status = ESCX_StateMachineConfigureTimers(&machine, ESCX_HarnessStart, ESCX_HarnessCancel, &clock);\n'
+                '    if (status != ESCX_STATUS_PROCESSED) return (int)status;\n'
+                '    status = ESCX_StateMachineStart(&machine);')
+            marker = '    ESCX_StateMachineStop(&machine);'
+            loop = r'''
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
     while (machine.running != ESCX_FALSE) {
         ESCX_HarnessTimer expired{};
         bool has_expired = false;
         {
             std::unique_lock<std::mutex> lock(clock.mutex);
-            if (clock.ready.empty())
-                clock.changed.wait_for(lock, std::chrono::milliseconds(2));
-            if (!clock.ready.empty()) {
-                expired = clock.ready.front(); clock.ready.erase(clock.ready.begin());
+            if (clock.scheduled.empty()) {
+                clock.changed.wait_until(lock, deadline);
+            } else {
+                auto next = std::min_element(clock.scheduled.begin(), clock.scheduled.end(),
+                    [](const ESCX_HarnessTimer& a, const ESCX_HarnessTimer& b) { return a.due < b.due; });
+                clock.changed.wait_until(lock, std::min(next->due, deadline));
+            }
+            auto next = std::min_element(clock.scheduled.begin(), clock.scheduled.end(),
+                [](const ESCX_HarnessTimer& a, const ESCX_HarnessTimer& b) { return a.due < b.due; });
+            if (next != clock.scheduled.end() && next->due <= std::chrono::steady_clock::now()) {
+                expired = *next;
+                clock.scheduled.erase(next);
                 has_expired = true;
             }
         }
         if (has_expired) {
             status = ESCX_StateMachineTimerExpired(expired.machine, expired.token, expired.id);
-            if (status != ESCX_STATUS_PROCESSED) {
-                (void)fprintf(stderr, "ESCXML timer failed: %d\\n", (int)status);
-                return (int)status;
-            }
+            if (status != ESCX_STATUS_PROCESSED) return (int)status;
         }
         while (machine.running != ESCX_FALSE &&
                ESCX_EventQueuePop(&machine.external_queue, &pending) != ESCX_FALSE) {
-            event.name_id = pending.event_id; event.type = pending.event_type;
-            event.origin_type = pending.origin_type; event.invoke_id = pending.invoke_id;
+            event.name_id = pending.event_id;
+            event.type = pending.event_type;
+            event.origin_type = pending.origin_type;
+            event.invoke_id = pending.invoke_id;
             event.send_id = pending.send_id;
 #if ESCX_ENABLE_EVENT_DATA
             event.data = pending.event_data;
@@ -1232,14 +1226,39 @@ static void ESCX_HarnessWorker(ESCX_HarnessClock& clock)
             if (status != ESCX_STATUS_PROCESSED) return (int)status;
         }
         if (std::chrono::steady_clock::now() >= deadline) {
-            (void)fprintf(stderr, "ESCXML timeout waiting for final state.\\n");
+            (void)fprintf(stderr, "ESCXML timeout waiting for final state.\n");
             return 1;
         }
     }
-    ESCX_StateMachineStop(&machine);''')
-            # Existing final check runs before the new event loop; relocate it after the loop.
-            main_source=main_source.replace(fail_check+'    /* Run until', '    /* Run until')
-            main_source=main_source.replace('    ESCX_StateMachineStop(&machine);',fail_check+'    ESCX_StateMachineStop(&machine);')
+'''
+            original = original.replace(marker, loop + marker)
+            # Move final verdict after the event/timer loop.
+            original = original.replace(fail_check + loop, loop + fail_check)
+            # Build a worker function from the original body, keeping its return paths.
+            declaration = main_source[main_source.index('    ESCX_StateMachine machine;'):start]
+            worker_function = ('static int ESCX_HarnessRun(ESCX_HarnessClock& clock)\n{\n' +
+                               declaration + original + '\n}\n')
+            main_source = main_source[:main_source.index('int main(void)')] + worker_function + r'''
+int main(void)
+{
+    ESCX_HarnessClock clock;
+    std::thread worker([&clock]() {
+        const int result = ESCX_HarnessRun(clock);
+        {
+            std::lock_guard<std::mutex> lock(clock.mutex);
+            clock.result = result;
+            clock.finished = true;
+        }
+        clock.changed.notify_all();
+    });
+    {
+        std::unique_lock<std::mutex> lock(clock.mutex);
+        clock.changed.wait(lock, [&clock]() { return clock.finished; });
+    }
+    worker.join();
+    return clock.result;
+}
+'''
         child_cmake=''.join('if(NOT TARGET %s_machine)\n  set(ESCXML_INLINE_CHILD TRUE)\n  add_subdirectory(../%s %s_build)\n  unset(ESCXML_INLINE_CHILD)\nendif()\ntarget_link_libraries(%s_machine PUBLIC %s_machine)\n'%(x[2],x[3],x[2],safe,x[2]) for x in child_specs)
         cmake='''cmake_minimum_required(VERSION 3.15)
 # Inline invoked machines share the parent CMake project and toolchain.

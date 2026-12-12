@@ -520,6 +520,10 @@ python converter\escxmlc.py converter\tests\fixtures\tagged_event_assignment_pas
 
 python converter\escxmlc.py converter\tests\fixtures\invoke_external_autoforward_pass_fail.scxml --backend c --output generated --name invoke_external_autoforward_pass --explicit-final pass
 
+python converter\escxmlc.py converter\tests\fixtures\worker_harness_pass_fail.scxml --backend c --output generated --name worker_harness_pass --explicit-final pass
+
+
+
 
 
 REM python converter\escxmlc.py --backend c --output generated --name --explicit-final pass
