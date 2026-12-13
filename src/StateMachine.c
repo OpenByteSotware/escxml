@@ -3639,17 +3639,17 @@ r = StartPendingInvokes(m);
             SetTriggeringEvent(m, &external_event);
 
 #endif
-            r=ForwardExternalToInvokes(m,q.event_id,q.event_data);
+            r=ProcessEvent(m,q.event_id,q.event_data);
 
-            if (r!=ESCX_STATUS_PROCESSED) {
+            if ((r!=ESCX_STATUS_PROCESSED)&&(r!=ESCX_STATUS_IGNORED)) {
 
                 return r;
 
             }
 
-            r=ProcessEvent(m,q.event_id,q.event_data);
+            r=ForwardExternalToInvokes(m,q.event_id,q.event_data);
 
-            if ((r!=ESCX_STATUS_PROCESSED)&&(r!=ESCX_STATUS_IGNORED)) {
+            if (r!=ESCX_STATUS_PROCESSED) {
 
                 return r;
 
@@ -3674,12 +3674,12 @@ static ESCX_ProcessStatus Macrostep(ESCX_StateMachine* m, ESCX_BYTE_T e, void* d
  m->last_macrostep_result.event_accepted = ESCX_TRUE;
  m->last_macrostep_result.transition_taken = ESCX_FALSE;
  m->last_macrostep_result.microstep_count = 0U;
- r = ForwardExternalToInvokes(m, e, d);
- if (r != ESCX_STATUS_PROCESSED) {
-     return r;
- }
  r = ProcessEvent(m, e, d);
  if ((r != ESCX_STATUS_PROCESSED) && (r != ESCX_STATUS_IGNORED)) {
+     return r;
+ }
+ r = ForwardExternalToInvokes(m, e, d);
+ if (r != ESCX_STATUS_PROCESSED) {
      return r;
  }
  r = Stabilize(m);
