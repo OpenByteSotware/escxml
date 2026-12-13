@@ -2232,20 +2232,29 @@ ESCX_ProcessStatus ESCX_StateMachineReceiveInvokeEventDescriptor(ESCX_StateMachi
  if ((event == (const ESCX_Event*)0) || (InvokeTokenMatches(m, token) == ESCX_FALSE)) {
      return ESCX_STATUS_INVALID_ARGUMENT;
  }
- if (event->name_id >= m->definition->event_count) {
-     return ESCX_STATUS_INVALID_EVENT;
- }
-
-	/* Acceptance is transactional: queue pressure must not execute finalize before the event can be published. */
+ /* Acceptance is transactional: queue pressure must not execute finalize before the event can be published. */
 	queue = (event->type == ESCX_EVENT_TYPE_EXTERNAL) ? &m->external_queue : &m->internal_queue;
  if (ESCX_EventQueueIsFull(queue) != ESCX_FALSE) {
      return ESCX_STATUS_QUEUE_FULL;
  }
 
-	normalized = *event;
- normalized.origin_type = ESCX_EVENT_ORIGIN_INVOKE;
- normalized.invoke_id = token.descriptor_index;
- ReadInvokeDescriptor(m, token.descriptor_index, &d);
+    ReadInvokeDescriptor(m, token.descriptor_index, &d);
+    normalized = *event;
+    /* Event IDs are local to each invoked machine. Translate before delivery. */
+    if (d.child_to_parent_event != (const ESCX_BYTE_T*)0) {
+        if (event->name_id >= d.child_event_count) {
+            return ESCX_STATUS_INVALID_EVENT;
+        }
+        normalized.name_id = ESCX_ROM_READ_U8(&d.child_to_parent_event[event->name_id]);
+        if (normalized.name_id == ESCX_NO_EVENT) {
+            return ESCX_STATUS_PROCESSED;
+        }
+    }
+    if (normalized.name_id >= m->definition->event_count) {
+        return ESCX_STATUS_INVALID_EVENT;
+    }
+    normalized.origin_type = ESCX_EVENT_ORIGIN_INVOKE;
+    normalized.invoke_id = token.descriptor_index;
  fs = ExecuteInvokeFinalizeEvent(m, &d, &normalized);
  if (fs != ESCX_STATUS_PROCESSED) {
      return fs;

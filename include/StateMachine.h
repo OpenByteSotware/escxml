@@ -204,6 +204,7 @@ extern "C" {
 		void* child_storage; ESCX_InvokeStartFunction start; ESCX_InvokeCancelFunction cancel;
 		ESCX_InvokeForwardFunction forward; ESCX_InvokeFinalizeFunction finalize; ESCX_DoneDataFunction done_data;
 		ESCX_InvokeFinalizeStatusFunction finalize_status; ESCX_InvokeInitializeFunction initialize; ESCX_InvokeForwardEventFunction forward_event;
+        const ESCX_BYTE_T* child_to_parent_event; ESCX_BYTE_T child_event_count;
 	} ESCX_InvokeDescriptor;
 	typedef struct ESCX_InvokeInstance
 	{

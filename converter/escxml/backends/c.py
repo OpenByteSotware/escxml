@@ -1013,7 +1013,13 @@ class CBackend(Backend):
                     raise ValueError('ESCX2597: invoked event map size mismatch')
                 out.append(c_array('ESCX_BYTE_T',safe+'_invoke_event_map_%d'%i,[str(x)+'U' for x in mapping]))
                 out.append('static int %s_invoke_forward_%d(ESCX_StateMachine*p,void*v,const ESCX_Event*e){%s_Storage*s;ESCX_Event mapped;ESCX_BYTE_T id;(void)p;s=(%s_Storage*)v;if((e==(const ESCX_Event*)0)||(e->name_id>=%dU))return(int)ESCX_STATUS_INVALID_EVENT;id=ESCX_ROM_READ_U8(&%s_invoke_event_map_%d[e->name_id]);if(id==ESCX_NO_EVENT)return(int)ESCX_STATUS_PROCESSED;mapped=*e;mapped.name_id=id;return(int)ESCX_StateMachineSendEvent(&s->invoke_machine_%d,&mapped);}\n'%(safe,i,safe,safe,event_count,safe,i,i))
-                rows.append('{%dU,(ESCX_BYTE_T)%dU,%s,(void*)0,%s_invoke_start_%d,%s_invoke_cancel_%d,0,0,0,0,%s_invoke_initialize_%d,%s_invoke_forward_%d}'%(owner_id,events['done.invoke.'+invoke.id],'ESCX_TRUE' if invoke.autoforward else 'ESCX_FALSE',safe,i,safe,i,safe,i,safe,i))
+                # Reverse map for child-originated events sent to #_parent.
+                child_to_parent=[255]*(max(child_by_name.values(),default=0)+1)
+                child_to_parent[0]=255
+                for child_event_name,child_event_id in child_by_name.items():
+                    child_to_parent[child_event_id]=events.get(child_event_name,255)
+                out.append(c_array('ESCX_BYTE_T',safe+'_invoke_parent_event_map_%d'%i,[str(x)+'U' for x in child_to_parent]))
+                rows.append('{%dU,(ESCX_BYTE_T)%dU,%s,(void*)0,%s_invoke_start_%d,%s_invoke_cancel_%d,0,0,0,0,%s_invoke_initialize_%d,%s_invoke_forward_%d,%s_invoke_parent_event_map_%d,(ESCX_BYTE_T)%dU}'%(owner_id,events['done.invoke.'+invoke.id],'ESCX_TRUE' if invoke.autoforward else 'ESCX_FALSE',safe,i,safe,i,safe,i,safe,i,safe,i,len(child_to_parent)))
             out.append(c_array('ESCX_UINT16_T',safe+'_invoke_first',[str(x) for x in invoke_first]));out.append(c_array('ESCX_BYTE_T',safe+'_invoke_count',[str(x) for x in invoke_counts]));out.append('static const ESCX_InvokeMap %s_invoke_map={%s_invoke_first,%s_invoke_count,%dU,%dU};\n'%(safe,safe,safe,state_count,len(child_specs)));out.append('static ESCX_InvokeDescriptor %s_invokes[%d]={%s};\n'%(safe,len(rows),','.join(rows)))
         definition='const ESCX_StateMachineDefinition %s_definition = { %s_states, %s_children, %s_transitions, %s_plans, %s_plan_states, %s_selectors, %s_state_base, %s_slot_owner, %s_slot_selector, %dU,%dU,%dU,%dU,%dU,%dU,%dU,%dU,%dU };\n'%(safe,safe,safe,safe,safe,safe,safe,safe,safe,safe,state_count,len(children),len(trans),len(plan_desc),len(plan_states),max(1,len(selector_groups)),slot_count,initial,event_count)
         out.append(definition)
