@@ -525,6 +525,8 @@ python converter\escxmlc.py converter\tests\fixtures\worker_harness_pass_fail.sc
 python converter\escxmlc.py converter\tests\fixtures\log_pass_fail.scxml --backend c --output generated --name log_tag_pass --explicit-final pass
 
 
+python converter\escxmlc.py converter\tests\numeric_coercion_pass_fail.scxml --backend c --output generated --name numeric_coercion_fix_pass --explicit-final pass
+
 
 
 

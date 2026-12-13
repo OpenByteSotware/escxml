@@ -91,8 +91,88 @@ static ESCX_BOOL_T ESCX_ValueAppendCoerced(ESCX_UINT16_T* dst,ESCX_UINT16_T cap,
     dst[*length]=0U;return ESCX_TRUE;
 }
 static ESCX_BOOL_T ESCX_ValueStringEqual(ESCX_Value a,ESCX_Value b){ESCX_UINT16_T i;if(a.type!=ESCX_VALUE_STRING||b.type!=ESCX_VALUE_STRING||a.string_length!=b.string_length)return ESCX_FALSE;for(i=0U;i<a.string_length;++i)if(a.string_value[i]!=b.string_value[i])return ESCX_FALSE;return ESCX_TRUE;}
-static double ESCX_ValueToNumber(ESCX_Value v){if(v.type==ESCX_VALUE_NUMBER)return v.number_value;if(v.type==ESCX_VALUE_BOOLEAN)return v.boolean_value?1.0:0.0;if(v.type==ESCX_VALUE_NULL)return 0.0;return ESCX_NumberNaN();}
+/* Bounded UTF-16 ECMAScript numeric coercion, without allocation or locale dependence. */
+static ESCX_BOOL_T ESCX_ValueNumberSpace(ESCX_UINT16_T c)
+{
+    return (c==9U||c==10U||c==11U||c==12U||c==13U||c==32U||
+            c==160U||c==0x1680U||c==0x2028U||c==0x2029U||
+            c==0x202FU||c==0x205FU||c==0x3000U||
+            (c>=0x2000U&&c<=0x200AU)||c==0xFEFFU)?ESCX_TRUE:ESCX_FALSE;
+}
+static double ESCX_ValueStringNumber(ESCX_Value v)
+{
+    ESCX_UINT16_T i,end,begin,c;
+    ESCX_BOOL_T negative,seen_digit;
+    double value,scale,exponent;
+    int exp_sign,exp_value,base,digit;
+    begin=0U;
+    end=v.string_length;
+    if(v.string_value==(const ESCX_UINT16_T*)0)return ESCX_NumberNaN();
+    while(begin<end&&ESCX_ValueNumberSpace(v.string_value[begin]))++begin;
+    while(end>begin&&ESCX_ValueNumberSpace(v.string_value[end-1U]))--end;
+    if(begin==end)return 0.0;
+    i=begin;
+    negative=ESCX_FALSE;
+    if(v.string_value[i]==43U||v.string_value[i]==45U){negative=(v.string_value[i]==45U)?ESCX_TRUE:ESCX_FALSE;++i;}
+    if(end-i==8U&&v.string_value[i]==73U&&v.string_value[i+1U]==110U&&
+       v.string_value[i+2U]==102U&&v.string_value[i+3U]==105U&&
+       v.string_value[i+4U]==110U&&v.string_value[i+5U]==105U&&
+       v.string_value[i+6U]==116U&&v.string_value[i+7U]==121U)
+        return negative?-HUGE_VAL:HUGE_VAL;
+    if(i==end)return ESCX_NumberNaN();
+    if(i==begin&&end-i>2U&&v.string_value[i]==48U){
+        c=v.string_value[i+1U];
+        base=(c==120U||c==88U)?16:((c==98U||c==66U)?2:((c==111U||c==79U)?8:0));
+        if(base!=0){
+            value=0.0;
+            for(i=(ESCX_UINT16_T)(i+2U);i<end;++i){
+                c=v.string_value[i];
+                digit=(c>=48U&&c<=57U)?(int)(c-48U):
+                      ((c>=65U&&c<=70U)?(int)(c-65U+10U):
+                      ((c>=97U&&c<=102U)?(int)(c-97U+10U):-1));
+                if(digit<0||digit>=base)return ESCX_NumberNaN();
+                value=value*(double)base+(double)digit;
+            }
+            return value;
+        }
+    }
+    value=0.0;scale=1.0;seen_digit=ESCX_FALSE;
+    while(i<end&&v.string_value[i]>=48U&&v.string_value[i]<=57U){
+        seen_digit=ESCX_TRUE;value=value*10.0+(double)(v.string_value[i]-48U);++i;
+    }
+    if(i<end&&v.string_value[i]==46U){
+        ++i;
+        while(i<end&&v.string_value[i]>=48U&&v.string_value[i]<=57U){
+            seen_digit=ESCX_TRUE;scale*=0.1;value+=(double)(v.string_value[i]-48U)*scale;++i;
+        }
+    }
+    if(!seen_digit)return ESCX_NumberNaN();
+    if(i<end&&(v.string_value[i]==101U||v.string_value[i]==69U)){
+        ++i;exp_sign=1;exp_value=0;
+        if(i<end&&(v.string_value[i]==43U||v.string_value[i]==45U)){
+            if(v.string_value[i]==45U)exp_sign=-1;
+            ++i;
+        }
+        if(i==end||v.string_value[i]<48U||v.string_value[i]>57U)return ESCX_NumberNaN();
+        while(i<end&&v.string_value[i]>=48U&&v.string_value[i]<=57U){
+            if(exp_value<10000)exp_value=exp_value*10+(int)(v.string_value[i]-48U);
+            ++i;
+        }
+        exponent=pow(10.0,(double)(exp_sign*exp_value));
+        value*=exponent;
+    }
+    if(i!=end)return ESCX_NumberNaN();
+    return negative?-value:value;
+}
+static double ESCX_ValueToNumber(ESCX_Value v)
+{
+    if(v.type==ESCX_VALUE_NUMBER)return v.number_value;
+    if(v.type==ESCX_VALUE_BOOLEAN)return v.boolean_value?1.0:0.0;
+    if(v.type==ESCX_VALUE_NULL)return 0.0;
+    if(v.type==ESCX_VALUE_STRING)return ESCX_ValueStringNumber(v);
+    return ESCX_NumberNaN();
+}
 static ESCX_BOOL_T ESCX_ValueToBoolean(ESCX_Value v){if(v.type==ESCX_VALUE_UNDEFINED||v.type==ESCX_VALUE_NULL)return ESCX_FALSE;if(v.type==ESCX_VALUE_BOOLEAN)return v.boolean_value;if(v.type==ESCX_VALUE_NUMBER)return((v.number_value!=0.0)&&(v.number_value==v.number_value))?ESCX_TRUE:ESCX_FALSE;if(v.type==ESCX_VALUE_STRING)return v.string_length?ESCX_TRUE:ESCX_FALSE;return ESCX_FALSE;}
 static ESCX_BOOL_T ESCX_ValueStrictEqual(ESCX_Value a,ESCX_Value b){if(a.type!=b.type)return ESCX_FALSE;if(a.type==ESCX_VALUE_UNDEFINED||a.type==ESCX_VALUE_NULL)return ESCX_TRUE;if(a.type==ESCX_VALUE_BOOLEAN)return a.boolean_value==b.boolean_value?ESCX_TRUE:ESCX_FALSE;if(a.type==ESCX_VALUE_STRING)return ESCX_ValueStringEqual(a,b);return a.number_value==b.number_value?ESCX_TRUE:ESCX_FALSE;}
-static ESCX_BOOL_T ESCX_ValueAbstractEqual(ESCX_Value a,ESCX_Value b){if(a.type==b.type)return ESCX_ValueStrictEqual(a,b);if((a.type==ESCX_VALUE_NULL&&b.type==ESCX_VALUE_UNDEFINED)||(a.type==ESCX_VALUE_UNDEFINED&&b.type==ESCX_VALUE_NULL))return ESCX_TRUE;if(a.type==ESCX_VALUE_BOOLEAN||b.type==ESCX_VALUE_BOOLEAN)return ESCX_ValueToNumber(a)==ESCX_ValueToNumber(b)?ESCX_TRUE:ESCX_FALSE;return ESCX_FALSE;}
+static ESCX_BOOL_T ESCX_ValueAbstractEqual(ESCX_Value a,ESCX_Value b){if(a.type==b.type)return ESCX_ValueStrictEqual(a,b);if((a.type==ESCX_VALUE_NULL&&b.type==ESCX_VALUE_UNDEFINED)||(a.type==ESCX_VALUE_UNDEFINED&&b.type==ESCX_VALUE_NULL))return ESCX_TRUE;if(a.type==ESCX_VALUE_BOOLEAN||b.type==ESCX_VALUE_BOOLEAN)return ESCX_ValueToNumber(a)==ESCX_ValueToNumber(b)?ESCX_TRUE:ESCX_FALSE;if((a.type==ESCX_VALUE_STRING&&b.type==ESCX_VALUE_NUMBER)||(a.type==ESCX_VALUE_NUMBER&&b.type==ESCX_VALUE_STRING))return ESCX_ValueToNumber(a)==ESCX_ValueToNumber(b)?ESCX_TRUE:ESCX_FALSE;return ESCX_FALSE;}
 #endif
