@@ -522,6 +522,9 @@ python converter\escxmlc.py converter\tests\fixtures\invoke_external_autoforward
 
 python converter\escxmlc.py converter\tests\fixtures\worker_harness_pass_fail.scxml --backend c --output generated --name worker_harness_pass --explicit-final pass
 
+python converter\escxmlc.py converter\tests\fixtures\log_pass_fail.scxml --backend c --output generated --name log_tag_pass --explicit-final pass
+
+
 
 
 

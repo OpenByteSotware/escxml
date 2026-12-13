@@ -676,9 +676,9 @@ class CBackend(Backend):
         invoke_storage=''.join(' %s_Storage invoke_storage_%d; ESCX_StateMachine invoke_machine_%d;'%(x[2],i,i) for i,x in enumerate(child_specs))
         invoke_array=max(1,len(child_specs))
         value_storage=(' ESCX_Array arrays[%d]; ESCX_Value values[%d]; ESCX_UINT16_T string_data[%d][ESCX_VALUE_STRING_CAPACITY]; ESCX_UINT16_T event_sendid_string[6]; ESCX_UINT16_T event_invokeid_string[4]; ESCX_UINT16_T event_serialized_string[512]; ESCX_UINT16_T send_content_string[512]; ESCX_Value send_content_value;'%(data_storage,data_storage,data_storage)) if ecma else ''
-        value_include='#include "ESCXNumber.h"\n#include "ESCXValue.h"\n#include "ESCXArray.h"' if ecma else ''
+        value_include='#include "ESCXNumber.h"\n#include "ESCXValue.h"\n#include "ESCXArray.h"' if ecma else '#include "ESCXNumber.h"\n#include "ESCXValue.h"'
         header='''#ifndef {guard}\n#define {guard}\n#include "StateMachine.h"
-{value_include}\n#ifdef __cplusplus\nextern "C" {{\n#endif\ntypedef enum {safe}_StateId {{\n{states}\n}} {safe}_StateId;\ntypedef enum {safe}_EventId {{\n{event_lines}\n}} {safe}_EventId;\n#define {up}_VARIABLE_COUNT {data_count}U\ntypedef enum {safe}_DataId {{\n{data_enum}\n}} {safe}_DataId;\ntypedef int (*{safe}_ConditionCallback)(ESCX_StateMachine*, ESCX_UINT16_T, void*);\ntypedef int (*{safe}_ExecutableCallback)(ESCX_StateMachine*, ESCX_UINT16_T, void*);\ntypedef struct {safe}_Context {{ void* user_context; ESCX_StateMachine* machine; ESCX_ExternalFunctionCallback external_function; {data_type} data[{data_storage}];{value_storage}{invoke_context} {safe}_ConditionCallback condition; {safe}_ExecutableCallback execute; }} {safe}_Context;\ntypedef struct {safe}_Storage {{\n ESCX_BYTE_T active_bits[{active}]; ESCX_BYTE_T completion_bits[{completion}];\n ESCX_BYTE_T data_initialized_bits[{active}];\n ESCX_BYTE_T exit_buffer[{exits}]; ESCX_BYTE_T entry_buffer[{entries}];\n ESCX_BYTE_T exit_seen[{active}]; ESCX_BYTE_T entry_seen[{active}];\n ESCX_BYTE_T history_valid[{history_slots}]; ESCX_BYTE_T history_bits[{history_total}];\n{invoke_storage}
+{value_include}\n#ifdef __cplusplus\nextern "C" {{\n#endif\ntypedef enum {safe}_StateId {{\n{states}\n}} {safe}_StateId;\ntypedef enum {safe}_EventId {{\n{event_lines}\n}} {safe}_EventId;\n#define {up}_VARIABLE_COUNT {data_count}U\ntypedef enum {safe}_DataId {{\n{data_enum}\n}} {safe}_DataId;\ntypedef int (*{safe}_ConditionCallback)(ESCX_StateMachine*, ESCX_UINT16_T, void*);\ntypedef int (*{safe}_ExecutableCallback)(ESCX_StateMachine*, ESCX_UINT16_T, void*);\ntypedef ESCX_LogCallback {safe}_LogCallback;\ntypedef struct {safe}_Context {{ void* user_context; ESCX_StateMachine* machine; ESCX_ExternalFunctionCallback external_function; {data_type} data[{data_storage}];{value_storage}{invoke_context} {safe}_ConditionCallback condition; {safe}_ExecutableCallback execute; {safe}_LogCallback log; }} {safe}_Context;\ntypedef struct {safe}_Storage {{\n ESCX_BYTE_T active_bits[{active}]; ESCX_BYTE_T completion_bits[{completion}];\n ESCX_BYTE_T data_initialized_bits[{active}];\n ESCX_BYTE_T exit_buffer[{exits}]; ESCX_BYTE_T entry_buffer[{entries}];\n ESCX_BYTE_T exit_seen[{active}]; ESCX_BYTE_T entry_seen[{active}];\n ESCX_BYTE_T history_valid[{history_slots}]; ESCX_BYTE_T history_bits[{history_total}];\n{invoke_storage}
  ESCX_InvokeInstance invoke_instances[{invoke_array}];
  ESCX_HistoryStorage history; ESCX_MicrostepWorkspace workspace;\n}} {safe}_Storage;\nextern const ESCX_StateMachineDefinition {safe}_definition;\nESCX_ProcessStatus {safe}_initialize(ESCX_StateMachine*, {safe}_Storage*, {safe}_Context*);\n#ifdef __cplusplus\n}}\n#endif\n#endif\n'''.format(**locals())
         out=['#include "%s_machine.h"\n'%safe]
@@ -918,10 +918,16 @@ class CBackend(Backend):
         builtin_lines=['static int %s_builtin_execute(ESCX_StateMachine* m, ESCX_UINT16_T operation, void* user) { %s_Context* ctx; (void)user; if((m==(ESCX_StateMachine*)0)||(m->instance==(void*)0))return (int)ESCX_STATUS_CALLBACK_FAILED; ctx=(%s_Context*)m->instance; switch(operation){\n'%(safe,safe,safe)]
         for key,oid in sorted(operation_ids.items(),key=lambda item:item[1]):
             kind,attrs,text=key; attrs=dict(attrs)
-            if kind=='log' and attrs.get('expr'):
-                log_node=parse_expression(attrs['expr']).tree
-                if isinstance(log_node,ast.Constant) and isinstance(log_node.value,str):
-                    builtin_lines.append(' case %dU: return (int)ESCX_STATUS_PROCESSED;\n'%oid)
+            if kind=='log':
+                # Logging is optional diagnostic output, never a required executable callback.
+                # Evaluate the expression once even when no logger is installed.
+                label=attrs.get('label','')
+                if ecma:
+                    expression=(utf16_literal_value(parse_expression(attrs['expr']).tree.value) if isinstance(parse_expression(attrs['expr']).tree,ast.Constant) and isinstance(parse_expression(attrs['expr']).tree.value,str) else value_constructor(attrs['expr'])) if attrs.get('expr') else 'ESCX_ValueUndefined()'
+                else:
+                    expression='ESCX_ValueNumber(%s)'%expression_c(attrs['expr']) if attrs.get('expr') else 'ESCX_ValueUndefined()'
+                builtin_lines.append(' case %dU: { ESCX_Value escx_log_value=%s; ESCX_LogEmit(ctx->log,%s,escx_log_value,ctx->user_context); return (int)ESCX_STATUS_PROCESSED; }\n'%(oid,expression,json.dumps(label)))
+                continue
             if kind=='assign' and attrs.get('location') in data_index and attrs.get('expr'):
                 expr_node=parse_expression(attrs['expr']).tree
                 boolean_expr=isinstance(expr_node,(ast.Compare,ast.BoolOp)) or (isinstance(expr_node,ast.UnaryOp) and isinstance(expr_node.op,ast.Not)) or isinstance(expr_node,ast.Call) or (isinstance(expr_node,ast.Constant) and isinstance(expr_node.value,bool))
@@ -1084,7 +1090,7 @@ int main(void)
     ESCX_QueuedEvent pending;
     ESCX_Event event;
 
-    context.user_context=(void*)0; context.machine=(ESCX_StateMachine*)0; context.external_function=(ESCX_ExternalFunctionCallback)0; context.condition=(%s_ConditionCallback)0; context.execute=(%s_ExecutableCallback)0;  
+    context.user_context=(void*)0; context.machine=(ESCX_StateMachine*)0; context.external_function=(ESCX_ExternalFunctionCallback)0; context.condition=(%s_ConditionCallback)0; context.execute=(%s_ExecutableCallback)0; context.log=(%s_LogCallback)0;  
     status = %s_initialize(&machine, &storage, &context);
     if (status != ESCX_STATUS_PROCESSED)
     {
@@ -1125,7 +1131,7 @@ int main(void)
     %s    ESCX_StateMachineStop(&machine);
     return 0;
 }
-'''%(safe,safe,safe,safe,safe,safe,fail_check)
+'''%(safe,safe,safe,safe,safe,safe,safe,fail_check)
         if explicit_final_state is not None:
             # Only the optional C++17 harness owns threading. All machine calls
             # (including timer callbacks) execute on its single worker thread.

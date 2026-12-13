@@ -10,6 +10,10 @@
 #endif
 typedef enum ESCX_ValueType { ESCX_VALUE_UNDEFINED=0,ESCX_VALUE_NULL=1,ESCX_VALUE_BOOLEAN=2,ESCX_VALUE_NUMBER=3,ESCX_VALUE_STRING=4,ESCX_VALUE_ARRAY=5,ESCX_VALUE_OBJECT=6 } ESCX_ValueType;
 typedef struct ESCX_Value { ESCX_BYTE_T type;ESCX_BOOL_T boolean_value;double number_value;const ESCX_UINT16_T* string_value;ESCX_UINT16_T string_length;const struct ESCX_Value* array_elements;ESCX_UINT16_T array_length; } ESCX_Value;
+/* Optional client-owned diagnostic sink. No allocation, I/O or global state. */
+typedef void (*ESCX_LogCallback)(const char* label, ESCX_Value value, void* user);
+static void ESCX_LogEmit(ESCX_LogCallback callback, const char* label, ESCX_Value value, void* user)
+{ if(callback!=(ESCX_LogCallback)0) callback(label,value,user); }
 static ESCX_Value ESCX_ValueUndefined(void){ESCX_Value v;v.type=ESCX_VALUE_UNDEFINED;v.boolean_value=ESCX_FALSE;v.number_value=0.0;v.string_value=(const ESCX_UINT16_T*)0;v.string_length=0U;v.array_elements=(const ESCX_Value*)0;v.array_length=0U;return v;}
 static ESCX_Value ESCX_ValueNull(void){ESCX_Value v;v.type=ESCX_VALUE_NULL;v.boolean_value=ESCX_FALSE;v.number_value=0.0;v.string_value=(const ESCX_UINT16_T*)0;v.string_length=0U;v.array_elements=(const ESCX_Value*)0;v.array_length=0U;return v;}
 static ESCX_Value ESCX_ValueBoolean(int x){ESCX_Value v;v.type=ESCX_VALUE_BOOLEAN;v.boolean_value=x?ESCX_TRUE:ESCX_FALSE;v.number_value=x?1.0:0.0;v.string_value=(const ESCX_UINT16_T*)0;v.string_length=0U;v.array_elements=(const ESCX_Value*)0;v.array_length=0U;return v;}

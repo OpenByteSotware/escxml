@@ -1,0 +1,5 @@
+<scxml xmlns="http://www.w3.org/2005/07/scxml" initial="s" datamodel="ecmascript">
+ <datamodel><data id="x" expr="42"/></datamodel>
+ <state id="s"><onentry><log label="number" expr="x"/><log label="text" expr="'hello'"/><log label="empty"/></onentry><transition target="pass"/></state>
+ <final id="pass"/><final id="fail"/>
+</scxml>
