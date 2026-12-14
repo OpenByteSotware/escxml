@@ -1,10 +1,18 @@
-<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" initial="parent">
- <state id="parent">
-  <invoke autoforward="true"><content><scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" initial="child">
-   <state id="child"><onentry><send event="child.ready" target="#_parent" delay="1ms"/></onentry><transition event="child.ready" target="done"/></state>
-   <final id="done"/>
-  </scxml></content></invoke>
-  <transition event="done.invoke" target="pass"/>
-  <transition event="error.execution" target="fail"/>
- </state><final id="pass"/><final id="fail"/>
+<?xml version="1.0" encoding="utf-8"?>
+<scxml xmlns="http://www.w3.org/2005/07/scxml" initial="active" version="1.0">
+  <state id="active">
+    <invoke id="child" autoforward="true">
+      <content><scxml xmlns="http://www.w3.org/2005/07/scxml" initial="waiting" version="1.0">
+        <state id="waiting"><transition event="go" target="complete"><send event="child.event" target="#_parent"/></transition></state>
+        <final id="complete"/>
+      </scxml></content>
+    </invoke>
+    <onentry><send event="go"/></onentry>
+    <transition event="child.event" target="received"/>
+    <transition event="done.invoke.child" target="fail"/>
+  </state>
+  <state id="received">
+    <transition event="done.invoke.child" target="pass"/>
+  </state>
+  <final id="pass"/><final id="fail"/>
 </scxml>

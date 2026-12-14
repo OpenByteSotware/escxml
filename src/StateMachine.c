@@ -2154,7 +2154,7 @@ ESCX_ProcessStatus ESCX_StateMachineCompleteInvokeEvent(ESCX_StateMachine* m, ES
 	    return ESCX_STATUS_INVALID_EVENT;
 	}
 
-	if ((done.name_id != ESCX_NO_EVENT) && (ESCX_EventQueueIsFull(&m->internal_queue) != ESCX_FALSE)) {
+	if ((done.name_id != ESCX_NO_EVENT) && (ESCX_EventQueueIsFull(&m->external_queue) != ESCX_FALSE)) {
 
 	    return ESCX_STATUS_QUEUE_FULL;
 
@@ -2183,7 +2183,7 @@ ESCX_ProcessStatus ESCX_StateMachineCompleteInvokeEvent(ESCX_StateMachine* m, ES
  return ESCX_STATUS_PROCESSED;
 
 	}
-	if (ESCX_EventQueuePushEx(&m->internal_queue, done.name_id, done.type, done.origin_type, done.invoke_id, done.send_id, done.data) == ESCX_FALSE) {
+	if (ESCX_EventQueuePushEx(&m->external_queue, done.name_id, done.type, done.origin_type, done.invoke_id, done.send_id, done.data) == ESCX_FALSE) {
 	    return ESCX_STATUS_QUEUE_FULL;
 	}
 
@@ -2200,7 +2200,7 @@ ESCX_ProcessStatus ESCX_StateMachineCompleteInvokeEvent(ESCX_StateMachine* m, ES
  return result;
 
 	}
-	/* Finalize scope was restored; the queued done.invoke event is consumed later. */
+	/* The external done.invoke event follows previously received child events. */
 	return ESCX_STATUS_PROCESSED;
 
 }
