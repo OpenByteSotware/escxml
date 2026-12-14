@@ -12,18 +12,23 @@ def validate(machine):
     all_states = list(walk(machine.states))
     ids = {state.id: state for state in all_states}
     def check_initial(targets, owner, location):
-        if len(targets) != 1:
-            diagnostics.append(Diagnostic("ESCX1096", "initial configuration requires exactly one target in the current C backend", location))
+        if not targets:
+            diagnostics.append(Diagnostic("ESCX1096", "initial configuration must have a target", location))
         for target in targets:
-            selected = ids.get(target)
-            if selected is not None and (selected.parent != owner or selected.kind == "history"):
-                diagnostics.append(Diagnostic("ESCX1097", "initial target '%s' must be a direct non-history child" % target, location))
+            selected=ids.get(target)
+            if selected is None: continue
+            if selected.kind=="history":
+                diagnostics.append(Diagnostic("ESCX3097", "history initial target requires dynamic restoration", location))
+                continue
+            cursor=selected
+            while cursor is not None and cursor.parent!=owner:
+                cursor=ids.get(cursor.parent)
+            if cursor is None:
+                diagnostics.append(Diagnostic("ESCX1097", "initial target '%s' is not a descendant" % target, location))
     check_initial(machine.initial, None, all_states[0].location if all_states else None)
     for state in all_states:
         if state.initial:
             check_initial(state.initial, state.id, state.location)
-        if state.initial_transition and state.initial and len(state.initial_transition.transition.targets) != 1:
-            diagnostics.append(Diagnostic("ESCX1096", "initial transition requires exactly one target in the current C backend", state.initial_transition.location))
         if state.kind == "history":
             if state.parent is None or len(state.transitions) != 1 or not state.transitions[0].targets:
                 diagnostics.append(Diagnostic("ESCX1098", "history requires one default transition with a target", state.location))

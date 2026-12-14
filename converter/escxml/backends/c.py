@@ -537,6 +537,48 @@ class CBackend(Backend):
         for hi,hst in [(i,s) for i,s in enumerate(flat) if s.kind=='history']:
             if hst.transitions and hst.transitions[0].targets:
                 history_default_plans[hi]=len(plans); plans.append([sid[x] for x in hst.transitions[0].targets])
+        # ROM plans for explicit multi-target initial configurations.  Each
+        # state appears once, in ancestor-before-descendant document order.
+        by_id={node.id:node for node in flat}
+        def initial_configuration(target_ids, owner=None):
+            selected=set()
+            def add_path(target):
+                node=by_id[target]
+                if node.kind=='history':
+                    raise ValueError('ESCX3097: initial history entry requires dynamic restoration')
+                chain=[]
+                while node is not None and node.id!=owner:
+                    chain.append(node)
+                    node=by_id.get(node.parent)
+                if owner is not None and node is None:
+                    raise ValueError('ESCX3097: initial target outside compound state')
+                for item in reversed(chain):selected.add(item.id)
+            for target in target_ids:add_path(target)
+            def close(node):
+                if node.kind=='parallel':
+                    for child in node.states:
+                        if child.kind!='history':
+                            selected.add(child.id)
+                            close(child)
+                elif node.kind=='state' and node.states:
+                    children=[child for child in node.states if child.id in selected]
+                    if not children:
+                        target=node.initial[0] if node.initial else next(child.id for child in node.states if child.kind!='history')
+                        add_path(target)
+                        children=[child for child in node.states if child.id in selected]
+                    for child in children:close(child)
+            for top in machine.states:
+                if top.id in selected:close(top)
+            return [sid[node.id] for node in sorted(flat,key=lambda node:(node.depth,node.order)) if node.id in selected]
+        root_initial_plan=None
+        if len(machine.initial)>1 or any(by_id[t].parent is not None for t in machine.initial):
+            root_initial_plan=len(plans)
+            plans.append(initial_configuration(machine.initial))
+        compound_initial_plans={}
+        for index,node in enumerate(flat):
+            if node.kind=='state' and node.states and (len(node.initial)>1 or any(by_id[t].parent!=node.id for t in node.initial)):
+                compound_initial_plans[index]=len(plans)
+                plans.append(initial_configuration(node.initial,node.id))
         transition_plan_ids=[]
         for t in trans:
             exit_states=[i+1 for i in t.exit_indices]; entry_states=[i+1 for i in t.entry_indices]
@@ -983,7 +1025,7 @@ class CBackend(Backend):
             kind=('ESCX_STATE_COMPOUND' if st.kind=='state' and st.states else state_type(st.kind,st.history_type)); initial_child=sid[st.initial[0]] if st.initial else (sid[st.states[0].id] if st.states and st.kind!='parallel' else 0)
             hslot=history_slot.get(i,'ESCX_NO_HISTORY_SLOT'); hplan=str(history_default_plans[i]) if i in history_default_plans else 'ESCX_NO_PLAN'
             done_event=('(ESCX_BYTE_T)%dU'%events[completion_event_names[st.id]]) if st.id in completion_event_names else 'ESCX_NO_EVENT'
-            rows.append('{ 0,0,0, %dU,%dU,%dU,%dU,%dU,%dU,%s,%s,%s,%s,%s,%s,%s,0,%s,%s,%s,%s,0U }'%(sid.get(st.parent,0),child_first[i],child_count[i],initial_child,st.depth,st.order,kind,eventless[i+1],done_event,str(hslot),hplan,state_entry_actions[i],state_exit_actions[i],data_init_actions[i],done_data_actions[i],initial_actions[i],history_default_actions[i]))
+            rows.append('{ 0,0,0, %dU,%dU,%dU,%dU,%dU,%dU,%s,%s,%s,%s,%s,%s,%s,0,%s,%s,%s,%s,%s }'%(sid.get(st.parent,0),child_first[i],child_count[i],initial_child,st.depth,st.order,kind,eventless[i+1],done_event,str(hslot),hplan,state_entry_actions[i],state_exit_actions[i],data_init_actions[i],done_data_actions[i],initial_actions[i],history_default_actions[i],('%dU'%(compound_initial_plans[i]+1) if i in compound_initial_plans else '0U')))
         out.append('static const ESCX_StateDescriptor %s_states[%d] = {\n %s\n};\n'%(safe,state_count,',\n '.join(rows)))
         out.append(c_array('ESCX_UINT16_T',safe+'_state_base',[str(x) for x in bases]))
         out.append(c_array('ESCX_BYTE_T',safe+'_slot_owner',[str(x) for x in owners]))
@@ -1035,7 +1077,7 @@ class CBackend(Backend):
                 out.append(c_array('ESCX_BYTE_T',safe+'_invoke_parent_event_map_%d'%i,[str(x)+'U' for x in child_to_parent]))
                 rows.append('{%dU,(ESCX_BYTE_T)%dU,%s,(void*)0,%s_invoke_start_%d,%s_invoke_cancel_%d,0,0,0,0,%s_invoke_initialize_%d,%s_invoke_forward_%d,%s_invoke_parent_event_map_%d,(ESCX_BYTE_T)%dU}'%(owner_id,events['done.invoke.'+invoke.id],'ESCX_TRUE' if invoke.autoforward else 'ESCX_FALSE',safe,i,safe,i,safe,i,safe,i,safe,i,len(child_to_parent)))
             out.append(c_array('ESCX_UINT16_T',safe+'_invoke_first',[str(x) for x in invoke_first]));out.append(c_array('ESCX_BYTE_T',safe+'_invoke_count',[str(x) for x in invoke_counts]));out.append('static const ESCX_InvokeMap %s_invoke_map={%s_invoke_first,%s_invoke_count,%dU,%dU};\n'%(safe,safe,safe,state_count,len(child_specs)));out.append('static ESCX_InvokeDescriptor %s_invokes[%d]={%s};\n'%(safe,len(rows),','.join(rows)))
-        definition='const ESCX_StateMachineDefinition %s_definition = { %s_states, %s_children, %s_transitions, %s_plans, %s_plan_states, %s_selectors, %s_state_base, %s_slot_owner, %s_slot_selector, %dU,%dU,%dU,%dU,%dU,%dU,%dU,%dU,%dU };\n'%(safe,safe,safe,safe,safe,safe,safe,safe,safe,safe,state_count,len(children),len(trans),len(plan_desc),len(plan_states),max(1,len(selector_groups)),slot_count,initial,event_count)
+        definition='const ESCX_StateMachineDefinition %s_definition = { %s_states, %s_children, %s_transitions, %s_plans, %s_plan_states, %s_selectors, %s_state_base, %s_slot_owner, %s_slot_selector, %dU,%dU,%dU,%dU,%dU,%dU,%dU,%dU,%dU,%s };\n'%(safe,safe,safe,safe,safe,safe,safe,safe,safe,safe,state_count,len(children),len(trans),len(plan_desc),len(plan_states),max(1,len(selector_groups)),slot_count,initial,event_count,('%dU'%(root_initial_plan+1) if root_initial_plan is not None else '0U'))
         out.append(definition)
         out.append('ESCX_ProcessStatus %s_initialize(ESCX_StateMachine* m, %s_Storage* s, %s_Context* instance) { ESCX_ProcessStatus r;\n'%(safe,safe,safe))
         out.append(' s->history.valid=s->history_valid; s->history.bits=s->history_bits; s->history.slot_count=%dU; s->history.bytes_per_slot=%dU;\n'%(len(histories),history_bytes))

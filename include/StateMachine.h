@@ -226,7 +226,7 @@ extern "C" {
 		const ESCX_SelectorFunction* selectors; const ESCX_UINT16_T* state_base;
 		const ESCX_BYTE_T* slot_owner; const ESCX_UINT16_T* slot_selector;
 		ESCX_UINT16_T state_count, child_count, transition_count, plan_count, plan_state_count;
-		ESCX_UINT16_T selector_count, slot_count; ESCX_BYTE_T initial_state, event_count;
+		ESCX_UINT16_T selector_count, slot_count; ESCX_BYTE_T initial_state, event_count; ESCX_UINT16_T root_initial_plan_encoded;
 	} ESCX_StateMachineDefinition;
 	typedef struct ESCX_MicrostepWorkspace
 	{

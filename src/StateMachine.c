@@ -3822,7 +3822,11 @@ ESCX_ProcessStatus ESCX_StateMachineStart(ESCX_StateMachine* m)
 			}
 		}
 	}
-r = EnterInitial(m, m->definition->initial_state, (void*)0);
+if (m->definition->root_initial_plan_encoded != 0U) {
+     r = RunPlan(m, (ESCX_UINT16_T)(m->definition->root_initial_plan_encoded - 1U), (void*)0, ESCX_TRUE);
+ } else {
+     r = EnterInitial(m, m->definition->initial_state, (void*)0);
+ }
  if (r != ESCX_STATUS_PROCESSED) {
 		RollbackFailedStart(m);
  return r;
