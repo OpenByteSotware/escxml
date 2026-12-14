@@ -1,0 +1,8 @@
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" initial="check" datamodel="ecmascript">
+  <datamodel><data id="values" expr="[-3, +2, -0.5, true]"/></datamodel>
+  <state id="check">
+    <transition cond="values[0] == -3 &amp;&amp; values[1] == 2 &amp;&amp; values[2] == -0.5 &amp;&amp; values[3] == true" target="pass"/>
+    <transition target="fail"/>
+  </state>
+  <final id="pass"/><final id="fail"/>
+</scxml>

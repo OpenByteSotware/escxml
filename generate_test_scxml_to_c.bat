@@ -536,6 +536,9 @@ python converter\escxmlc.py converter\tests\fixtures\event_payload_tagged_regres
 
 
 
+python converter\escxmlc.py converter\tests\fixtures\negative_array_pass_fail.scxml --backend c --output generated --name negative_array_fix_pass --explicit-final pass
+
+
 
 REM python converter\escxmlc.py --backend c --output generated --name --explicit-final pass
 

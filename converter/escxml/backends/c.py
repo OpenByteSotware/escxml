@@ -1,3 +1,4 @@
+from ..expressions import array_numeric_literal
 import re
 import ast
 from pathlib import Path
@@ -723,7 +724,7 @@ class CBackend(Backend):
                 if item.id in array_literals:
                     out.append(' ESCX_ArrayInit(&ctx->arrays[%dU]);\n'%index)
                     for element in array_literals[item.id][1].elts:
-                        out.append(' if(!ESCX_ArrayPush(&ctx->arrays[%dU],ESCX_ValueNumber(%s))) return (int)ESCX_STATUS_CALLBACK_FAILED;\n'%(index,repr(float(element.value))))
+                        out.append(' if(!ESCX_ArrayPush(&ctx->arrays[%dU],ESCX_ValueNumber(%s))) return (int)ESCX_STATUS_CALLBACK_FAILED;\n'%(index,repr(float(array_numeric_literal(element)))))
                     out.append(' ctx->values[%dU]=ESCX_ValueUndefined(); ctx->data[%dU]=0.0;\n'%(index,index))
                     continue
                 value=expression_c(item.expression) if ordinary_data(item) and not ecma else '0L'
@@ -888,7 +889,7 @@ class CBackend(Backend):
                                 if not elements or len(elements)>16 or any(not isinstance(v,ast.Constant) or not isinstance(v.value,(int,float,bool)) for v in elements):
                                     raise ValueError('ESCX_SEND_ARRAY: requires 1..16 numeric/boolean literals')
                                 for element_index, element in enumerate(elements):
-                                    ctor=('ESCX_ValueBoolean(%s)'%('ESCX_TRUE' if element.value else 'ESCX_FALSE')) if isinstance(element.value,bool) else ('ESCX_ValueNumber(%s)'%repr(float(element.value)))
+                                    ctor=('ESCX_ValueBoolean(%s)'%('ESCX_TRUE' if element.value else 'ESCX_FALSE')) if isinstance(element.value,bool) else ('ESCX_ValueNumber(%s)'%repr(float(array_numeric_literal(element))))
                                     lines.append(indent+'ctx->send_content_elements[%dU]=%s;\n'%(element_index,ctor))
                                 lines.append(indent+'ctx->send_content_value=ESCX_ValueArrayView(ctx->send_content_elements,(ESCX_UINT16_T)%dU);\n'%len(elements))
                             else:
@@ -1042,7 +1043,7 @@ class CBackend(Backend):
             if item.id in array_literals:
                 out.append(' ESCX_ArrayInit(&instance->arrays[%dU]);\n'%index)
                 for element in array_literals[item.id][1].elts:
-                    out.append(' if(!ESCX_ArrayPush(&instance->arrays[%dU],ESCX_ValueNumber(%s))) return ESCX_STATUS_CALLBACK_FAILED;\n'%(index,repr(float(element.value))))
+                    out.append(' if(!ESCX_ArrayPush(&instance->arrays[%dU],ESCX_ValueNumber(%s))) return ESCX_STATUS_CALLBACK_FAILED;\n'%(index,repr(float(array_numeric_literal(element)))))
                 out.append(' instance->values[%dU]=ESCX_ValueUndefined(); instance->data[%dU]=0.0;\n'%(index,index))
                 continue
             value=expression_c(item.expression) if (item.expression and not ecma) else '0L'
