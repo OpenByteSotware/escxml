@@ -1289,8 +1289,14 @@ if(NOT ESCXML_INLINE_CHILD)
   project(%s_generated LANGUAGES C)
 endif()
 
-# Record the source directory so the generated aggregator does not add it twice.
-set_property(GLOBAL APPEND PROPERTY ESCXML_GENERATED_REGISTERED_DIRS "${CMAKE_CURRENT_LIST_DIR}")
+# Record the canonical source directory so the aggregator cannot register an
+# invoked machine a second time through a different relative path.
+get_filename_component(ESCXML_GENERATED_SOURCE_DIR "${CMAKE_CURRENT_LIST_DIR}" REALPATH)
+get_property(ESCXML_REGISTERED GLOBAL PROPERTY ESCXML_GENERATED_REGISTERED_DIRS)
+if(ESCXML_GENERATED_SOURCE_DIR IN_LIST ESCXML_REGISTERED)
+  message(FATAL_ERROR "ESCXML generated directory added twice: ${ESCXML_GENERATED_SOURCE_DIR}")
+endif()
+set_property(GLOBAL APPEND PROPERTY ESCXML_GENERATED_REGISTERED_DIRS "${ESCXML_GENERATED_SOURCE_DIR}")
 
 if(NOT TARGET ESCXML::Runtime)
     set(ESCXML_RUNTIME_DIR "${CMAKE_CURRENT_LIST_DIR}/../.." CACHE PATH "ESCXML runtime source directory")
@@ -1443,7 +1449,9 @@ foreach(ESCXML_GENERATED_CHILD IN LISTS ESCXML_GENERATED_CHILDREN)
         endif()
         # A parent invoke may already have added this directory as a dependency.
         get_property(ESCXML_REGISTERED GLOBAL PROPERTY ESCXML_GENERATED_REGISTERED_DIRS)
-        list(FIND ESCXML_REGISTERED "${CMAKE_CURRENT_LIST_DIR}/${ESCXML_GENERATED_CHILD}" ESCXML_ALREADY_ADDED)
+        get_filename_component(ESCXML_CHILD_SOURCE_DIR
+            "${CMAKE_CURRENT_LIST_DIR}/${ESCXML_GENERATED_CHILD}" REALPATH)
+        list(FIND ESCXML_REGISTERED "${ESCXML_CHILD_SOURCE_DIR}" ESCXML_ALREADY_ADDED)
         if(ESCXML_ALREADY_ADDED EQUAL -1)
             message(STATUS "Adding generated ESCXML machine: ${ESCXML_GENERATED_CHILD}")
             add_subdirectory("${ESCXML_GENERATED_CHILD}")
