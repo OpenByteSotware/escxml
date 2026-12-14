@@ -1,4 +1,10 @@
 #include "StateMachine.h"
+#ifdef ESCX_HISTORY_PLAN_TRACE
+#include <stdio.h>
+#define ESCX_HPLAN(tag,a,b,c) fprintf(stderr,"ESCX579 %s %u %u %u\n",tag,(unsigned)(a),(unsigned)(b),(unsigned)(c))
+#else
+#define ESCX_HPLAN(tag,a,b,c) ((void)0)
+#endif
 #ifdef ESCX_HISTORY_TRACE
 #include <stdio.h>
 #define ESCX_HISTORY_DIAG(tag, a, b) fprintf(stderr, "ESCX history %s state=%u value=%u\n", tag, (unsigned int)(a), (unsigned int)(b))
@@ -1304,8 +1310,10 @@ static ESCX_BOOL_T PlanContainsAncestorOfSource(const ESCX_StateMachine* m, ESCX
  p = &m->definition->plans[pid];
  first = ESCX_ROM_READ_U16(&p->first_state);
  count = ESCX_ROM_READ_U8(&p->state_count);
+ ESCX_HPLAN("exit-plan",pid,first,count);
  for (i = 0U; i < count; ++i) {
 		state = ESCX_ROM_READ_U8(&m->definition->plan_states[first + i]);
+ ESCX_HPLAN("exit-state",state,IsActive(m,state),Type(m,state));
  if (IsDescendantOf(m, source, state) != ESCX_FALSE) {
      return ESCX_TRUE;
  }
@@ -1392,7 +1400,7 @@ static ESCX_BYTE_T LeastCommonCompoundAncestor(const ESCX_StateMachine* m, ESCX_
 		if ((Type(m, candidate) == ESCX_STATE_COMPOUND) || (Type(m, candidate) == ESCX_STATE_PARALLEL)) {
 			for (i = 0U; i < d->target_count; ++i) {
 				target = ESCX_ROM_READ_U8(&map->targets[d->first_target + i]);
- if (IsDescendantOf(m, target, candidate) == ESCX_FALSE)break;
+ if ((target == candidate) || (IsDescendantOf(m, target, candidate) == ESCX_FALSE))break;
 
 			}
 if (i == d->target_count) {
@@ -2552,7 +2560,8 @@ static ESCX_ProcessStatus CaptureHistoryState(ESCX_StateMachine* m, ESCX_BYTE_T 
 
 	}
 ESCX_HISTORY_DIAG("capture", history_state, slot);
-m->history->valid[slot] = 1U;
+ESCX_HPLAN("capture-slot",history_state,slot,1U);
+ m->history->valid[slot] = 1U;
  return ESCX_STATUS_PROCESSED;
 
 }
@@ -2651,6 +2660,7 @@ static ESCX_ProcessStatus RestoreHistory(ESCX_StateMachine* m, ESCX_BYTE_T histo
  }
  default_plan = HistoryDefaultPlan(m, history_state);
  ESCX_HISTORY_DIAG("restore", history_state, m->history->valid[slot]);
+ ESCX_HPLAN("restore-slot",history_state,slot,m->history->valid[slot]);
  if (m->history->valid[slot] == 0U) {
 		ESCX_ProcessStatus ar;
  ar = ExecuteGeneratedAction(m, &m->definition->states[history_state].history_default_action, d);
@@ -3024,6 +3034,7 @@ static ESCX_ProcessStatus ExecuteWorkspaceEntries(ESCX_StateMachine* m, void* d)
  for (i = 0U; i < m->workspace->entry_count; ++i) {
 		state = m->workspace->entry_states[i];
  type = Type(m, state);
+ ESCX_HPLAN("entry-state",state,type,IsActive(m,state));
  if ((type == ESCX_STATE_HISTORY_SHALLOW) || (type == ESCX_STATE_HISTORY_DEEP)) {
 			r = RestoreHistory(m, state, d);
  if (r != ESCX_STATUS_PROCESSED) {
@@ -3140,6 +3151,7 @@ static ESCX_ProcessStatus ExecuteSet(ESCX_StateMachine* m, ESCX_UINT16_T* ids, E
  if (type != ESCX_TRANSITION_TARGETLESS) {
 			xp = ESCX_ROM_READ_U16(&t->exit_plan);
  ep = ESCX_ROM_READ_U16(&t->entry_plan);
+ ESCX_HPLAN("transition",ids[i],xp,ep);
  r = CaptureHistoriesForExitPlan(m, xp);
  if (r != ESCX_STATUS_PROCESSED) {
      return r;

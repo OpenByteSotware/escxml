@@ -27,7 +27,7 @@ def _lcca(source, targets, parents):
     chains=[_ancestors(t, parents) for t in targets]
     candidate=source_parent
     while candidate is not None:
-        if all(candidate in chain for chain in chains): return candidate
+        if candidate not in targets and all(candidate in chain for chain in chains): return candidate
         candidate=parents[candidate]
     return None
 
