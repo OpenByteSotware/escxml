@@ -527,6 +527,7 @@ python converter\escxmlc.py converter\tests\fixtures\log_pass_fail.scxml --backe
 
 python converter\escxmlc.py converter\tests\numeric_coercion_pass_fail.scxml --backend c --output generated --name numeric_coercion_fix_pass --explicit-final pass
 
+python converter\escxmlc.py converter\tests\fixtures\event_delivery_test230a_pass_fail.scxml --backend c --output generated --name event_delivery_test_pass --explicit-final pass
 
 
 
