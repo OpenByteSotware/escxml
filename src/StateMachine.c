@@ -768,7 +768,21 @@ type = Type(m, s);
  if (type == ESCX_STATE_COMPOUND) {
 		ESCX_ProcessStatus ir;
  ESCX_UINT16_T initial_plan;
- ir = ExecuteGeneratedAction(m, &m->definition->states[s].initial_action, d);
+ /* The initial transition targeting history is executable only when
+    * the history slot has no recorded configuration. */
+ ir = ESCX_STATUS_PROCESSED;
+ child = Initial(m, s);
+ if ((Type(m, child) == ESCX_STATE_HISTORY_SHALLOW) ||
+     (Type(m, child) == ESCX_STATE_HISTORY_DEEP)) {
+     ESCX_BYTE_T slot = HistorySlot(m, child);
+     if ((m->history == (ESCX_HistoryStorage*)0) ||
+         (slot >= m->history->slot_count) ||
+         (m->history->valid[slot] == 0U)) {
+         ir = ExecuteGeneratedAction(m, &m->definition->states[s].initial_action, d);
+     }
+ } else {
+     ir = ExecuteGeneratedAction(m, &m->definition->states[s].initial_action, d);
+ }
  if (ir != ESCX_STATUS_PROCESSED) {
      return ir;
  }

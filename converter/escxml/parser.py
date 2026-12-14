@@ -110,6 +110,16 @@ class Parser:
                 # SCXML permits the initial value in the element body, not only expr.
                 # Preserve function-valued ECMAScript data for backend lowering.
                 expression = item.get("expr")
+                if expression is None and item.get("src"):
+                    source_uri = item.get("src")
+                    if not source_uri.startswith("file:"):
+                        self.diagnostics.append(Diagnostic("ESCX1552", "only local file: data sources are supported", location))
+                    else:
+                        source_path = (Path(self.source).parent / source_uri[5:]).resolve()
+                        if not source_path.is_file():
+                            self.diagnostics.append(Diagnostic("ESCX1552", "data source not found: %s" % source_uri, location))
+                        else:
+                            expression = source_path.read_text(encoding="utf-8-sig").strip()
                 body = (item.text or "").strip()
                 if expression is None and body:
                     expression = body
