@@ -87,7 +87,9 @@ def analyze(machine):
                 for target in targets:
                     for entered in _entry_path(target,domain,parents):
                         if entered not in seen: entries.append(entered);seen.add(entered)
-                for target in targets: _initial_closure(target,flat,index_by_id,entries,set())
+                for target in targets:
+                    if flat[target].kind != "history":
+                        _initial_closure(target,flat,index_by_id,entries,set())
                 entries.sort(key=lambda i:(flat[i].depth,flat[i].order))
             transitions.append(AnalyzedTransition(len(transitions),source,targets,list(transition.events),transition.condition,
                 transition.transition_type,effective,domain,exits,entries,transition.order))
