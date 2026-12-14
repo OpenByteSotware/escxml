@@ -1,4 +1,10 @@
 #include "StateMachine.h"
+#ifdef ESCX_HISTORY_TRACE
+#include <stdio.h>
+#define ESCX_HISTORY_DIAG(tag, a, b) fprintf(stderr, "ESCX history %s state=%u value=%u\n", tag, (unsigned int)(a), (unsigned int)(b))
+#else
+#define ESCX_HISTORY_DIAG(tag, a, b) ((void)0)
+#endif
 #include "AssertHandler.h"
 #include <stddef.h>
 #include <string.h>
@@ -2545,6 +2551,7 @@ static ESCX_ProcessStatus CaptureHistoryState(ESCX_StateMachine* m, ESCX_BYTE_T 
 		for (state = 1U; (ESCX_UINT16_T)state < m->definition->state_count; ++state)if ((IsActive(m, state) != ESCX_FALSE) && (IsDescendantOf(m, state, owner) != ESCX_FALSE))HistorySetBit(bits, state);
 
 	}
+ESCX_HISTORY_DIAG("capture", history_state, slot);
 m->history->valid[slot] = 1U;
  return ESCX_STATUS_PROCESSED;
 
@@ -2643,6 +2650,7 @@ static ESCX_ProcessStatus RestoreHistory(ESCX_StateMachine* m, ESCX_BYTE_T histo
      return ESCX_STATUS_INVALID_ARGUMENT;
  }
  default_plan = HistoryDefaultPlan(m, history_state);
+ ESCX_HISTORY_DIAG("restore", history_state, m->history->valid[slot]);
  if (m->history->valid[slot] == 0U) {
 		ESCX_ProcessStatus ar;
  ar = ExecuteGeneratedAction(m, &m->definition->states[history_state].history_default_action, d);
