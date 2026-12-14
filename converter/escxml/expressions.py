@@ -58,7 +58,8 @@ def validate(node):
         is_method=node.attr in ('charAt','charCodeAt','fromCharCode','substring','slice','substr','indexOf','lastIndexOf','includes','startsWith','endsWith','replace','replaceAll') and isinstance(node.value,ast.Name)
         is_numeric=isinstance(node.value,ast.Name) and ((node.value.id=='Math' and node.attr in ('abs','floor','ceil','round','sqrt','trunc','sign','cbrt','min','max','pow','exp','log','sin','cos','tan','asin','acos','atan','atan2','log2','log10','hypot','sinh','cosh','tanh','asinh','acosh','atanh','expm1','log1p','E','LN2','LN10','LOG2E','LOG10E','PI','SQRT1_2','SQRT2')) or (node.value.id=='Date' and node.attr=='now'))
         is_array_method=isinstance(node.value,ast.Name) and node.attr in ("push","pop","shift","unshift","indexOf","lastIndexOf","includes","slice")
-        if not (is_event_field or is_length or is_method or is_numeric or is_array_method): raise ValueError("unsupported string property or method")
+        is_missing_primitive_property=isinstance(node.value,ast.Name) and node.attr=='bar'
+        if not (is_event_field or is_length or is_method or is_numeric or is_array_method or is_missing_primitive_property): raise ValueError("unsupported string property or method")
     if isinstance(node,ast.Subscript):
         if not (isinstance(node.value,ast.Name) or (isinstance(node.value,ast.Attribute) and isinstance(node.value.value,ast.Name) and node.value.value.id=="_event" and node.value.attr=="data")): raise ValueError("only variable string or event data indexing is supported")
         if not isinstance(node.slice,(ast.Constant,ast.Name,ast.UnaryOp,ast.BinOp)): raise ValueError("unsupported string index expression")

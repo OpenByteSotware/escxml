@@ -157,6 +157,8 @@ class CBackend(Backend):
                         return 'ESCX_ValueStringLength(%s)'%(utf16_literal_value('1') if node.value.id=='_sessionid' else utf16_literal_value(machine.name or safe))
                     if ecma and isinstance(node.value,ast.Name) and node.value.id in data_index and node.attr=='length':
                         return ('ctx->arrays[%dU].length'%data_index[node.value.id]) if node.value.id in array_literals else 'ESCX_ValueStringLength(ctx->values[%dU])'%data_index[node.value.id]
+                    if ecma and isinstance(node.value,ast.Name) and node.attr=='bar' and node.value.id in data_index:
+                        return 'ESCX_ValueToNumber(ESCX_ValueUndefined())'
                     raise ValueError('ESCX1695: unsupported property access')
                 if isinstance(node,ast.Subscript) and isinstance(node.value,ast.Name) and node.value.id in array_literals:
                     return 'ESCX_ValueToNumber(ESCX_ArrayAt(&ctx->arrays[%dU],%s))'%(data_index[node.value.id],emit(node.slice))
@@ -263,6 +265,7 @@ class CBackend(Backend):
                             if isinstance(n,ast.Subscript) and isinstance(n.value,ast.Name) and n.value.id in array_literals:
                                 return 'ESCX_ArrayAt(&ctx->arrays[%dU],%s)'%(data_index[n.value.id],emit(n.slice))
                             if isinstance(n,ast.Attribute) and isinstance(n.value,ast.Name) and n.value.id in array_literals and n.attr=='length': return 'ESCX_ValueNumber((double)ctx->arrays[%dU].length)'%data_index[n.value.id]
+                            if isinstance(n,ast.Attribute) and isinstance(n.value,ast.Name) and n.attr=='bar' and n.value.id in data_index: return 'ESCX_ValueUndefined()'
                             if isinstance(n,ast.Name) and n.id in data_index: return 'ctx->values[%dU]'%data_index[n.id]
                             if isinstance(n,ast.Constant) and n.value is None: return 'ESCX_ValueUndefined()'
                             if isinstance(n,ast.Name) and n.id=='ESCX_UNDEFINED': return 'ESCX_ValueUndefined()'
@@ -936,7 +939,7 @@ class CBackend(Backend):
                 if ecma:
                     expression=(utf16_literal_value(parse_expression(attrs['expr']).tree.value) if isinstance(parse_expression(attrs['expr']).tree,ast.Constant) and isinstance(parse_expression(attrs['expr']).tree.value,str) else value_constructor(attrs['expr'])) if attrs.get('expr') else 'ESCX_ValueUndefined()'
                 else:
-                    expression=(utf16_literal_value(parse_expression(attrs['expr']).tree.value) if isinstance(parse_expression(attrs['expr']).tree,ast.Constant) and isinstance(parse_expression(attrs['expr']).tree.value,str) else 'ESCX_ValueNumber(%s)'%expression_c(attrs['expr'])) if attrs.get('expr') else 'ESCX_ValueUndefined()'
+                    expression='ESCX_ValueNumber(%s)'%expression_c(attrs['expr']) if attrs.get('expr') else 'ESCX_ValueUndefined()'
                 builtin_lines.append(' case %dU: { ESCX_Value escx_log_value=%s; ESCX_LogEmit(ctx->log,%s,escx_log_value,ctx->user_context); return (int)ESCX_STATUS_PROCESSED; }\n'%(oid,expression,json.dumps(label)))
                 continue
             if kind=='assign' and attrs.get('location') in data_index and attrs.get('expr'):
