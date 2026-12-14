@@ -51,10 +51,11 @@ def _initial_closure(state, flat, index_by_id, result, seen):
             if index not in seen: result.append(index)
             _initial_closure(index,flat,index_by_id,result,seen)
     elif node.kind == "state" and node.states:
-        target_id=node.initial[0] if node.initial else node.states[0].id
-        target=index_by_id[target_id]
-        if target not in seen: result.append(target)
-        _initial_closure(target,flat,index_by_id,result,seen)
+        target_ids=node.initial if node.initial else [node.states[0].id]
+        for target_id in target_ids:
+            target=index_by_id[target_id]
+            if target not in seen: result.append(target)
+            _initial_closure(target,flat,index_by_id,result,seen)
 
 def analyze(machine):
     flat=list(_walk(machine.states)); index_by_id={s.id:i for i,s in enumerate(flat)}

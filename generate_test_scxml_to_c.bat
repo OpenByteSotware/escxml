@@ -531,13 +531,23 @@ python converter\escxmlc.py converter\tests\fixtures\event_delivery_test230a_pas
 
 python converter\escxmlc.py converter\tests\fixtures\test230a_invoke_completion_pass_fail.scxml --backend c --output generated --name invoke_completion_test_pass --explicit-final pass
 
-
 python converter\escxmlc.py converter\tests\fixtures\event_payload_tagged_regression.scxml --backend c --output generated --name event_payload_tagged_regression_test_pass --explicit-final pass
-
-
 
 python converter\escxmlc.py converter\tests\fixtures\negative_array_pass_fail.scxml --backend c --output generated --name negative_array_fix_pass --explicit-final pass
 
+python converter\escxmlc.py conformance\w3c\mandatory\Auto\test580.scxml --backend c --output generated --name w3c_test580_pass --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\mandatory\Auto\test579.scxml --backend c --output generated --name w3c_test579_pass --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\mandatory\Auto\test576.scxml --backend c --output generated --name w3c_test576_pass --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\mandatory\Auto\test570.scxml --backend c --output generated --name w3c_test570_pass --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\mandatory\Auto\test554.scxml --backend c --output generated --name w3c_test554_pass --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\mandatory\Auto\test553.scxml --backend c --output generated --name w3c_test553_pass --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\mandatory\Auto\test552.scxml --backend c --output generated --name w3c_test552_pass --explicit-final pass
 
 
 REM python converter\escxmlc.py --backend c --output generated --name --explicit-final pass
