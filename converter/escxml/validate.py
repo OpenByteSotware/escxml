@@ -17,8 +17,10 @@ def validate(machine):
         for target in targets:
             selected=ids.get(target)
             if selected is None: continue
-            if selected.kind=="history":
-                diagnostics.append(Diagnostic("ESCX3097", "history initial target requires dynamic restoration", location))
+            # A direct history child is legal as an initial target. The
+            # runtime resolves its saved configuration or default transition.
+            if selected.kind=="history" and selected.parent!=owner:
+                diagnostics.append(Diagnostic("ESCX1097", "history initial target must be a direct child", location))
                 continue
             cursor=selected
             while cursor is not None and cursor.parent!=owner:
