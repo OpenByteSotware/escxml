@@ -2678,7 +2678,12 @@ bits = HistoryBits(m, slot);
  for (index = 0U; index < count; ++index) {
 			state = ESCX_ROM_READ_U8(&m->history_map->states[first + index]);
  if (HistoryHasBit(bits, (ESCX_BYTE_T)index) != ESCX_FALSE) {
-				ESCX_ProcessStatus r;
+                ESCX_ProcessStatus r;
+                /* An entry plan may already have activated the recorded child.
+                 * Do not execute its onentry/initial actions a second time. */
+                if (IsActive(m, state) != ESCX_FALSE) {
+                    continue;
+                }
  if (Type(m, history_state) == ESCX_STATE_HISTORY_SHALLOW)r = EnterStateTree(m, state, d, 0U);
  else r = RestoreRecordedState(m, state, d);
  if (r != ESCX_STATUS_PROCESSED) {
