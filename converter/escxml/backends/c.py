@@ -965,9 +965,14 @@ class CBackend(Backend):
         for i,st in enumerate(flat):
             if not st.done_data_expression:
                 done_data_actions.append('0'); continue
-            node=parse_expression(st.done_data_expression).tree
+            try:
+                node=parse_expression(st.done_data_expression).tree
+            except (SyntaxError, ValueError):
+                node=None  # Invalid ECMAScript content is an execution error, not a conversion error.
             function='%s_done_data_%d'%(safe,i)
-            if isinstance(node,ast.Name) and node.id in data_index:
+            if node is None:
+                out.append('static int %s(ESCX_StateMachine* m, void** payload) { (void)m; if(payload!=(void**)0)*payload=(void*)0; return (int)ESCX_STATUS_CALLBACK_FAILED; }\n'%function)
+            elif isinstance(node,ast.Name) and node.id in data_index:
                 out.append('static int %s(ESCX_StateMachine* m, void** payload) { %s_Context* ctx; if((m==(ESCX_StateMachine*)0)||(m->instance==(void*)0)||(payload==(void**)0))return (int)ESCX_STATUS_CALLBACK_FAILED; ctx=(%s_Context*)m->instance; *payload=(void*)&ctx->values[%dU]; return (int)ESCX_STATUS_PROCESSED; }\n'%(function,safe,safe,data_index[node.id]))
             elif isinstance(node,ast.Constant) and isinstance(node.value,str):
                 if len(node.value.encode('utf-16-le')) // 2 >= 64:

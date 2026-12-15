@@ -2438,6 +2438,7 @@ if(m->completion_child_count[parent]<required)++m->completion_child_count[parent
 }
 return ESCX_TRUE;
 }
+static void TryQueuePendingError(ESCX_StateMachine* m);
 static ESCX_ProcessStatus NotifyFinalEntered(ESCX_StateMachine* m, ESCX_BYTE_T final_state)
 {
  ESCX_BYTE_T state,immediate_parent,event_id,parent,required;
@@ -2450,7 +2451,11 @@ done_data=ReadDoneData(&m->definition->states[final_state].done_data);
 if(done_data!=(ESCX_DoneDataFunction)0){
 status=done_data(m,&payload);
 if (status!=(int)ESCX_STATUS_PROCESSED) {
-    return ReportErrorInternal(m,ESCX_ERROR_EXECUTION,(ESCX_ProcessStatus)status);
+    /* A failed donedata expression reports error.execution, but the final
+       state still completes with absent data. Queue the error first. */
+    payload=(void*)0;
+    (void)ReportErrorInternal(m,ESCX_ERROR_EXECUTION,(ESCX_ProcessStatus)status);
+    TryQueuePendingError(m);
 }
 }
 immediate_parent=Parent(m,final_state);
