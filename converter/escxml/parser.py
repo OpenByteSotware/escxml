@@ -154,7 +154,23 @@ class Parser:
                 transitions.append(self.transition(child))
             elif child_local in ("onentry", "onexit"):
                 self.location(child_local)
-                content = self.executable_block(list(child))
+                # A statically embedded SCXML document assigned on entry is
+                # represented by the generated invoked child, not a scalar value.
+                # This bounded lowering is only valid for a direct, unconditional
+                # assignment in the owner's onentry block.
+                actions = list(child)
+                if child_local == "onentry":
+                    referenced = {content.get("expr") for inv in list(element)
+                                  if split_tag(inv.tag)[1] == "invoke"
+                                  for content in list(inv)
+                                  if split_tag(content.tag)[1] == "content"}
+                    actions = [action for action in actions
+                               if not (split_tag(action.tag)[1] == "assign"
+                                       and action.get("location") in referenced
+                                       and action.get("expr") is None
+                                       and len(action) == 1
+                                       and split_tag(action[0].tag)[1] == "scxml")]
+                content = self.executable_block(actions)
                 (onentry if child_local == "onentry" else onexit).extend(content)
             elif child_local == "initial":
                 iloc = self.location("initial")
@@ -184,16 +200,40 @@ class Parser:
                 inline_ok = (not src and len(contents) == 1 and len(list(child)) == 1
                              and len(inline_nodes) == 1 and split_tag(inline_nodes[0].tag)[1] == "scxml"
                              and not contents[0].get("expr") and not contents[0].get("src"))
-                if inline_ok:
+                # Test530 form: <onentry><assign location="Var1"><scxml>...
+                # </scxml></assign></onentry>, then <content expr="Var1"/>.
+                # Accept only one unconditional literal assignment, with no
+                # other writes to that variable in the owning state.
+                expr_inline_ok = False
+                if not src and len(contents) == 1 and len(list(child)) == 1 and not inline_nodes:
+                    expr_name = (contents[0].get("expr") or "").strip()
+                    if re.fullmatch(r"[A-Za-z_$][A-Za-z0-9_$]*", expr_name):
+                        assignments = [action for block in list(element)
+                                       if split_tag(block.tag)[1] == "onentry"
+                                       for action in list(block)
+                                       if split_tag(action.tag)[1] == "assign"
+                                       and action.get("location") == expr_name]
+                        other_writes = [action for block in list(element)
+                                        if split_tag(block.tag)[1] in ("onentry", "onexit")
+                                        for action in list(block)
+                                        if split_tag(action.tag)[1] == "assign"
+                                        and action.get("location") == expr_name]
+                        if (len(assignments) == 1 and len(other_writes) == 1
+                                and assignments[0].get("expr") is None
+                                and len(assignments[0]) == 1
+                                and split_tag(assignments[0][0].tag)[1] == "scxml"):
+                            inline_nodes = [assignments[0][0]]
+                            expr_inline_ok = True
+                if inline_ok or expr_inline_ok:
                     src = "__escx_inline_%04d.scxml" % self.invoke_order
-                if (not src or (list(child) and not inline_ok)
+                if (not src or (list(child) and not (inline_ok or expr_inline_ok))
                         or child.get("srcexpr") or child.get("typeexpr") or child.get("idlocation")
                         or invoke_type not in (None, "scxml", "http://www.w3.org/TR/scxml", "http://www.w3.org/TR/scxml/")
                         or src.lower().startswith(("http://", "https://"))):
                     self.diagnostics.append(Diagnostic("ESCX2494", "unsupported invoke source or content", iloc))
                 else:
                     invokes.append(Invoke(invoke_id, src, child.get("autoforward", "false").lower() == "true",
-                                          iloc, ET.tostring(inline_nodes[0], encoding="unicode") if inline_ok else ""))
+                                          iloc, ET.tostring(inline_nodes[0], encoding="unicode") if (inline_ok or expr_inline_ok) else ""))
             else:
                 self.diagnostics.append(Diagnostic("ESCX1004", "unsupported element '%s' in state" % child_local, self.location(child_local)))
             self.require_namespace(child_ns, location)
