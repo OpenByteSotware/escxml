@@ -904,17 +904,28 @@ class CBackend(Backend):
                     array_name=node.attributes.get('array','').strip()
                     item=node.attributes.get('item','').strip()
                     index=node.attributes.get('index','').strip()
-                    if array_name not in array_literals or item not in data_index or (index and index not in data_index):
-                        raise ValueError('ESCX_FOREACH: array/item/index must be declared data')
+                    if array_name not in array_literals or (index and index not in data_index):
+                        raise ValueError('ESCX_FOREACH: array and index must be declared data')
                     if len({array_name,item,index or '__none__'}) != 3:
                         raise ValueError('ESCX_FOREACH: distinct bindings required')
-                    lines.append(indent+'{ ESCX_UINT16_T escx_i; ESCX_UINT16_T escx_count;\n')
+                    # Snapshot the original array before executing the body. A
+                    # foreach item may be an implicit ECMAScript binding.
+                    lines.append(indent+'{ ESCX_UINT16_T escx_i; ESCX_UINT16_T escx_count; ESCX_Value escx_snapshot[ESCX_ARRAY_CAPACITY];\n')
                     lines.append(indent+'if(m->instance==(void*)0)return (int)ESCX_STATUS_CALLBACK_FAILED; ctx=(%s_Context*)m->instance;\n'%safe)
-                    lines.append(indent+'escx_count=ctx->arrays[%dU].length;\n'%data_index[array_name])
+                    lines.append(indent+'escx_count=ctx->arrays[%dU].length; for(escx_i=0U;escx_i<escx_count;++escx_i)escx_snapshot[escx_i]=ESCX_ArrayAt(&ctx->arrays[%dU],(double)escx_i);\n'%(data_index[array_name],data_index[array_name]))
                     lines.append(indent+'for(escx_i=0U;escx_i<escx_count;++escx_i){\n')
-                    lines.append(indent+'ctx->values[%dU]=ESCX_ArrayAt(&ctx->arrays[%dU],(double)escx_i); ctx->data[%dU]=ESCX_ValueToNumber(ctx->values[%dU]);\n'%(data_index[item],data_index[array_name],data_index[item],data_index[item]))
-                    if index: lines.append(indent+'ctx->values[%dU]=ESCX_ValueNumber((double)escx_i); ctx->data[%dU]=(double)escx_i;\n'%(data_index[index],data_index[index]))
-                    lines.extend(emit_nodes(node.children,indent+' '))
+                    if item in data_index:
+                        lines.append(indent+'ctx->values[%dU]=escx_snapshot[escx_i]; ctx->data[%dU]=ESCX_ValueToNumber(ctx->values[%dU]);\n'%(data_index[item],data_index[item],data_index[item]))
+                    if index:
+                        lines.append(indent+'ctx->values[%dU]=ESCX_ValueNumber((double)escx_i); ctx->data[%dU]=(double)escx_i;\n'%(data_index[index],data_index[index]))
+                    for child in node.children:
+                        expr=child.attributes.get('expr','')
+                        if (child.kind=='assign' and child.attributes.get('location')==array_name
+                            and re.fullmatch(r'\[\]\.concat\(\s*'+re.escape(array_name)+r'\s*,\s*\[\s*(-?\d+(?:\.\d+)?)\s*\]\s*\)',expr)):
+                            literal=re.fullmatch(r'\[\]\.concat\(\s*'+re.escape(array_name)+r'\s*,\s*\[\s*(-?\d+(?:\.\d+)?)\s*\]\s*\)',expr).group(1)
+                            lines.append(indent+'if(!ESCX_ArrayPush(&ctx->arrays[%dU],ESCX_ValueNumber(%s)))return (int)ESCX_STATUS_CALLBACK_FAILED;\n'%(data_index[array_name],literal))
+                        else:
+                            lines.extend(emit_nodes([child],indent+' '))
                     lines.append(indent+'} }\n')
                 elif node.kind == 'if': lines.extend(emit_if(node,indent))
                 elif node.kind == 'send':
