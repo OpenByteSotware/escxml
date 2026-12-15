@@ -721,7 +721,7 @@ class CBackend(Backend):
         invoke_context=''.join(' %s_Context invoke_context_%d;'%(x[2],i) for i,x in enumerate(child_specs))
         invoke_storage=''.join(' %s_Storage invoke_storage_%d; ESCX_StateMachine invoke_machine_%d;'%(x[2],i,i) for i,x in enumerate(child_specs))
         invoke_array=max(1,len(child_specs))
-        value_storage=(' ESCX_Array arrays[%d]; ESCX_Value values[%d]; ESCX_UINT16_T string_data[%d][ESCX_VALUE_STRING_CAPACITY]; ESCX_UINT16_T event_sendid_string[6]; ESCX_UINT16_T event_invokeid_string[4]; ESCX_UINT16_T event_serialized_string[512]; ESCX_UINT16_T send_content_string[512]; ESCX_Value send_content_value; ESCX_Value send_content_elements[16];'%(data_storage,data_storage,data_storage)) if ecma else ''
+        value_storage=(' ESCX_Array arrays[%d]; ESCX_Value values[%d]; ESCX_UINT16_T string_data[%d][ESCX_VALUE_STRING_CAPACITY]; ESCX_UINT16_T event_sendid_string[6]; ESCX_UINT16_T event_invokeid_string[4]; ESCX_UINT16_T event_serialized_string[512]; ESCX_UINT16_T send_content_string[512]; ESCX_Value send_content_value; ESCX_Value send_content_elements[16]; ESCX_Value done_data_literal;'%(data_storage,data_storage,data_storage)) if ecma else ''
         value_include='#include "ESCXNumber.h"\n#include "ESCXValue.h"\n#include "ESCXArray.h"' if ecma else '#include "ESCXNumber.h"\n#include "ESCXValue.h"'
         header='''#ifndef {guard}\n#define {guard}\n#include "StateMachine.h"
 {value_include}\n#ifdef __cplusplus\nextern "C" {{\n#endif\ntypedef enum {safe}_StateId {{\n{states}\n}} {safe}_StateId;\ntypedef enum {safe}_EventId {{\n{event_lines}\n}} {safe}_EventId;\n#define {up}_VARIABLE_COUNT {data_count}U\ntypedef enum {safe}_DataId {{\n{data_enum}\n}} {safe}_DataId;\ntypedef int (*{safe}_ConditionCallback)(ESCX_StateMachine*, ESCX_UINT16_T, void*);\ntypedef int (*{safe}_ExecutableCallback)(ESCX_StateMachine*, ESCX_UINT16_T, void*);\ntypedef ESCX_LogCallback {safe}_LogCallback;\ntypedef struct {safe}_Context {{ void* user_context; ESCX_StateMachine* machine; ESCX_ExternalFunctionCallback external_function; {data_type} data[{data_storage}];{value_storage}{invoke_context} {safe}_ConditionCallback condition; {safe}_ExecutableCallback execute; {safe}_LogCallback log; }} {safe}_Context;\ntypedef struct {safe}_Storage {{\n ESCX_BYTE_T active_bits[{active}]; ESCX_BYTE_T completion_bits[{completion}];\n ESCX_BYTE_T data_initialized_bits[{active}];\n ESCX_BYTE_T exit_buffer[{exits}]; ESCX_BYTE_T entry_buffer[{entries}];\n ESCX_BYTE_T exit_seen[{active}]; ESCX_BYTE_T entry_seen[{active}];\n ESCX_BYTE_T history_valid[{history_slots}]; ESCX_BYTE_T history_bits[{history_total}];\n{invoke_storage}
@@ -966,10 +966,14 @@ class CBackend(Backend):
             if not st.done_data_expression:
                 done_data_actions.append('0'); continue
             node=parse_expression(st.done_data_expression).tree
-            if not (isinstance(node,ast.Name) and node.id in data_index):
-                raise ValueError('ESCX2294: bounded donedata content expr must name a datamodel variable')
             function='%s_done_data_%d'%(safe,i)
-            out.append('static int %s(ESCX_StateMachine* m, void** payload) { %s_Context* ctx; if((m==(ESCX_StateMachine*)0)||(m->instance==(void*)0)||(payload==(void**)0))return (int)ESCX_STATUS_CALLBACK_FAILED; ctx=(%s_Context*)m->instance; *payload=(void*)&ctx->values[%dU]; return (int)ESCX_STATUS_PROCESSED; }\n'%(function,safe,safe,data_index[node.id]))
+            if isinstance(node,ast.Name) and node.id in data_index:
+                out.append('static int %s(ESCX_StateMachine* m, void** payload) { %s_Context* ctx; if((m==(ESCX_StateMachine*)0)||(m->instance==(void*)0)||(payload==(void**)0))return (int)ESCX_STATUS_CALLBACK_FAILED; ctx=(%s_Context*)m->instance; *payload=(void*)&ctx->values[%dU]; return (int)ESCX_STATUS_PROCESSED; }\n'%(function,safe,safe,data_index[node.id]))
+            elif isinstance(node,ast.Constant) and isinstance(node.value,(int,float,bool)):
+                value=('ESCX_ValueBoolean(ESCX_TRUE)' if node.value else 'ESCX_ValueBoolean(ESCX_FALSE)') if isinstance(node.value,bool) else 'ESCX_ValueNumber(%s)'%repr(float(node.value))
+                out.append('static int %s(ESCX_StateMachine* m, void** payload) { %s_Context* ctx; if((m==(ESCX_StateMachine*)0)||(m->instance==(void*)0)||(payload==(void**)0))return (int)ESCX_STATUS_CALLBACK_FAILED; ctx=(%s_Context*)m->instance; ctx->done_data_literal=%s; *payload=(void*)&ctx->done_data_literal; return (int)ESCX_STATUS_PROCESSED; }\n'%(function,safe,safe,value))
+            else:
+                raise ValueError('ESCX2294: bounded donedata content requires a variable or numeric/boolean literal')
             done_data_actions.append(function)
         builtin_lines=['static int %s_builtin_execute(ESCX_StateMachine* m, ESCX_UINT16_T operation, void* user) { %s_Context* ctx; (void)user; if((m==(ESCX_StateMachine*)0)||(m->instance==(void*)0))return (int)ESCX_STATUS_CALLBACK_FAILED; ctx=(%s_Context*)m->instance; switch(operation){\n'%(safe,safe,safe)]
         for key,oid in sorted(operation_ids.items(),key=lambda item:item[1]):

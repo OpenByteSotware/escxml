@@ -2,19 +2,8 @@ REM python converter\escxmlc.py <filename> --backend c --output generated --name
 
 REM python converter\escxmlc.py --backend c --output generated --name w3c_mand_test --explicit-final pass
 
-REM conformance\w3c\mandatory\Auto\test580.scxml
-REM conformance\w3c\mandatory\Auto\test579.scxml
-REM conformance\w3c\mandatory\Auto\test576.scxml
-REM conformance\w3c\mandatory\Auto\test570.scxml
-REM conformance\w3c\mandatory\Auto\test554.scxml
-REM conformance\w3c\mandatory\Auto\test553.scxml
-REM conformance\w3c\mandatory\Auto\test552.txt
-REM conformance\w3c\mandatory\Auto\test552.scxml
-REM conformance\w3c\mandatory\Auto\test551.scxml
-REM conformance\w3c\mandatory\Auto\test550.scxml
-REM conformance\w3c\mandatory\Auto\test533.scxml
-REM conformance\w3c\mandatory\Auto\test530.scxml
-REM conformance\w3c\mandatory\Auto\test529.scxml
+
+
 REM conformance\w3c\mandatory\Auto\test528.scxml
 REM conformance\w3c\mandatory\Auto\test527.scxml
 REM conformance\w3c\mandatory\Auto\test525.scxml
@@ -548,6 +537,16 @@ python converter\escxmlc.py conformance\w3c\mandatory\Auto\test554.scxml --backe
 python converter\escxmlc.py conformance\w3c\mandatory\Auto\test553.scxml --backend c --output generated --name w3c_test553_pass --explicit-final pass
 
 python converter\escxmlc.py conformance\w3c\mandatory\Auto\test552.scxml --backend c --output generated --name w3c_test552_pass --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\mandatory\Auto\test551.scxml --backend c --output generated --name w3c_test551_pass --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\mandatory\Auto\test550.scxml --backend c --output generated --name w3c_test550_pass --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\mandatory\Auto\test533.scxml --backend c --output generated --name w3c_test533_pass --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\mandatory\Auto\test530.scxml --backend c --output generated --name w3c_test530_pass --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\mandatory\Auto\test529.scxml --backend c --output generated --name w3c_test529_pass --explicit-final pass
 
 
 REM python converter\escxmlc.py --backend c --output generated --name --explicit-final pass
