@@ -2453,7 +2453,8 @@ status=done_data(m,&payload);
 if (status!=(int)ESCX_STATUS_PROCESSED) {
     /* A failed donedata expression reports error.execution, but the final
        state still completes with absent data. Queue the error first. */
-    payload=(void*)0;
+    /* Preserve the generated empty-string payload on an invalid content
+       expression while reporting the required execution error. */
     (void)ReportErrorInternal(m,ESCX_ERROR_EXECUTION,(ESCX_ProcessStatus)status);
     TryQueuePendingError(m);
 }
