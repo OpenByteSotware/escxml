@@ -750,6 +750,11 @@ static ESCX_ProcessStatus EnterStateTree(ESCX_StateMachine* m, ESCX_BYTE_T s, vo
  if ((Type(m, s) == ESCX_STATE_HISTORY_SHALLOW) || (Type(m, s) == ESCX_STATE_HISTORY_DEEP)) {
      return RestoreHistory(m, s, d);
  }
+ /* An already active state must not execute its initial transition again.
+    * In particular this prevents a history restore from replaying <initial>. */
+ if (IsActive(m, s) != ESCX_FALSE) {
+     return ESCX_STATUS_PROCESSED;
+ }
  if (IsActive(m, s) == ESCX_FALSE) {
 		{
 			ESCX_ProcessStatus dr;
