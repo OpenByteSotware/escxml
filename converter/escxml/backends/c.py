@@ -75,6 +75,14 @@ class CBackend(Backend):
         walk(machine.states)
         sid={s.id:i+1 for i,s in enumerate(flat)}; state_count=len(flat)+1
         ecma=(machine.datamodel or "").lower()=="ecmascript"
+        # Bounded SCXML I/O processor location: a local session target.
+        # Lower the immutable location value before general expression parsing.
+        io_location_expression="_ioprocessors['http://www.w3.org/TR/scxml/#SCXMLEventProcessor'].location"
+        io_location_variables=set()
+        for item in machine.data:
+            if item.expression and item.expression.strip().replace('"', "'")==io_location_expression:
+                io_location_variables.add(item.id)
+                item.expression="'#_scxml_session'"
         data_names=[item.id for item in machine.data]
         data_index={name:index for index,name in enumerate(data_names)}
         function_data={}
@@ -931,6 +939,11 @@ class CBackend(Backend):
                 elif node.kind == 'send':
                     event=node.attributes.get('event'); delay=parse_delay(node.attributes.get('delay')); send_id=parse_unsigned(node.attributes.get('id') or node.attributes.get('sendid'))
                     target=node.attributes.get('target','#_scxml_session')
+                    targetexpr=node.attributes.get('targetexpr')
+                    if targetexpr:
+                        if targetexpr.strip() not in io_location_variables:
+                            raise ValueError('ESCX_SEND_TARGETEXPR: unsupported dynamic processor target')
+                        target='#_scxml_session'
                     target_code={'#_internal':'ESCX_SEND_TARGET_INTERNAL','#_parent':'ESCX_SEND_TARGET_PARENT','#_scxml_session':'ESCX_SEND_TARGET_SELF'}.get(target)
                     if event in events and delay is not None and target_code is not None:
                         request='%s_send_request_%d'%(safe,send_counter[0]); send_counter[0]+=1
