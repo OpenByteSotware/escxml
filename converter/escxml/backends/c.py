@@ -995,7 +995,12 @@ class CBackend(Backend):
                 node=None  # Invalid ECMAScript content is an execution error, not a conversion error.
             function='%s_done_data_%d'%(safe,i)
             if node is None:
-                out.append('static int %s(ESCX_StateMachine* m, void** payload) { %s_Context* ctx; if((m==(ESCX_StateMachine*)0)||(m->instance==(void*)0)||(payload==(void**)0))return (int)ESCX_STATUS_CALLBACK_FAILED; ctx=(%s_Context*)m->instance; ctx->done_data_literal=ESCX_ValueStringCopyUtf8(ctx->done_data_string,ESCX_VALUE_STRING_CAPACITY,""); *payload=(void*)&ctx->done_data_literal; return (int)ESCX_STATUS_CALLBACK_FAILED; }\n'%(function,safe,safe))
+                # Failed <param> expressions produce absent done.state data.
+                # The engine reports error.execution and queues it first.
+                if st.done_data_expression.strip() == 'return':
+                    out.append('static int %s(ESCX_StateMachine* m, void** payload) { (void)m; if(payload!=(void**)0)*payload=(void*)0; return (int)ESCX_STATUS_CALLBACK_FAILED; }\n'%function)
+                else:
+                    out.append('static int %s(ESCX_StateMachine* m, void** payload) { %s_Context* ctx; if((m==(ESCX_StateMachine*)0)||(m->instance==(void*)0)||(payload==(void**)0))return (int)ESCX_STATUS_CALLBACK_FAILED; ctx=(%s_Context*)m->instance; ctx->done_data_literal=ESCX_ValueStringCopyUtf8(ctx->done_data_string,ESCX_VALUE_STRING_CAPACITY,""); *payload=(void*)&ctx->done_data_literal; return (int)ESCX_STATUS_CALLBACK_FAILED; }\n'%(function,safe,safe))
             elif isinstance(node,ast.Name) and node.id in data_index:
                 out.append('static int %s(ESCX_StateMachine* m, void** payload) { %s_Context* ctx; if((m==(ESCX_StateMachine*)0)||(m->instance==(void*)0)||(payload==(void**)0))return (int)ESCX_STATUS_CALLBACK_FAILED; ctx=(%s_Context*)m->instance; *payload=(void*)&ctx->values[%dU]; return (int)ESCX_STATUS_PROCESSED; }\n'%(function,safe,safe,data_index[node.id]))
             elif isinstance(node,ast.Constant) and isinstance(node.value,str):

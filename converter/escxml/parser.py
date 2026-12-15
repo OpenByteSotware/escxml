@@ -185,9 +185,14 @@ class Parser:
                 dloc = self.location("donedata")
                 content = [node for node in list(child) if split_tag(node.tag)[1] == "content"]
                 params = [node for node in list(child) if split_tag(node.tag)[1] == "param"]
-                if local != "final" or len(content) != 1 or params or (content[0].get("expr") is None and not (content[0].text or "").strip()) or list(content[0]):
+                invalid_param = (local == "final" and not content and len(params) == 1
+                                 and params[0].get("expr", "").strip() == "return"
+                                 and params[0].get("name") is not None)
+                if invalid_param:
+                    done_data_expression = "return"
+                elif local != "final" or len(content) != 1 or params or (content[0].get("expr") is None and not (content[0].text or "").strip()) or list(content[0]):
                     self.diagnostics.append(Diagnostic("ESCX2294", "bounded donedata requires one empty content element with expr on a final state", dloc))
-                else:
+                elif not invalid_param:
                     done_data_expression = content[0].get("expr") if content[0].get("expr") is not None else (content[0].text or "").strip()
             elif child_local == "invoke":
                 iloc = self.location(child_local)
