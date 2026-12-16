@@ -26,6 +26,24 @@ def state_type(kind,history_type=None):
 class CBackend(Backend):
     name="c"
     def emit(self,machine,output,options):
+        # ECMAScript foreach creates item/index bindings when absent.
+        from ..model import DataItem
+        known={item.id for item in machine.data}
+        def add_foreach_bindings(actions):
+            for action in actions:
+                if action.kind=='foreach':
+                    for key in ('item','index'):
+                        name=action.attributes.get(key,'').strip()
+                        if re.fullmatch(r'[A-Za-z_$][A-Za-z0-9_$]*',name) and name not in known:
+                            machine.data.append(DataItem(name,None,machine.data[0].location,None))
+                            known.add(name)
+                add_foreach_bindings(action.children)
+        def walk_foreach(states):
+            for state in states:
+                for block in [state.onentry,state.onexit]+[t.executable for t in state.transitions]:
+                    add_foreach_bindings(block)
+                walk_foreach(state.states)
+        if (machine.datamodel or '').lower()=='ecmascript': walk_foreach(machine.states)
         a=analyze(machine); output=Path(output)
         source_key=str(Path(machine.source).resolve()) if machine.source else '<memory>'
         invoke_stack=tuple(getattr(options,'invoke_stack',()) or ())
@@ -954,7 +972,10 @@ class CBackend(Backend):
                     item=node.attributes.get('item','').strip()
                     index=node.attributes.get('index','').strip()
                     if array_name not in array_literals or (index and index not in data_index):
-                        raise ValueError('ESCX_FOREACH: array and index must be declared data')
+                        # A non-array foreach raises error.execution when run;
+                        # it must not abort static C generation.
+                        lines.append(indent+'return (int)ESCX_STATUS_CALLBACK_FAILED;\n')
+                        continue
                     if len({array_name,item,index or '__none__'}) != 3:
                         raise ValueError('ESCX_FOREACH: distinct bindings required')
                     # Snapshot the original array before executing the body. A
