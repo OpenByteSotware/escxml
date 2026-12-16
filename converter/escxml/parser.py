@@ -222,6 +222,36 @@ class Parser:
                     else:
                         src = unquote(parsed.path)
                 invoke_type = child.get("type")
+                # Resolve the bounded invocation expressions from the final
+                # unconditional assignment in the owning state's onentry.
+                # This is static specialization, not general dynamic invoke.
+                def assigned_literal(variable):
+                    if not variable or not variable.isidentifier():
+                        return None
+                    values = []
+                    for entry in element:
+                        if split_tag(entry.tag)[1] == "onentry":
+                            for action in entry.iter():
+                                if split_tag(action.tag)[1] == "assign" and action.get("location") == variable:
+                                    values.append(action.get("expr", "").strip())
+                    if not values:
+                        return None
+                    import ast
+                    try:
+                        value = ast.literal_eval(values[-1])
+                    except (ValueError, SyntaxError):
+                        return None
+                    return value if isinstance(value, str) else None
+                resolved_typeexpr = False
+                resolved_srcexpr = False
+                if child.get("typeexpr") and invoke_type is None:
+                    invoke_type = assigned_literal(child.get("typeexpr"))
+                    resolved_typeexpr = invoke_type is not None
+                if child.get("srcexpr") and src is None:
+                    src = assigned_literal(child.get("srcexpr"))
+                    resolved_srcexpr = src is not None
+                    if src and src.startswith("file:") and not src.startswith("file:/"):
+                        src = src[5:]
                 contents = [node for node in child if split_tag(node.tag)[1] == "content"]
                 inline_nodes = list(contents[0]) if len(contents) == 1 else []
                 inline_ok = (not src and len(contents) == 1 and all(split_tag(n.tag)[1] in ('content','param','finalize') for n in child)
@@ -261,7 +291,7 @@ class Parser:
                                  (split_tag(node.tag)[1] == "content" and (inline_ok or expr_inline_ok))
                                  for node in child))
                 if (not src or (list(child) and not (inline_ok or expr_inline_ok or params_ok))
-                        or child.get("srcexpr") or child.get("typeexpr") or (child.get("idlocation") and child.get("idlocation") not in self.data_ids)
+                        or (child.get("srcexpr") and not resolved_srcexpr) or (child.get("typeexpr") and not resolved_typeexpr) or (child.get("idlocation") and child.get("idlocation") not in self.data_ids)
                         or invoke_type not in (None, "scxml", "http://www.w3.org/TR/scxml", "http://www.w3.org/TR/scxml/")
                         or src.lower().startswith(("http://", "https://"))):
                     self.diagnostics.append(Diagnostic("ESCX2494", "unsupported invoke source or content", iloc))
