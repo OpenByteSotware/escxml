@@ -278,7 +278,16 @@ class Parser:
             elif child_local == "datamodel":
                 self.datamodel(child, None)
             elif child_local == "script":
-                self.diagnostics.append(Diagnostic("ESCX1094", "unsupported root script: semantics would be discarded", self.location(child_local)))
+                # Bounded top-level ECMAScript declaration. It initializes
+                # before the first state entry through ordinary early data.
+                script=(child.text or "").strip()
+                match=re.fullmatch(r"var\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*(-?\d+(?:\.\d+)?)\s*;?",script)
+                if self.datamodel_type == "ecmascript" and match and match.group(1) not in self.data_ids:
+                    location=self.location(child_local)
+                    self.data_ids[match.group(1)]=location
+                    self.data.append(DataItem(match.group(1),match.group(2),location,None))
+                else:
+                    self.diagnostics.append(Diagnostic("ESCX1094", "unsupported root script: semantics would be discarded", self.location(child_local)))
             else:
                 self.diagnostics.append(Diagnostic("ESCX1004", "unsupported root element '%s'" % child_local, self.location(child_local)))
         if self.diagnostics:
