@@ -174,6 +174,7 @@ class CBackend(Backend):
                     if ecma and node.id=='_sessionid': return 'ESCX_ValueToNumber(%s)'%utf16_literal_value('1')
                     if ecma and node.id=='_name': return 'ESCX_ValueToNumber(%s)'%utf16_literal_value(machine.name or safe)
                     if ecma and node.id=='_ioprocessors': return '(ESCX_StateMachineGetSystemContext(m)->io_processors!=(const void*)0)'
+                    if ecma and node.id=='_event': return '(ESCX_StateMachineGetCurrentEvent(m)!=(const ESCX_Event*)0 ? (double)ESCX_StateMachineGetCurrentEvent(m)->name_id : -1.0)'
                     if node.id not in data_index: raise ValueError("unknown datamodel variable '%s'"%node.id)
                     return 'ctx->data[%dU]'%data_index[node.id]
                 if isinstance(node,ast.Attribute):
