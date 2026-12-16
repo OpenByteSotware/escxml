@@ -63,7 +63,8 @@ class Parser:
         for element in elements:
             namespace, local = split_tag(element.tag)
             if (self.datamodel_type == "ecmascript" and local == "assign"
-                    and element.get("expr", "").strip() == "return"):
+                    and (element.get("expr", "").strip() == "return"
+                         or element.get("location") in ("_sessionid", "_event", "_ioprocessors", "_name"))):
                 location = self.location(local)
                 self.require_namespace(namespace, location)
                 result.append(Executable("raise", {"event": "error.execution"}, "", [], location))
