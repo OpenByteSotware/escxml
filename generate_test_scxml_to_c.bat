@@ -10,12 +10,7 @@ REM python converter\escxmlc.py --backend c --output generated --name w3c_mand_t
 
 
 
-REM conformance\w3c\mandatory\Auto\test226sub1.scxml
-REM conformance\w3c\mandatory\Auto\test226.scxml
-REM conformance\w3c\mandatory\Auto\test225.scxml
-REM conformance\w3c\mandatory\Auto\test224.scxml
-REM conformance\w3c\mandatory\Auto\test223.scxml
-REM conformance\w3c\mandatory\Auto\test220.scxml
+
 REM conformance\w3c\mandatory\Auto\test216sub1.scxml
 REM conformance\w3c\mandatory\Auto\test216.scxml
 REM conformance\w3c\mandatory\Auto\test215.scxml
@@ -660,6 +655,17 @@ python converter\escxmlc.py conformance\w3c\mandatory\Auto\test232.scxml --backe
 python converter\escxmlc.py conformance\w3c\mandatory\Auto\test229.scxml --backend c --output generated --name w3c_test229_pass --explicit-final pass
 
 python converter\escxmlc.py conformance\w3c\mandatory\Auto\test228.scxml --backend c --output generated --name w3c_test228_pass --explicit-final pass
+
+
+python converter\escxmlc.py conformance\w3c\mandatory\Auto\test226.scxml --backend c --output generated --name w3c_test226_pass --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\mandatory\Auto\test225.scxml --backend c --output generated --name w3c_test225_pass --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\mandatory\Auto\test224.scxml --backend c --output generated --name w3c_test224_pass --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\mandatory\Auto\test223.scxml --backend c --output generated --name w3c_test223_pass --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\mandatory\Auto\test220.scxml --backend c --output generated --name w3c_test220_pass --explicit-final pass
 
 
 REM python converter\escxmlc.py  --backend c --output generated --name w3c_test_pass --explicit-final pass

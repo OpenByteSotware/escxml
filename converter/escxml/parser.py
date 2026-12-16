@@ -224,7 +224,7 @@ class Parser:
                 invoke_type = child.get("type")
                 contents = [node for node in child if split_tag(node.tag)[1] == "content"]
                 inline_nodes = list(contents[0]) if len(contents) == 1 else []
-                inline_ok = (not src and len(contents) == 1 and all(split_tag(n.tag)[1] in ('content','param') for n in child)
+                inline_ok = (not src and len(contents) == 1 and all(split_tag(n.tag)[1] in ('content','param','finalize') for n in child)
                              and len(inline_nodes) == 1 and split_tag(inline_nodes[0].tag)[1] == "scxml"
                              and not contents[0].get("expr") and not contents[0].get("src"))
                 # Test530 form: <onentry><assign location="Var1"><scxml>...
@@ -257,7 +257,7 @@ class Parser:
                 params_ok = (bool(param_nodes) and all(node.get("name") and
                              (node.get("expr") is not None or node.get("location") is not None)
                              for node in param_nodes) and
-                             all(split_tag(node.tag)[1] == "param" or
+                             all(split_tag(node.tag)[1] in ("param","finalize") or
                                  (split_tag(node.tag)[1] == "content" and (inline_ok or expr_inline_ok))
                                  for node in child))
                 if (not src or (list(child) and not (inline_ok or expr_inline_ok or params_ok))
