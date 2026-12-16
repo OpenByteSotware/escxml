@@ -1154,9 +1154,11 @@ class CBackend(Backend):
             raise ValueError("ESCX2694: --explicit-final '%s' must name a top-level final state"%explicit_final)
         top_by_id={st.id:st for st in machine.states}
         def startup_leaf(state):
-            while state.kind=='state' and state.states:
+            # This is a harness optimization only. Explicit initial targets
+            # may be nested descendants, not immediate children.
+            while state is not None and state.kind=='state' and state.states:
                 target=state.initial[0] if state.initial else state.states[0].id
-                state=next(child for child in state.states if child.id==target)
+                state=next((child for child in state.states if child.id==target),None)
             return state
         def has_unconditional_eventless(state):
             cursor=state
@@ -1166,11 +1168,13 @@ class CBackend(Backend):
             return False
         initial_top=top_by_id.get(machine.initial[0])
         def startup_completes(state):
+            if state is None:return False
             if state.kind=='final':return True
             if state.kind=='parallel':return bool(state.states) and all(startup_completes(child) for child in state.states if child.kind!='history')
             if state.kind=='state' and state.states:
                 target=state.initial[0] if state.initial else state.states[0].id
-                return startup_completes(next(child for child in state.states if child.id==target))
+                child=next((child for child in state.states if child.id==target),None)
+                return startup_completes(child)
             return False
         automatic_completion=bool(initial_top is not None and startup_completes(initial_top) and any(t.events and all(event.startswith('done.state.') for event in t.events) and t.targets for t in initial_top.transitions))
         automatic_verdict=bool(pass_final is not None and fail_final is not None and initial_top is not None and (has_unconditional_eventless(startup_leaf(initial_top)) or automatic_completion))
