@@ -99,6 +99,22 @@ class CBackend(Backend):
                             expr=action.attributes.get('expr','').strip()
                             if expr=='_event.origin': local_origin_variables.add(location)
                             if expr.replace(' ','')=='Var1+Var2': session_target_variables.add(location)
+        # A local internal target assigned before send in the same action
+        # sequence is statically resolvable without dynamic routing storage.
+        internal_target_variables=set()
+        for state in machine.states:
+            pending=[state]
+            while pending:
+                nested=pending.pop(); pending.extend(nested.states)
+                for block in [nested.onentry,nested.onexit]+[t.executable for t in nested.transitions]:
+                    for index,action in enumerate(block):
+                        if action.kind=='send':
+                            variable=action.attributes.get('targetexpr','').strip()
+                            if variable and any(previous.kind=='assign' and
+                                previous.attributes.get('location')==variable and
+                                previous.attributes.get('expr','').strip() in ("'#_internal'", '"#_internal"')
+                                for previous in block[:index]):
+                                internal_target_variables.add(variable)
         data_names=[item.id for item in machine.data]
         data_index={name:index for index,name in enumerate(data_names)}
         function_data={}
@@ -967,9 +983,12 @@ class CBackend(Backend):
                     targetexpr=node.attributes.get('targetexpr')
                     if targetexpr:
                         dynamic=targetexpr.strip()
-                        if dynamic not in io_location_variables and dynamic not in local_origin_variables and dynamic not in session_target_variables and dynamic!='_event.origin':
+                        if dynamic in internal_target_variables:
+                            target='#_internal'
+                        elif dynamic in io_location_variables or dynamic in local_origin_variables or dynamic in session_target_variables or dynamic=='_event.origin':
+                            target='#_scxml_session'
+                        else:
                             raise ValueError('ESCX_SEND_TARGETEXPR: unsupported dynamic processor target')
-                        target='#_scxml_session'
                     target_code={'#_internal':'ESCX_SEND_TARGET_INTERNAL','#_parent':'ESCX_SEND_TARGET_PARENT','#_scxml_session':'ESCX_SEND_TARGET_SELF'}.get(target)
                     if event in events and delay is not None and target_code is not None:
                         request='%s_send_request_%d'%(safe,send_counter[0]); send_counter[0]+=1
