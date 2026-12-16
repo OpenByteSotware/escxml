@@ -91,11 +91,19 @@ class CBackend(Backend):
                 function_data[item.id]=parse_event_serializer(item.id,item.expression)
         def ordinary_data(item):
             return bool(item.expression) and item.id not in function_data
-        string_data_names=set(item.id for item in machine.data if ordinary_data(item) and isinstance(parse_expression(item.expression).tree,ast.Constant) and isinstance(parse_expression(item.expression).tree.value,str))
+        invalid_data_names=set()
+        def safe_data_expression(item):
+            if not ordinary_data(item): return None
+            try: return parse_expression(item.expression).tree
+            except (SyntaxError,ValueError):
+                invalid_data_names.add(item.id)
+                return None
+        data_expression_nodes={item.id:safe_data_expression(item) for item in machine.data}
+        string_data_names=set(item.id for item in machine.data if isinstance(data_expression_nodes[item.id],ast.Constant) and isinstance(data_expression_nodes[item.id].value,str))
         array_literals={}
         for index,item in enumerate(machine.data):
             if ordinary_data(item):
-                node=parse_expression(item.expression).tree
+                node=data_expression_nodes[item.id]
                 if isinstance(node,ast.List): array_literals[item.id]=(index,node)
         external_functions={}
         typed_external_functions={}
@@ -781,7 +789,7 @@ class CBackend(Backend):
                     out.append(' ctx->values[%dU]=ESCX_ValueUndefined(); ctx->data[%dU]=0.0;\n'%(index,index))
                     continue
                 value=expression_c(item.expression) if ordinary_data(item) and not ecma else '0L'
-                out.append((' ctx->values[%dU]=%s; ctx->data[%dU]=ESCX_ValueToNumber(ctx->values[%dU]);\n'%(index,value_constructor(item.expression,index,'ctx') if ordinary_data(item) else 'ESCX_ValueUndefined()',index,index)) if ecma else (' ctx->data[%dU]=%s;\n'%(index,value)))
+                out.append((' ctx->values[%dU]=%s; ctx->data[%dU]=ESCX_ValueToNumber(ctx->values[%dU]);\n'%(index,value_constructor(item.expression,index,'ctx') if ordinary_data(item) and item.id not in invalid_data_names else 'ESCX_ValueUndefined()',index,index)) if ecma else (' ctx->data[%dU]=%s;\n'%(index,value)))
             out.append(' return (int)ESCX_STATUS_PROCESSED; }\n')
             data_init_actions.append(function)
         out.append(c_array('ESCX_BYTE_T',safe+'_children',[str(v) for v in children]))
@@ -1134,7 +1142,7 @@ class CBackend(Backend):
                 out.append(' instance->values[%dU]=ESCX_ValueUndefined(); instance->data[%dU]=0.0;\n'%(index,index))
                 continue
             value=expression_c(item.expression) if (item.expression and not ecma) else '0L'
-            out.append((' instance->values[%dU]=%s; instance->data[%dU]=ESCX_ValueToNumber(instance->values[%dU]);\n'%(index,value_constructor(item.expression,index,'instance') if ordinary_data(item) else 'ESCX_ValueUndefined()',index,index)) if ecma else (' instance->data[%dU]=%s;\n'%(index,value)))
+            out.append((' instance->values[%dU]=%s; instance->data[%dU]=ESCX_ValueToNumber(instance->values[%dU]);\n'%(index,value_constructor(item.expression,index,'instance') if ordinary_data(item) and item.id not in invalid_data_names else 'ESCX_ValueUndefined()',index,index)) if ecma else (' instance->data[%dU]=%s;\n'%(index,value)))
         for index,item in enumerate(machine.data):
             if item.owner_state is not None: out.append((' instance->values[%dU]=ESCX_ValueUndefined(); instance->data[%dU]=ESCX_ValueToNumber(instance->values[%dU]);\n'%(index,index,index)) if ecma else (' instance->data[%dU]=0L;\n'%index))
         out.append(' { ESCX_SystemContext system_context; system_context.session_id=1U; system_context.machine_name_id=%dU; system_context.io_processors=(const void*)%s_io_processors; system_context.platform_data=(void*)0; r=ESCX_StateMachineConfigureSystemContext(m,&system_context); if(r!=ESCX_STATUS_PROCESSED)return r; }\n'%(machine_name_id,safe))
