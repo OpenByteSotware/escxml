@@ -211,10 +211,20 @@ class Parser:
                 self.invoke_order += 1
                 invoke_id = child.get("id") or "__escx_inline_%04d" % self.invoke_order
                 src = child.get("src")
+                # Relative file: URI references resolve beside the parent SCXML.
+                # Reject absolute/remote URI forms rather than silently
+                # treating them as local filenames.
+                if src and src.lower().startswith('file:'):
+                    from urllib.parse import unquote, urlsplit
+                    parsed = urlsplit(src)
+                    if parsed.netloc or parsed.query or parsed.fragment or parsed.path.startswith('/'):
+                        self.diagnostics.append(Diagnostic("ESCX2494", "unsupported non-relative invoke file URI", iloc))
+                    else:
+                        src = unquote(parsed.path)
                 invoke_type = child.get("type")
                 contents = [node for node in child if split_tag(node.tag)[1] == "content"]
                 inline_nodes = list(contents[0]) if len(contents) == 1 else []
-                inline_ok = (not src and len(contents) == 1 and len(list(child)) == 1
+                inline_ok = (not src and len(contents) == 1 and all(split_tag(n.tag)[1] in ('content','param') for n in child)
                              and len(inline_nodes) == 1 and split_tag(inline_nodes[0].tag)[1] == "scxml"
                              and not contents[0].get("expr") and not contents[0].get("src"))
                 # Test530 form: <onentry><assign location="Var1"><scxml>...
@@ -243,7 +253,14 @@ class Parser:
                             expr_inline_ok = True
                 if inline_ok or expr_inline_ok:
                     src = "__escx_inline_%04d.scxml" % self.invoke_order
-                if (not src or (list(child) and not (inline_ok or expr_inline_ok))
+                param_nodes = [node for node in child if split_tag(node.tag)[1] == "param"]
+                params_ok = (bool(param_nodes) and all(node.get("name") and
+                             (node.get("expr") is not None or node.get("location") is not None)
+                             for node in param_nodes) and
+                             all(split_tag(node.tag)[1] == "param" or
+                                 (split_tag(node.tag)[1] == "content" and (inline_ok or expr_inline_ok))
+                                 for node in child))
+                if (not src or (list(child) and not (inline_ok or expr_inline_ok or params_ok))
                         or child.get("srcexpr") or child.get("typeexpr") or (child.get("idlocation") and child.get("idlocation") not in self.data_ids)
                         or invoke_type not in (None, "scxml", "http://www.w3.org/TR/scxml", "http://www.w3.org/TR/scxml/")
                         or src.lower().startswith(("http://", "https://"))):
