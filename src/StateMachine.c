@@ -683,10 +683,10 @@ static ESCX_ProcessStatus CallState(ESCX_StateMachine* m, ESCX_BYTE_T s, void* d
  if (status != (int)ESCX_STATUS_PROCESSED) {
  ESCX_ProcessStatus reported;
  reported = ReportErrorInternal(m, ESCX_ERROR_EXECUTION, (ESCX_ProcessStatus)status);
- if ((m->error_execution_event != ESCX_NO_EVENT) && (m->running != ESCX_FALSE)) {
-     return ESCX_STATUS_PROCESSED;
- }
- return reported;
+ /* A failed SCXML executable block is abandoned after reporting its
+  * error; it does not abort the interpreter startup/macrostep. */
+ (void)reported;
+ return ESCX_STATUS_PROCESSED;
  }
 	}
 	else {
@@ -711,10 +711,10 @@ static ESCX_ProcessStatus ExecuteGeneratedAction(ESCX_StateMachine* m, const ESC
  if (status != (int)ESCX_STATUS_PROCESSED) {
  ESCX_ProcessStatus reported;
  reported = ReportErrorInternal(m, ESCX_ERROR_EXECUTION, (ESCX_ProcessStatus)status);
- if ((m->error_execution_event != ESCX_NO_EVENT) && (m->running != ESCX_FALSE)) {
-     return ESCX_STATUS_PROCESSED;
- }
- return reported;
+ /* A failed SCXML executable block is abandoned after reporting its
+  * error; it does not abort the interpreter startup/macrostep. */
+ (void)reported;
+ return ESCX_STATUS_PROCESSED;
  }
  return ESCX_STATUS_PROCESSED;
 

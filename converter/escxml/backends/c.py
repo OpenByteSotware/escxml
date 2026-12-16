@@ -1011,6 +1011,21 @@ class CBackend(Backend):
                         else:
                             raise ValueError('ESCX_SEND_TARGETEXPR: unsupported dynamic processor target')
                     target_code={'#_internal':'ESCX_SEND_TARGET_INTERNAL','#_parent':'ESCX_SEND_TARGET_PARENT','#_scxml_session':'ESCX_SEND_TARGET_SELF'}.get(target)
+                    # Evaluate a bounded eventexpr at execution time, after preceding assignments.
+                    # The generated ROM event namespace supplies the possible names.
+                    eventexpr=node.attributes.get('eventexpr','').strip()
+                    if event is None and eventexpr in data_index and delay is not None and target_code is not None:
+                        request='%s_send_dynamic_%d'%(safe,send_counter[0]); send_counter[0]+=1
+                        lines.append(indent+'{ ESCX_SendRequest escx_request; ESCX_BYTE_T escx_event;\n')
+                        lines.append(indent+'if(m->instance==(void*)0)return (int)ESCX_STATUS_CALLBACK_FAILED; ctx=(%s_Context*)m->instance;\n'%safe)
+                        lines.append(indent+'escx_event=ESCX_NO_EVENT;\n')
+                        for event_name,event_id in events.items():
+                            if event_name=='*': continue
+                            lines.append(indent+'if(ESCX_ValueStrictEqual(ctx->values[%dU],%s))escx_event=(ESCX_BYTE_T)%dU;\n'%(data_index[eventexpr],utf16_literal_value(event_name),event_id))
+                        lines.append(indent+'if(escx_event==ESCX_NO_EVENT)return (int)ESCX_STATUS_CALLBACK_FAILED;\n')
+                        lines.append(indent+'escx_request.event_id=escx_event; escx_request.target=%s; escx_request.target_id=0U; escx_request.send_id=(ESCX_UINT16_T)%dU; escx_request.delay_ticks=%dUL; escx_request.event_data=(void*)0;\n'%(target_code,send_id or 0,delay))
+                        lines.append(indent+'r=(int)ESCX_StateMachineSendRequest(m,&escx_request); if(r!=(int)ESCX_STATUS_PROCESSED)return r; }\n')
+                        continue
                     if event in events and delay is not None and target_code is not None:
                         request='%s_send_request_%d'%(safe,send_counter[0]); send_counter[0]+=1
                         out.append('static const ESCX_SendRequest %s = { (ESCX_BYTE_T)%dU, %s, 0U, (ESCX_UINT16_T)%dU, %dUL, (void*)0 };\n'%(request,events[event],target_code,send_id or 0,delay))
