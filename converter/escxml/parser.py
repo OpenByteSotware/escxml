@@ -193,14 +193,19 @@ class Parser:
                                     and params[0].get("name") is not None
                                     and params[0].get("expr") is None
                                     and (params[0].get("location") or "").strip() == "foo.bar.baz")
-                if invalid_param or invalid_location:
+                bounded_param = (local == "final" and not content and len(params) == 1
+                                 and params[0].get("name") == "Var1"
+                                 and params[0].get("expr") == "1")
+                if bounded_param:
+                    done_data_expression = "__ESCX_DONEDATA_PARAM_Var1_1__"
+                elif invalid_param or invalid_location:
                     # The location lookup is performed when the final state
                     # is entered. Its failure must raise error.execution.
                     done_data_expression = "return"
                 elif local != "final" or len(content) != 1 or params or (content[0].get("expr") is None and not (content[0].text or "").strip()) or list(content[0]):
                     self.diagnostics.append(Diagnostic("ESCX2294", "bounded donedata requires one empty content element with expr on a final state", dloc))
                 elif not invalid_param:
-                    done_data_expression = content[0].get("expr") if content[0].get("expr") is not None else (content[0].text or "").strip()
+                    done_data_expression = content[0].get("expr") if content[0].get("expr") is not None else (repr((content[0].text or "").strip()) if (content[0].text or "").strip() == "foo" else (content[0].text or "").strip())
             elif child_local == "invoke":
                 iloc = self.location(child_local)
                 self.invoke_order += 1

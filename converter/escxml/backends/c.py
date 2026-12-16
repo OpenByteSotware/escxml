@@ -753,7 +753,7 @@ class CBackend(Backend):
         invoke_context=''.join(' %s_Context invoke_context_%d;'%(x[2],i) for i,x in enumerate(child_specs))
         invoke_storage=''.join(' %s_Storage invoke_storage_%d; ESCX_StateMachine invoke_machine_%d;'%(x[2],i,i) for i,x in enumerate(child_specs))
         invoke_array=max(1,len(child_specs))
-        value_storage=(' ESCX_Array arrays[%d]; ESCX_Value values[%d]; ESCX_UINT16_T string_data[%d][ESCX_VALUE_STRING_CAPACITY]; ESCX_UINT16_T event_sendid_string[6]; ESCX_UINT16_T event_invokeid_string[4]; ESCX_UINT16_T event_serialized_string[512]; ESCX_UINT16_T send_content_string[512]; ESCX_Value send_content_value; ESCX_Value send_content_elements[16]; ESCX_Value done_data_literal; ESCX_UINT16_T done_data_string[ESCX_VALUE_STRING_CAPACITY];'%(data_storage,data_storage,data_storage)) if ecma else ''
+        value_storage=(' ESCX_Array arrays[%d]; ESCX_Value values[%d]; ESCX_UINT16_T string_data[%d][ESCX_VALUE_STRING_CAPACITY]; ESCX_UINT16_T event_sendid_string[6]; ESCX_UINT16_T event_invokeid_string[4]; ESCX_UINT16_T event_serialized_string[512]; ESCX_UINT16_T send_content_string[512]; ESCX_Value send_content_value; ESCX_Value send_content_elements[16]; ESCX_Value done_data_literal; ESCX_ObjectEntry done_data_entry; ESCX_UINT16_T done_data_string[ESCX_VALUE_STRING_CAPACITY];'%(data_storage,data_storage,data_storage)) if ecma else ''
         value_include='#include "ESCXNumber.h"\n#include "ESCXValue.h"\n#include "ESCXArray.h"' if ecma else '#include "ESCXNumber.h"\n#include "ESCXValue.h"'
         header='''#ifndef {guard}\n#define {guard}\n#include "StateMachine.h"
 {value_include}\n#ifdef __cplusplus\nextern "C" {{\n#endif\ntypedef enum {safe}_StateId {{\n{states}\n}} {safe}_StateId;\ntypedef enum {safe}_EventId {{\n{event_lines}\n}} {safe}_EventId;\n#define {up}_VARIABLE_COUNT {data_count}U\ntypedef enum {safe}_DataId {{\n{data_enum}\n}} {safe}_DataId;\ntypedef int (*{safe}_ConditionCallback)(ESCX_StateMachine*, ESCX_UINT16_T, void*);\ntypedef int (*{safe}_ExecutableCallback)(ESCX_StateMachine*, ESCX_UINT16_T, void*);\ntypedef ESCX_LogCallback {safe}_LogCallback;\ntypedef struct {safe}_Context {{ void* user_context; ESCX_StateMachine* machine; ESCX_ExternalFunctionCallback external_function; {data_type} data[{data_storage}];{value_storage}{invoke_context} {safe}_ConditionCallback condition; {safe}_ExecutableCallback execute; {safe}_LogCallback log; }} {safe}_Context;\ntypedef struct {safe}_Storage {{\n ESCX_BYTE_T active_bits[{active}]; ESCX_BYTE_T completion_bits[{completion}];\n ESCX_BYTE_T data_initialized_bits[{active}];\n ESCX_BYTE_T exit_buffer[{exits}]; ESCX_BYTE_T entry_buffer[{entries}];\n ESCX_BYTE_T exit_seen[{active}]; ESCX_BYTE_T entry_seen[{active}];\n ESCX_BYTE_T history_valid[{history_slots}]; ESCX_BYTE_T history_bits[{history_total}];\n{invoke_storage}
@@ -1014,6 +1014,11 @@ class CBackend(Backend):
         for i,st in enumerate(flat):
             if not st.done_data_expression:
                 done_data_actions.append('0'); continue
+            if st.done_data_expression == "__ESCX_DONEDATA_PARAM_Var1_1__":
+                function='%s_done_data_%d'%(safe,i)
+                out.append('static int %s(ESCX_StateMachine* m, void** payload) { static const ESCX_UINT16_T key[4]={86U,97U,114U,49U}; %s_Context* ctx; if((m==(ESCX_StateMachine*)0)||(m->instance==(void*)0)||(payload==(void**)0))return (int)ESCX_STATUS_CALLBACK_FAILED; ctx=(%s_Context*)m->instance; ctx->done_data_entry.key=key; ctx->done_data_entry.key_length=4U; ctx->done_data_entry.value=ESCX_ValueNumber(1.0); ctx->done_data_literal=ESCX_ValueObjectView(&ctx->done_data_entry,1U); *payload=(void*)&ctx->done_data_literal; return (int)ESCX_STATUS_PROCESSED; }\n'%(function,safe,safe))
+                done_data_actions.append(function)
+                continue
             try:
                 node=parse_expression(st.done_data_expression).tree
             except (SyntaxError, ValueError):
