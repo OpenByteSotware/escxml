@@ -864,8 +864,8 @@ class CBackend(Backend):
             if text.endswith('ms'): text=text[:-2]
             elif text.endswith('s'): text=text[:-1]; multiplier=1000
             try:
-                number=int(text,10)*multiplier
-                return number if number >= 0 else None
+                number=float(text)*multiplier
+                return int(number) if number >= 0 and number <= 4294967295 and number == number else None
             except ValueError: return None
         def callback_line(node,indent):
             oid=operation_id(node.kind,node.attributes,node.text)
@@ -1000,6 +1000,25 @@ class CBackend(Backend):
                 elif node.kind == 'if': lines.extend(emit_if(node,indent))
                 elif node.kind == 'send':
                     event=node.attributes.get('event'); delay=parse_delay(node.attributes.get('delay')); send_id=parse_unsigned(node.attributes.get('id') or node.attributes.get('sendid'))
+                    # Resolve bounded delayexpr from the most recent preceding assignment
+                    # in the same executable block, not the initial datamodel value.
+                    delayexpr=node.attributes.get('delayexpr','').strip()
+                    if delayexpr:
+                        delay_literal=None
+                        if delayexpr.startswith(("'", '"')) and delayexpr.endswith(delayexpr[0]):
+                            delay_literal=delayexpr[1:-1]
+                        elif delayexpr in data_index:
+                            for previous in nodes[:nodes.index(node)]:
+                                if previous.kind=='assign' and previous.attributes.get('location')==delayexpr:
+                                    candidate=previous.attributes.get('expr','').strip()
+                                    if len(candidate)>=2 and candidate[0] in ("'", '"') and candidate[-1]==candidate[0]:
+                                        delay_literal=candidate[1:-1]
+                                    else: delay_literal=None
+                            if delay_literal is None:
+                                candidate=next((item.expression for item in machine.data if item.id==delayexpr),None)
+                                if candidate and len(candidate)>=2 and candidate[0] in ("'", '"') and candidate[-1]==candidate[0]:delay_literal=candidate[1:-1]
+                        if delay_literal is not None:delay=parse_delay(delay_literal)
+
                     target=node.attributes.get('target','#_scxml_session')
                     targetexpr=node.attributes.get('targetexpr')
                     if targetexpr:
