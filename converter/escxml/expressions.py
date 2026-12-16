@@ -53,13 +53,14 @@ def validate(node):
         valid_array=isinstance(node.func,ast.Attribute) and isinstance(node.func.value,ast.Name) and node.func.attr in ("push","pop","shift","unshift","indexOf","lastIndexOf","includes","slice") and not node.keywords and (len(node.args)==0 if node.func.attr in ("pop","shift") else len(node.args) in (0,1,2) if node.func.attr=="slice" else len(node.args) in (1,2) if node.func.attr in ("indexOf","lastIndexOf","includes") else len(node.args)==1)
         if not (valid_regex or valid_in or valid_typeof or valid_method or valid_static or valid_external or valid_numeric or valid_array or valid_event_serializer): raise ValueError("only bounded ESCXML string methods are supported")
     if isinstance(node,ast.Attribute):
+        is_event_data_property=(isinstance(node.value,ast.Attribute) and isinstance(node.value.value,ast.Name) and node.value.value.id=='_event' and node.value.attr=='data')
         is_event_field=node.attr in ('name','type','sendid','origin','origintype','invokeid','data') and isinstance(node.value,ast.Name) and node.value.id=='_event'
         is_length=node.attr=='length' and isinstance(node.value,ast.Name)
         is_method=node.attr in ('charAt','charCodeAt','fromCharCode','substring','slice','substr','indexOf','lastIndexOf','includes','startsWith','endsWith','replace','replaceAll') and isinstance(node.value,ast.Name)
         is_numeric=isinstance(node.value,ast.Name) and ((node.value.id=='Math' and node.attr in ('abs','floor','ceil','round','sqrt','trunc','sign','cbrt','min','max','pow','exp','log','sin','cos','tan','asin','acos','atan','atan2','log2','log10','hypot','sinh','cosh','tanh','asinh','acosh','atanh','expm1','log1p','E','LN2','LN10','LOG2E','LOG10E','PI','SQRT1_2','SQRT2')) or (node.value.id=='Date' and node.attr=='now'))
         is_array_method=isinstance(node.value,ast.Name) and node.attr in ("push","pop","shift","unshift","indexOf","lastIndexOf","includes","slice")
         is_missing_primitive_property=isinstance(node.value,ast.Name) and node.attr=='bar'
-        if not (is_event_field or is_length or is_method or is_numeric or is_array_method or is_missing_primitive_property): raise ValueError("unsupported string property or method")
+        if not (is_event_field or is_event_data_property or is_length or is_method or is_numeric or is_array_method or is_missing_primitive_property): raise ValueError("unsupported string property or method")
     if isinstance(node,ast.Subscript):
         if not (isinstance(node.value,ast.Name) or (isinstance(node.value,ast.Attribute) and isinstance(node.value.value,ast.Name) and node.value.value.id=="_event" and node.value.attr=="data")): raise ValueError("only variable string or event data indexing is supported")
         if not isinstance(node.slice,(ast.Constant,ast.Name,ast.UnaryOp,ast.BinOp)): raise ValueError("unsupported string index expression")
