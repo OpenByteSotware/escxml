@@ -425,6 +425,8 @@ class CBackend(Backend):
         def value_constructor(text,destination_index=None,context_name='ctx'):
             node=parse_expression(text).tree
             destination=('%s->string_data[%dU]'%(context_name,destination_index)) if destination_index is not None else '(char*)0'
+            if ecma and isinstance(node,ast.Name) and node.id=='_ioprocessors':
+                return 'ESCX_ValueBoolean(ESCX_TRUE)'
             if ecma and isinstance(node,ast.Name) and node.id in ('_name','_sessionid'):
                 value=utf16_literal_value((machine.name or safe) if node.id=='_name' else '1')
                 return ('ESCX_ValueAssign(%s,ESCX_VALUE_STRING_CAPACITY,%s)'%(destination,value)) if destination_index is not None else value
