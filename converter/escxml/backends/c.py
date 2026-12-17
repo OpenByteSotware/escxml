@@ -1009,6 +1009,9 @@ class CBackend(Backend):
                 elif node.kind == 'if': lines.extend(emit_if(node,indent))
                 elif node.kind == 'send':
                     event=node.attributes.get('event'); delay=parse_delay(node.attributes.get('delay')); send_id=parse_unsigned(node.attributes.get('id') or node.attributes.get('sendid'))
+                    idlocation=node.attributes.get('idlocation','').strip()
+                    if idlocation and idlocation not in data_index: raise ValueError('ESCX_SEND_IDLOCATION: unknown data variable')
+                    if idlocation and send_id is None: send_id=send_counter[0]+1
                     # Resolve bounded delayexpr from the most recent preceding assignment
                     # in the same executable block, not the initial datamodel value.
                     delayexpr=node.attributes.get('delayexpr','').strip()
@@ -1092,6 +1095,9 @@ class CBackend(Backend):
                             lines.append(indent+'r=(int)ESCX_StateMachineSendRequest(m,&request_copy); } if(r!=(int)ESCX_STATUS_PROCESSED)return r;\n')
                         else:
                             lines.append(indent+'r=(int)ESCX_StateMachineSendRequest(m,&%s); if(r!=(int)ESCX_STATUS_PROCESSED)return r;\n'%request)
+                        if idlocation:
+                            if not ecma: raise ValueError('ESCX_SEND_IDLOCATION: requires ECMAScript tagged storage')
+                            lines.append(indent+'ctx=(%s_Context*)m->instance; ctx->values[%dU]=%s; ctx->data[%dU]=ESCX_ValueToNumber(ctx->values[%dU]);\n'%(safe,data_index[idlocation],utf16_literal_value(str(send_id)),data_index[idlocation],data_index[idlocation]))
                     else: lines.append(callback_line(node,indent))
                 elif node.kind == 'cancel':
                     send_id=parse_unsigned(node.attributes.get('sendid'))
