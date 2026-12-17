@@ -971,7 +971,9 @@ class CBackend(Backend):
                     array_name=node.attributes.get('array','').strip()
                     item=node.attributes.get('item','').strip()
                     index=node.attributes.get('index','').strip()
-                    if array_name not in array_literals or (index and index not in data_index):
+                    if (array_name not in array_literals or (index and index not in data_index)
+                        or not re.fullmatch(r'[A-Za-z_$][A-Za-z0-9_$]*', item)
+                        or item not in data_index):
                         # A non-array foreach raises error.execution when run;
                         # it must not abort static C generation.
                         lines.append(indent+'return (int)ESCX_STATUS_CALLBACK_FAILED;\n')
