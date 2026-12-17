@@ -846,6 +846,18 @@ class CBackend(Backend):
         out.append(c_array('ESCX_BYTE_T',safe+'_children',[str(v) for v in children]))
         out.append(c_array('ESCX_BYTE_T',safe+'_plan_states',[str(v) for v in plan_states]))
         out.append('static const ESCX_StatePlan %s_plans[%d] = { %s };\n'%(safe,len(plan_desc),', '.join('{ %dU, %dU }'%x for x in plan_desc)))
+        # Named SCXML send IDs use a bounded, generated numeric namespace.
+        named_send_ids={}
+        def collect_named_ids(actions):
+            for action in actions:
+                if action.kind=='send':
+                    name=action.attributes.get('id','').strip()
+                    if name and not name.isdigit() and name not in named_send_ids:
+                        named_send_ids[name]=len(named_send_ids)+1
+                collect_named_ids(action.children)
+        for state in flat:
+            for block in [state.onentry,state.onexit]+[t.executable for t in state.transitions]:
+                collect_named_ids(block)
         operation_ids={}; send_counter=[0]
         def operation_id(kind,attributes,text):
             key=(kind,tuple(sorted(attributes.items())),text)
@@ -1014,6 +1026,7 @@ class CBackend(Backend):
                         lines.append(indent+'r=(int)ESCX_StateMachineRaiseInternal(m,(ESCX_BYTE_T)%dU,(void*)0); if(r!=(int)ESCX_STATUS_PROCESSED)return r; return (int)ESCX_STATUS_PROCESSED;\n'%events['error.execution'])
                         continue
                     event=node.attributes.get('event'); delay=parse_delay(node.attributes.get('delay')); send_id=parse_unsigned(node.attributes.get('id') or node.attributes.get('sendid'))
+                    if send_id is None: send_id=named_send_ids.get(node.attributes.get('id','').strip())
                     idlocation=node.attributes.get('idlocation','').strip()
                     if idlocation and idlocation not in data_index: raise ValueError('ESCX_SEND_IDLOCATION: unknown data variable')
                     if idlocation and send_id is None: send_id=send_counter[0]+1
@@ -1117,6 +1130,13 @@ class CBackend(Backend):
                     else: lines.append(callback_line(node,indent))
                 elif node.kind == 'cancel':
                     send_id=parse_unsigned(node.attributes.get('sendid'))
+                    if send_id is None: send_id=named_send_ids.get(node.attributes.get('sendid','').strip())
+                    sendidexpr=node.attributes.get('sendidexpr','').strip()
+                    if sendidexpr in data_index and named_send_ids:
+                        lines.append(indent+'if(m->instance==(void*)0)return (int)ESCX_STATUS_CALLBACK_FAILED; ctx=(%s_Context*)m->instance;\n'%safe)
+                        for name,numeric_id in named_send_ids.items():
+                            lines.append(indent+'if(ESCX_ValueStrictEqual(ctx->values[%dU],%s)){ r=(int)ESCX_StateMachineCancelSend(m,(ESCX_UINT16_T)%dU); if((r!=(int)ESCX_STATUS_PROCESSED)&&(r!=(int)ESCX_STATUS_SEND_NOT_FOUND))return r; }\n'%(data_index[sendidexpr],utf16_literal_value(name),numeric_id))
+                        continue
                     if send_id not in (None,0):
                         lines.append(indent+'r=(int)ESCX_StateMachineCancelSend(m,(ESCX_UINT16_T)%dU); if((r!=(int)ESCX_STATUS_PROCESSED)&&(r!=(int)ESCX_STATUS_SEND_NOT_FOUND))return r;\n'%send_id)
                     else: lines.append(callback_line(node,indent))
