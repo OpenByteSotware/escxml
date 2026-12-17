@@ -1039,14 +1039,14 @@ class CBackend(Backend):
                         continue
                     if len({array_name,item,index or '__none__'}) != 3:
                         raise ValueError('ESCX_FOREACH: distinct bindings required')
-                    # Snapshot the original array before executing the body. A
-                    # foreach item may be an implicit ECMAScript binding.
-                    lines.append(indent+'{ ESCX_UINT16_T escx_i; ESCX_UINT16_T escx_count; ESCX_Value escx_snapshot[ESCX_ARRAY_CAPACITY];\n')
+                    # Fix the iteration count at entry, but read each element when visited.
+                    # Mutations to a not-yet-visited element must be observable.
+                    lines.append(indent+'{ ESCX_UINT16_T escx_i; ESCX_UINT16_T escx_count;\n')
                     lines.append(indent+'if(m->instance==(void*)0)return (int)ESCX_STATUS_CALLBACK_FAILED; ctx=(%s_Context*)m->instance;\n'%safe)
-                    lines.append(indent+'escx_count=ctx->arrays[%dU].length; for(escx_i=0U;escx_i<escx_count;++escx_i)escx_snapshot[escx_i]=ESCX_ArrayAt(&ctx->arrays[%dU],(double)escx_i);\n'%(data_index[array_name],data_index[array_name]))
+                    lines.append(indent+'escx_count=ctx->arrays[%dU].length;\n'%data_index[array_name])
                     lines.append(indent+'for(escx_i=0U;escx_i<escx_count;++escx_i){\n')
                     if item in data_index:
-                        lines.append(indent+'ctx->values[%dU]=escx_snapshot[escx_i]; ctx->data[%dU]=ESCX_ValueToNumber(ctx->values[%dU]);\n'%(data_index[item],data_index[item],data_index[item]))
+                        lines.append(indent+'ctx->values[%dU]=ESCX_ArrayAt(&ctx->arrays[%dU],(double)escx_i); ctx->data[%dU]=ESCX_ValueToNumber(ctx->values[%dU]);\n'%(data_index[item],data_index[array_name],data_index[item],data_index[item]))
                     if index:
                         lines.append(indent+'ctx->values[%dU]=ESCX_ValueNumber((double)escx_i); ctx->data[%dU]=(double)escx_i;\n'%(data_index[index],data_index[index]))
                     for child in node.children:
