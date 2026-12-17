@@ -920,9 +920,23 @@ class CBackend(Backend):
                     lines.extend(emit_nodes(body,indent+' ')); lines.append(indent+'} }\n')
             lines.append(indent+'}\n')
             return lines
+        block_serial=[0]
         def emit_nodes(nodes,indent=' '):
             lines=[]
-            for node in nodes:
+            for block_position,node in enumerate(nodes):
+                if node.kind == '__scxml_block':
+                    # A failed executable-content element abandons only its own
+                    # block. Later sibling onentry/onexit elements still run.
+                    inner=emit_nodes(node.children,indent)
+                    if any(n.kind == '__scxml_block' for n in nodes[block_position+1:]):
+                        label='escx_block_end_%d'%block_serial[0]
+                        block_serial[0]+=1
+                        lines.extend(line.replace('return r;', 'goto %s;'%label)
+                                     for line in inner)
+                        lines.append(indent+label+': ;\n')
+                    else:
+                        lines.extend(inner)
+                    continue
                 if node.kind == 'raise' and node.attributes.get('event') in events:
                     lines.append(indent+'r=(int)ESCX_StateMachineRaiseInternal(m,(ESCX_BYTE_T)%dU,(void*)0); if(r!=(int)ESCX_STATUS_PROCESSED)return r;\n'%events[node.attributes['event']])
                     if node.attributes.get('__abort_block') == 'true':

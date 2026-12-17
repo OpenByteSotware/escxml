@@ -172,7 +172,11 @@ class Parser:
                                        and len(action) == 1
                                        and split_tag(action[0].tag)[1] == "scxml")]
                 content = self.executable_block(actions)
-                (onentry if child_local == "onentry" else onexit).extend(content)
+                # Preserve SCXML executable-content boundaries: a failure in one
+                # onentry/onexit element must not skip later sibling elements.
+                if content:
+                    (onentry if child_local == "onentry" else onexit).append(
+                        Executable("__scxml_block", {}, "", content, self.location(child_local)))
             elif child_local == "initial":
                 iloc = self.location("initial")
                 nodes = [node for node in list(child) if split_tag(node.tag)[1] == "transition"]
