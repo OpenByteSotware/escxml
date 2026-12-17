@@ -1008,6 +1008,11 @@ class CBackend(Backend):
                     lines.append(indent+'} }\n')
                 elif node.kind == 'if': lines.extend(emit_if(node,indent))
                 elif node.kind == 'send':
+                    # Unsupported event processors are executable errors, not SCXML sends.
+                    send_type=node.attributes.get('type','').strip()
+                    if send_type and send_type not in ('http://www.w3.org/TR/scxml/#SCXMLEventProcessor', 'http://www.w3.org/TR/scxml'):
+                        lines.append(indent+'r=(int)ESCX_StateMachineRaiseInternal(m,(ESCX_BYTE_T)%dU,(void*)0); if(r!=(int)ESCX_STATUS_PROCESSED)return r; return (int)ESCX_STATUS_PROCESSED;\n'%events['error.execution'])
+                        continue
                     event=node.attributes.get('event'); delay=parse_delay(node.attributes.get('delay')); send_id=parse_unsigned(node.attributes.get('id') or node.attributes.get('sendid'))
                     idlocation=node.attributes.get('idlocation','').strip()
                     if idlocation and idlocation not in data_index: raise ValueError('ESCX_SEND_IDLOCATION: unknown data variable')
