@@ -1188,7 +1188,18 @@ class CBackend(Backend):
             lines.extend(emit_nodes(nodes)); lines.append(' (void)r; (void)enabled; (void)matched; (void)ctx; return (int)ESCX_STATUS_PROCESSED; }\n'); out.extend(lines); return name
         out.append('static int %s_builtin_execute(ESCX_StateMachine*, ESCX_UINT16_T, void*);\n'%safe)
         transition_actions=[emit_content_function('%s_transition_action_%d'%(safe,i),t.executable) for i,t in enumerate(trans_model)]
-        state_entry_actions=[emit_content_function('%s_state_entry_%d'%(safe,i),st.onentry) for i,st in enumerate(flat)]
+        # Invalid early-bound initializers must report error.execution before
+        # the initial state's onentry actions enqueue their own events.
+        # The variable itself remains Undefined and can be assigned later.
+        state_entry_actions=[]
+        for i,st in enumerate(flat):
+            nodes=st.onentry
+            if (invalid_data_names and machine.binding!='late' and
+                    machine.initial and st.id==machine.initial[0] and
+                    'error.execution' in events):
+                from ..model import Executable
+                nodes=[Executable('raise',{'event':'error.execution'},'')]+list(nodes)
+            state_entry_actions.append(emit_content_function('%s_state_entry_%d'%(safe,i),nodes))
         initial_actions=[emit_content_function('%s_initial_action_%d'%(safe,i),st.initial_transition.transition.executable if st.initial_transition else []) for i,st in enumerate(flat)]
         history_default_actions=[emit_content_function('%s_history_default_action_%d'%(safe,i),st.transitions[0].executable if st.kind=='history' and st.transitions else []) for i,st in enumerate(flat)]
         state_exit_actions=[emit_content_function('%s_state_exit_%d'%(safe,i),st.onexit) for i,st in enumerate(flat)]
