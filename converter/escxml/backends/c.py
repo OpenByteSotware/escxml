@@ -425,6 +425,9 @@ class CBackend(Backend):
         def value_constructor(text,destination_index=None,context_name='ctx'):
             node=parse_expression(text).tree
             destination=('%s->string_data[%dU]'%(context_name,destination_index)) if destination_index is not None else '(char*)0'
+            if ecma and isinstance(node,ast.Name) and node.id in ('_name','_sessionid'):
+                value=utf16_literal_value((machine.name or safe) if node.id=='_name' else '1')
+                return ('ESCX_ValueAssign(%s,ESCX_VALUE_STRING_CAPACITY,%s)'%(destination,value)) if destination_index is not None else value
             def tagged_value(n):
                 if isinstance(n,ast.Call) and isinstance(n.func,ast.Name) and n.func.id in function_data:
                     descriptor=function_data[n.func.id]
@@ -440,6 +443,9 @@ class CBackend(Backend):
                 if isinstance(n,ast.Name) and n.id=='ESCX_NULL': return 'ESCX_ValueNull()'
                 if isinstance(n,ast.Attribute) and isinstance(n.value,ast.Name) and n.value.id=='_event' and n.attr in ('name','type','sendid','origin','origintype','invokeid'):
                     value='%s_current_event_%s(m)'%(safe,n.attr)
+                    return ('ESCX_ValueAssign(%s,ESCX_VALUE_STRING_CAPACITY,%s)'%(destination,value)) if destination_index is not None else value
+                if ecma and isinstance(n,ast.Name) and n.id in ('_name','_sessionid'):
+                    value=utf16_literal_value((machine.name or safe) if n.id=='_name' else '1')
                     return ('ESCX_ValueAssign(%s,ESCX_VALUE_STRING_CAPACITY,%s)'%(destination,value)) if destination_index is not None else value
                 if isinstance(n,ast.Name) and n.id in data_index: return '%s->values[%dU]'%(context_name,data_index[n.id])
                 if isinstance(n,ast.Constant) and isinstance(n.value,bool): return 'ESCX_ValueBoolean(%s)'%('1' if n.value else '0')
