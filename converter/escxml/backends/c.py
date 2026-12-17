@@ -901,6 +901,8 @@ class CBackend(Backend):
             for node in nodes:
                 if node.kind == 'raise' and node.attributes.get('event') in events:
                     lines.append(indent+'r=(int)ESCX_StateMachineRaiseInternal(m,(ESCX_BYTE_T)%dU,(void*)0); if(r!=(int)ESCX_STATUS_PROCESSED)return r;\n'%events[node.attributes['event']])
+                    if node.attributes.get('__abort_block') == 'true':
+                        lines.append(indent+'return (int)ESCX_STATUS_PROCESSED;\n')
                 elif node.kind == 'assign' and re.fullmatch(r'[A-Za-z_$][A-Za-z0-9_$]*',node.attributes.get('location','')) and re.fullmatch(r'[A-Za-z_$][A-Za-z0-9_$]*\.slice\(.*\)',node.attributes.get('expr','').strip()) and node.attributes.get('expr','').strip().split('.',1)[0] in array_literals:
                     expression=node.attributes['expr'].strip()
                     parsed=ast.parse(expression,mode='eval').body

@@ -67,7 +67,7 @@ class Parser:
                          or element.get("location") in ("_sessionid", "_event", "_ioprocessors", "_name"))):
                 location = self.location(local)
                 self.require_namespace(namespace, location)
-                result.append(Executable("raise", {"event": "error.execution"}, "", [], location))
+                result.append(Executable("raise", {"event": "error.execution", "__abort_block": "true"}, "", [], location))
                 break
             result.append(self.executable(element))
         return result
