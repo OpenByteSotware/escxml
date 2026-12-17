@@ -438,6 +438,9 @@ class CBackend(Backend):
                     return ('ESCX_ValueAssign(%s,ESCX_VALUE_STRING_CAPACITY,%s)'%(destination,value)) if destination_index is not None else value
                 if isinstance(n,ast.Constant) and n.value is None: return 'ESCX_ValueUndefined()'
                 if isinstance(n,ast.Name) and n.id=='ESCX_NULL': return 'ESCX_ValueNull()'
+                if isinstance(n,ast.Attribute) and isinstance(n.value,ast.Name) and n.value.id=='_event' and n.attr in ('name','type','sendid','origin','origintype','invokeid'):
+                    value='%s_current_event_%s(m)'%(safe,n.attr)
+                    return ('ESCX_ValueAssign(%s,ESCX_VALUE_STRING_CAPACITY,%s)'%(destination,value)) if destination_index is not None else value
                 if isinstance(n,ast.Name) and n.id in data_index: return '%s->values[%dU]'%(context_name,data_index[n.id])
                 if isinstance(n,ast.Constant) and isinstance(n.value,bool): return 'ESCX_ValueBoolean(%s)'%('1' if n.value else '0')
                 if isinstance(n,ast.Constant) and isinstance(n.value,(int,float)): return 'ESCX_ValueNumber(%s)'%(repr(float(n.value)))
@@ -510,6 +513,7 @@ class CBackend(Backend):
                 def known_string(n):
                     return (isinstance(n,ast.Constant) and isinstance(n.value,str)) or (isinstance(n,ast.Name) and n.id in string_data_names)
                 if known_string(node.left) and known_string(node.right): return tagged_value(node)
+            if isinstance(node,ast.Attribute) and isinstance(node.value,ast.Name) and node.value.id=='_event' and node.attr in ('name','type','sendid','origin','origintype','invokeid'): return tagged_value(node)
             if isinstance(node,ast.Constant) and node.value is None: return 'ESCX_ValueUndefined()'
             if isinstance(node,ast.Name) and node.id=='ESCX_NULL': return 'ESCX_ValueNull()'
             if isinstance(node,ast.Name) and node.id in data_index:
