@@ -1176,6 +1176,12 @@ class CBackend(Backend):
                     compiled=try_expression_c(t.condition)
                     if compiled is not None:
                         lines.append(' if(m->instance==(void*)0){ return (int)ESCX_STATUS_CALLBACK_FAILED; }\n ctx=(%s_Context*)m->instance;\n enabled=(%s)?1:0;\n if(enabled){ *id=%dU; return (int)ESCX_STATUS_PROCESSED; }\n'%(safe,compiled,transition_id))
+                    elif t.condition.strip() == 'return':
+                        # An invalid standalone return is an evaluation error, not
+                        # a missing client-supplied condition. Treat it as false.
+                        # Queue the platform event before subsequent onentry raises.
+                        if 'error.execution' in events:
+                            lines.append(' if(ESCX_StateMachineRaiseInternal(m,(ESCX_BYTE_T)%dU,(void*)0)!=(ESCX_ProcessStatus)ESCX_STATUS_PROCESSED)return (int)ESCX_STATUS_CALLBACK_FAILED;\n'%events['error.execution'])
                     else:
                         lines.append(' if((m->instance==(void*)0)||(((%s_Context*)m->instance)->condition==(%s_ConditionCallback)0))return (int)ESCX_STATUS_CALLBACK_FAILED; enabled=((%s_Context*)m->instance)->condition(m,(ESCX_UINT16_T)%dU,((%s_Context*)m->instance)->user_context); if(enabled<0)return (int)ESCX_STATUS_CALLBACK_FAILED; if(enabled){*id=%dU;return (int)ESCX_STATUS_PROCESSED;}\n'%(safe,safe,safe,oid,safe,transition_id))
                 else:
