@@ -1273,7 +1273,14 @@ class CBackend(Backend):
                 if invoke_counts[owner_id]==0:invoke_first[owner_id]=i
                 invoke_counts[owner_id]+=1
                 out.append('static int %s_invoke_initialize_%d(ESCX_StateMachine*p,void*v,ESCX_InvokeToken t){%s_Storage*s;%s_Context*c;ESCX_ProcessStatus r;s=(%s_Storage*)v;c=&((%s_Context*)p->instance)->invoke_context_%d;c->user_context=0;c->machine=(ESCX_StateMachine*)0;c->external_function=0;c->condition=0;c->execute=0;c->log=0;r=%s_initialize(&s->invoke_machine_%d,&s->invoke_storage_%d,c);if(r!=ESCX_STATUS_PROCESSED)return(int)r;r=ESCX_StateMachineConfigureParent(&s->invoke_machine_%d,p,t);if(r!=ESCX_STATUS_PROCESSED)return(int)r;return(int)ESCX_StateMachineConfigureTimers(&s->invoke_machine_%d,p->start_timer,p->cancel_timer,p->timer_context);}\n'%(safe,i,safe,child_name,safe,safe,i,child_name,i,i,i,i))
-                out.append('static int %s_invoke_start_%d(ESCX_StateMachine*p,void*v,ESCX_InvokeToken t){%s_Storage*s;(void)p;(void)t;s=(%s_Storage*)v;return(int)ESCX_StateMachineStart(&s->invoke_machine_%d);}\n'%(safe,i,safe,safe,i))
+                if invoke.idlocation:
+                    if invoke.idlocation not in data_index: raise ValueError('ESCX_INVOKE_IDLOCATION: unknown data variable')
+                    idx=data_index[invoke.idlocation]
+                    # The generated invoke ID is stable within this bounded machine.
+                    # Assign it when the invoke actually starts, not at initialization.
+                    out.append('static int %s_invoke_start_%d(ESCX_StateMachine*p,void*v,ESCX_InvokeToken t){%s_Storage*s;%s_Context*c;ESCX_ProcessStatus r;s=(%s_Storage*)v;r=ESCX_StateMachineStart(&s->invoke_machine_%d);if(r!=(ESCX_ProcessStatus)ESCX_STATUS_PROCESSED)return(int)r;if(p->instance==(void*)0)return(int)ESCX_STATUS_CALLBACK_FAILED;c=(%s_Context*)p->instance;c->values[%dU]=%s;c->data[%dU]=ESCX_ValueToNumber(c->values[%dU]);(void)t;return(int)r;}\n'%(safe,i,safe,safe,safe,i,safe,idx,utf16_literal_value(invoke.id),idx,idx))
+                else:
+                    out.append('static int %s_invoke_start_%d(ESCX_StateMachine*p,void*v,ESCX_InvokeToken t){%s_Storage*s;(void)p;(void)t;s=(%s_Storage*)v;return(int)ESCX_StateMachineStart(&s->invoke_machine_%d);}\n'%(safe,i,safe,safe,i))
                 out.append('static int %s_invoke_cancel_%d(ESCX_StateMachine*p,void*v,ESCX_InvokeToken t){%s_Storage*s;(void)p;(void)t;s=(%s_Storage*)v;ESCX_StateMachineStop(&s->invoke_machine_%d);return(int)ESCX_STATUS_PROCESSED;}\n'%(safe,i,safe,safe,i))
                 # Resolve each parent event by its *name* in this specific child's
                 # generated IR. Numeric IDs are local to each machine, and must

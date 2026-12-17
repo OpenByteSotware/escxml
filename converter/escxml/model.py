@@ -35,6 +35,7 @@ class Invoke:
     autoforward: bool
     location: SourceLocation
     inline_xml: str = ""
+    idlocation: str = ""
 @dataclass
 class State:
     id: str

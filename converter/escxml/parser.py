@@ -297,7 +297,7 @@ class Parser:
                     self.diagnostics.append(Diagnostic("ESCX2494", "unsupported invoke source or content", iloc))
                 else:
                     invokes.append(Invoke(invoke_id, src, child.get("autoforward", "false").lower() == "true",
-                                          iloc, ET.tostring(inline_nodes[0], encoding="unicode") if (inline_ok or expr_inline_ok) else ""))
+                                          iloc, ET.tostring(inline_nodes[0], encoding="unicode") if (inline_ok or expr_inline_ok) else "", child.get("idlocation", "")))
             else:
                 self.diagnostics.append(Diagnostic("ESCX1004", "unsupported element '%s' in state" % child_local, self.location(child_local)))
             self.require_namespace(child_ns, location)
