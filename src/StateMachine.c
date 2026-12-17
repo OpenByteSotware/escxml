@@ -4372,9 +4372,14 @@ static ESCX_ProcessStatus DispatchSend(ESCX_StateMachine* m, ESCX_BYTE_T event_i
 	}
 
 	if (target == ESCX_SEND_TARGET_SELF) {
-
-	    return ESCX_StateMachineSend(m, event_id, data);
-
+	    ESCX_Event event;
+	    event.name_id = event_id;
+	    event.type = ESCX_EVENT_TYPE_EXTERNAL;
+	    event.origin_type = ESCX_EVENT_ORIGIN_SCXML;
+	    event.invoke_id = ESCX_NO_INVOKE;
+	    event.send_id = ESCX_NO_SEND_ID;
+	    event.data = data;
+	    return ESCX_StateMachineSendEvent(m, &event);
 	}
 
 	if (target == ESCX_SEND_TARGET_PARENT) {
