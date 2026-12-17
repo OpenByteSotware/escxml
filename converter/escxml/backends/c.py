@@ -332,6 +332,9 @@ class CBackend(Backend):
                                 if isinstance(operand,ast.Name) and operand.id in data_index:
                                     value='ctx->values[%dU].type'%data_index[operand.id]
                                     return '(%s==ESCX_VALUE_UNDEFINED ? %s : %s==ESCX_VALUE_NUMBER ? %s : %s==ESCX_VALUE_BOOLEAN ? %s : %s)'%(value,utf16_literal_value('undefined'),value,utf16_literal_value('number'),value,utf16_literal_value('boolean'),utf16_literal_value('string'))
+                                if isinstance(operand,ast.Attribute) and isinstance(operand.value,ast.Name) and operand.value.id=='_event' and operand.attr in ('name','type','sendid','origin','origintype','invokeid','data'):
+                                    value='%s_current_event_%s(m).type'%(safe,operand.attr)
+                                    return '(%s==ESCX_VALUE_UNDEFINED ? %s : %s==ESCX_VALUE_NUMBER ? %s : %s==ESCX_VALUE_BOOLEAN ? %s : %s)'%(value,utf16_literal_value('undefined'),value,utf16_literal_value('number'),value,utf16_literal_value('boolean'),utf16_literal_value('string'))
                                 return utf16_literal_value('string')
                             if isinstance(n,ast.Call) and isinstance(n.func,ast.Attribute) and isinstance(n.func.value,ast.Name) and n.func.value.id in array_literals and n.func.attr in ('push','pop','shift','unshift','indexOf','lastIndexOf','includes'): return 'ESCX_ValueNumber(%s)'%emit(n)
                             if isinstance(n,ast.Subscript) and isinstance(n.value,ast.Name) and n.value.id in array_literals:
