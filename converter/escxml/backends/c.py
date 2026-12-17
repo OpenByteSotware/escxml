@@ -978,7 +978,12 @@ class CBackend(Backend):
                         or item not in data_index):
                         # A non-array foreach raises error.execution when run;
                         # it must not abort static C generation.
-                        lines.append(indent+'return (int)ESCX_STATUS_CALLBACK_FAILED;\n')
+                        # The failed foreach itself raises error.execution and abandons
+                        # subsequent executable siblings, without failing startup.
+                        if 'error.execution' in events:
+                            lines.append(indent+'r=(int)ESCX_StateMachineRaiseInternal(m,(ESCX_BYTE_T)%dU,(void*)0); if(r!=(int)ESCX_STATUS_PROCESSED)return r; return (int)ESCX_STATUS_PROCESSED;\n'%events['error.execution'])
+                        else:
+                            lines.append(indent+'return (int)ESCX_STATUS_CALLBACK_FAILED;\n')
                         continue
                     if len({array_name,item,index or '__none__'}) != 3:
                         raise ValueError('ESCX_FOREACH: distinct bindings required')
