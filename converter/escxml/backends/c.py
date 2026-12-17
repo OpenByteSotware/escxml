@@ -1077,6 +1077,17 @@ class CBackend(Backend):
                             lines.append(indent+'ctx->send_content_value=ESCX_ValueObjectView(&ctx->send_param_entry,1U);\n')
                             lines.append(indent+'{ ESCX_SendRequest request_copy=%s; request_copy.event_data=&ctx->send_content_value;\n'%request)
                             lines.append(indent+'r=(int)ESCX_StateMachineSendRequest(m,&request_copy); } if(r!=(int)ESCX_STATUS_PROCESSED)return r;\n')
+                        elif content and content[0].text and ecma:
+                            # Literal <content> text is a String payload, not an absent event body.
+                            if len(content)!=1 or content[0].attributes or content[0].children:
+                                raise ValueError('ESCX_SEND_CONTENT: unsupported literal content structure')
+                            literal=content[0].text
+                            if len(literal.encode('utf-16-le'))//2 >= 512:
+                                raise ValueError('ESCX_SEND_CONTENT: literal exceeds fixed payload capacity')
+                            lines.append(indent+'if(m->instance==(void*)0)return (int)ESCX_STATUS_CALLBACK_FAILED; ctx=(%s_Context*)m->instance;\n'%safe)
+                            lines.append(indent+'ctx->send_content_value=ESCX_ValueStringCopyUtf8(ctx->send_content_string,512U,%s);\n'%c_utf8_literal(literal))
+                            lines.append(indent+'{ ESCX_SendRequest request_copy=%s; request_copy.event_data=&ctx->send_content_value;\n'%request)
+                            lines.append(indent+'r=(int)ESCX_StateMachineSendRequest(m,&request_copy); } if(r!=(int)ESCX_STATUS_PROCESSED)return r;\n')
                         elif content and content[0].attributes.get('expr') and ecma:
                             expr=content[0].attributes['expr']
                             lines.append(indent+'if(m->instance==(void*)0)return (int)ESCX_STATUS_CALLBACK_FAILED; ctx=(%s_Context*)m->instance;\n'%safe)
