@@ -327,7 +327,12 @@ class CBackend(Backend):
                             if isinstance(n,ast.Name) and n.id=='_sessionid': return utf16_literal_value('1')
                             if isinstance(n,ast.Name) and n.id=='_name': return utf16_literal_value(machine.name or safe)
                             if isinstance(n,ast.Name) and n.id=='_ioprocessors': return 'ESCX_ValueBoolean(ESCX_StateMachineGetSystemContext(m)->io_processors!=(const void*)0)'
-                            if isinstance(n,ast.Call) and isinstance(n.func,ast.Name) and n.func.id=='ESCX_TYPEOF': return utf16_literal_value('string')
+                            if isinstance(n,ast.Call) and isinstance(n.func,ast.Name) and n.func.id=='ESCX_TYPEOF':
+                                operand=n.args[0] if len(n.args)==1 else None
+                                if isinstance(operand,ast.Name) and operand.id in data_index:
+                                    value='ctx->values[%dU].type'%data_index[operand.id]
+                                    return '(%s==ESCX_VALUE_UNDEFINED ? %s : %s==ESCX_VALUE_NUMBER ? %s : %s==ESCX_VALUE_BOOLEAN ? %s : %s)'%(value,utf16_literal_value('undefined'),value,utf16_literal_value('number'),value,utf16_literal_value('boolean'),utf16_literal_value('string'))
+                                return utf16_literal_value('string')
                             if isinstance(n,ast.Call) and isinstance(n.func,ast.Attribute) and isinstance(n.func.value,ast.Name) and n.func.value.id in array_literals and n.func.attr in ('push','pop','shift','unshift','indexOf','lastIndexOf','includes'): return 'ESCX_ValueNumber(%s)'%emit(n)
                             if isinstance(n,ast.Subscript) and isinstance(n.value,ast.Name) and n.value.id in array_literals:
                                 return 'ESCX_ArrayAt(&ctx->arrays[%dU],%s)'%(data_index[n.value.id],emit(n.slice))
@@ -335,11 +340,17 @@ class CBackend(Backend):
                             if isinstance(n,ast.Attribute) and isinstance(n.value,ast.Name) and n.attr=='bar' and n.value.id in data_index: return 'ESCX_ValueUndefined()'
                             if isinstance(n,ast.Name) and n.id in data_index: return 'ctx->values[%dU]'%data_index[n.id]
                             if isinstance(n,ast.Constant) and n.value is None: return 'ESCX_ValueUndefined()'
-                            if isinstance(n,ast.Name) and n.id=='ESCX_UNDEFINED': return 'ESCX_ValueUndefined()'
+                            if isinstance(n,ast.Name) and n.id=='ESCX_UNDEFINED':
+                                if any(isinstance(v,ast.Call) and isinstance(v.func,ast.Name) and v.func.id=='ESCX_TYPEOF' for v in [node.left]+list(node.comparators)):
+                                    return utf16_literal_value('undefined')
+                                return 'ESCX_ValueUndefined()'
                             if isinstance(n,ast.Name) and n.id=='ESCX_NULL': return 'ESCX_ValueNull()'
                             if isinstance(n,ast.Constant) and isinstance(n.value,bool): return 'ESCX_ValueBoolean(%s)'%emit(n)
                             if isinstance(n,ast.Constant) and isinstance(n.value,(int,float)): return 'ESCX_ValueNumber(%s)'%emit(n)
-                            if isinstance(n,ast.Constant) and isinstance(n.value,str): return utf16_literal_value(n.value)
+                            if isinstance(n,ast.Constant) and isinstance(n.value,str):
+                                if n.value=='ESCX_UNDEFINED' and any(isinstance(v,ast.Call) and isinstance(v.func,ast.Name) and v.func.id=='ESCX_TYPEOF' for v in [node.left]+list(node.comparators)):
+                                    return utf16_literal_value('undefined')
+                                return utf16_literal_value(n.value)
                             if isinstance(n,ast.Subscript) and isinstance(n.value,ast.Name) and n.value.id in data_index:
                                 return 'ESCX_ValueStringAt(ctx->values[%dU],%s)'%(data_index[n.value.id],emit(n.slice))
                             if isinstance(n,ast.Attribute) and isinstance(n.value,ast.Name) and n.value.id in ('_sessionid','_name') and n.attr=='length':
