@@ -1457,7 +1457,25 @@ class CBackend(Backend):
                 for child_event_name,child_event_id in child_by_name.items():
                     child_to_parent[child_event_id]=events.get(child_event_name,255)
                 out.append(c_array('ESCX_BYTE_T',safe+'_invoke_parent_event_map_%d'%i,[str(x)+'U' for x in child_to_parent]))
-                rows.append('{%dU,(ESCX_BYTE_T)%dU,%s,(void*)0,%s_invoke_start_%d,%s_invoke_cancel_%d,0,0,0,0,%s_invoke_initialize_%d,%s_invoke_forward_%d,%s_invoke_parent_event_map_%d,(ESCX_BYTE_T)%dU}'%(owner_id,events['done.invoke.'+invoke.id],'ESCX_TRUE' if invoke.autoforward else 'ESCX_FALSE',safe,i,safe,i,safe,i,safe,i,safe,i,len(child_to_parent)))
+                finalize_callback='0'
+                if invoke.finalize:
+                    assignments=[]
+                    for location,expr in invoke.finalize:
+                        if location not in data_index:
+                            raise ValueError('ESCX_FINALIZE: unknown parent variable '+str(location))
+                        match=re.fullmatch(r'_event\.data\.([A-Za-z_$][A-Za-z0-9_$]*)',expr or '')
+                        if not match:
+                            raise ValueError('ESCX_FINALIZE: unsupported expression '+str(expr))
+                        key=match.group(1)
+                        key_units=[ord(ch) for ch in key]
+                        key_symbol='%s_finalize_key_%d_%d'%(safe,i,len(assignments))
+                        out.append(c_array('ESCX_UINT16_T',key_symbol,[str(ch)+'U' for ch in key_units]))
+                        dest=data_index[location]
+                        assignments.append('c->values[%dU]=ESCX_ValueAssign(c->string_data[%dU],ESCX_VALUE_STRING_CAPACITY,ESCX_ValueObjectGet(*(const ESCX_Value*)e->data,%s,%dU));c->data[%dU]=ESCX_ValueToNumber(c->values[%dU]);'%(dest,dest,key_symbol,len(key_units),dest,dest))
+                    callback='%s_invoke_finalize_%d'%(safe,i)
+                    out.append('static int %s(ESCX_StateMachine*p,void*v,const ESCX_Event*e){%s_Context*c;(void)v;if((p==(ESCX_StateMachine*)0)||(p->instance==(void*)0)||(e==(const ESCX_Event*)0)||(e->data==(const ESCX_Value*)0))return(int)ESCX_STATUS_CALLBACK_FAILED;c=(%s_Context*)p->instance;%sreturn(int)ESCX_STATUS_PROCESSED;}\n'%(callback,safe,safe,''.join(assignments)))
+                    finalize_callback=callback
+                rows.append('{%dU,(ESCX_BYTE_T)%dU,%s,(void*)0,%s_invoke_start_%d,%s_invoke_cancel_%d,0,0,0,%s,%s_invoke_initialize_%d,%s_invoke_forward_%d,%s_invoke_parent_event_map_%d,(ESCX_BYTE_T)%dU}'%(owner_id,events['done.invoke.'+invoke.id],'ESCX_TRUE' if invoke.autoforward else 'ESCX_FALSE',safe,i,safe,i,finalize_callback,safe,i,safe,i,safe,i,len(child_to_parent)))
             out.append(c_array('ESCX_UINT16_T',safe+'_invoke_first',[str(x) for x in invoke_first]));out.append(c_array('ESCX_BYTE_T',safe+'_invoke_count',[str(x) for x in invoke_counts]));out.append('static const ESCX_InvokeMap %s_invoke_map={%s_invoke_first,%s_invoke_count,%dU,%dU};\n'%(safe,safe,safe,state_count,len(child_specs)));out.append('static ESCX_InvokeDescriptor %s_invokes[%d]={%s};\n'%(safe,len(rows),','.join(rows)))
         definition='const ESCX_StateMachineDefinition %s_definition = { %s_states, %s_children, %s_transitions, %s_plans, %s_plan_states, %s_selectors, %s_state_base, %s_slot_owner, %s_slot_selector, %dU,%dU,%dU,%dU,%dU,%dU,%dU,%dU,%dU,%s };\n'%(safe,safe,safe,safe,safe,safe,safe,safe,safe,safe,state_count,len(children),len(trans),len(plan_desc),len(plan_states),max(1,len(selector_groups)),slot_count,initial,event_count,('%dU'%(root_initial_plan+1) if root_initial_plan is not None else '0U'))
         out.append(definition)
