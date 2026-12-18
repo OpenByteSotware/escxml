@@ -430,6 +430,10 @@ class CBackend(Backend):
                     return expression_c(ast.unparse(n))
                 if any(event_accessor(n) for n in ast.walk(node)):
                     return condition_node(node)
+            if ecma and isinstance(node,ast.Name) and node.id in array_literals and machine.binding!='late':
+                # An initialized ECMAScript Array is truthy, even when empty.
+                # Its fixed ESCX_Array storage is distinct from the scalar tag.
+                return 'ESCX_TRUE'
             if ecma and isinstance(node,ast.Name) and node.id in data_index:
                 return 'ESCX_ValueToBoolean(ctx->values[%dU])'%data_index[node.id]
             if ecma and isinstance(node,ast.Subscript) and isinstance(node.value,ast.Name) and node.value.id in data_index:
