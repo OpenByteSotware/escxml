@@ -1,12 +1,10 @@
 #include "StateMachine.h"
 #ifdef ESCX_HISTORY_PLAN_TRACE
-#include <stdio.h>
 #define ESCX_HPLAN(tag,a,b,c) fprintf(stderr,"ESCX579 %s %u %u %u\n",tag,(unsigned)(a),(unsigned)(b),(unsigned)(c))
 #else
 #define ESCX_HPLAN(tag,a,b,c) ((void)0)
 #endif
 #ifdef ESCX_HISTORY_TRACE
-#include <stdio.h>
 #define ESCX_HISTORY_DIAG(tag, a, b) fprintf(stderr, "ESCX history %s state=%u value=%u\n", tag, (unsigned int)(a), (unsigned int)(b))
 #else
 #define ESCX_HISTORY_DIAG(tag, a, b) ((void)0)
@@ -4396,11 +4394,20 @@ static ESCX_ProcessStatus DispatchSend(ESCX_StateMachine* m, ESCX_BYTE_T event_i
 		}
 
 		ReadInvokeDescriptor(m, target_id, &d);
- if (d.forward == (ESCX_InvokeForwardFunction)0) {
-     return ReportErrorInternal(m, ESCX_ERROR_COMMUNICATION, ESCX_STATUS_INVALID_TARGET);
- }
-
-		status = d.forward(m, d.child_storage, event_id, data);
+ if (d.forward_event != (ESCX_InvokeForwardEventFunction)0) {
+            ESCX_Event forwarded;
+            forwarded.name_id = event_id;
+            forwarded.type = ESCX_EVENT_TYPE_EXTERNAL;
+            forwarded.origin_type = ESCX_EVENT_ORIGIN_SCXML;
+            forwarded.invoke_id = ESCX_NO_INVOKE;
+            forwarded.send_id = send_id;
+            forwarded.data = data;
+            status = d.forward_event(m, d.child_storage, &forwarded);
+        } else if (d.forward != (ESCX_InvokeForwardFunction)0) {
+            status = d.forward(m, d.child_storage, event_id, data);
+        } else {
+            return ReportErrorInternal(m, ESCX_ERROR_COMMUNICATION, ESCX_STATUS_INVALID_TARGET);
+        }
  if (status != (int)ESCX_STATUS_PROCESSED) {
      return ReportErrorInternal(m, ESCX_ERROR_COMMUNICATION, (ESCX_ProcessStatus)status);
  }
