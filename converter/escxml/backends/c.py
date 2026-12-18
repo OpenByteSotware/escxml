@@ -1345,6 +1345,11 @@ class CBackend(Backend):
                     compiled=try_expression_c(t.condition)
                     if compiled is not None:
                         lines.append(' if(m->instance==(void*)0){ return (int)ESCX_STATUS_CALLBACK_FAILED; }\n ctx=(%s_Context*)m->instance;\n enabled=(%s)?1:0;\n if(enabled){ *id=%dU; return (int)ESCX_STATUS_PROCESSED; }\n'%(safe,compiled,transition_id))
+                    elif re.fullmatch(r'[A-Za-z_$][A-Za-z0-9_$]*',t.condition.strip()) and t.condition.strip() not in data_index:
+                        # An undeclared child binding remains unbound, including
+                        # names passed by invoke namelist but absent from child data.
+                        # Do not require a host callback for this simple guard.
+                        lines.append(' /* unbound datamodel name: condition disabled */\n')
                     elif t.condition.strip() == 'return':
                         # An invalid standalone return is an evaluation error, not
                         # a missing client-supplied condition. Treat it as false.

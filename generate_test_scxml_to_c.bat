@@ -702,6 +702,10 @@ python converter\escxmlc.py conformance\w3c\mandatory\Auto\test147.scxml --backe
 
 python converter\escxmlc.py conformance\w3c\mandatory\Auto\test144.scxml --backend c --output generated --name w3c_test144_pass --explicit-final pass
 
+python converter\escxmlc.py converter\tests\fixtures\invoke_unbound_pass_fail.scxml --backend c --output generated --name invoke_unbounded_pass --explicit-final pass
+
+
+
 
 REM python converter\escxmlc.py  --backend c --output generated --name w3c_test_pass --explicit-final pass
 
