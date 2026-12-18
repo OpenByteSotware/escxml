@@ -37,6 +37,7 @@ class Invoke:
     inline_xml: str = ""
     idlocation: str = ""
     namelist: str = ""
+    params: list = field(default_factory=list)
 @dataclass
 class State:
     id: str

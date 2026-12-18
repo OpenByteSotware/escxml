@@ -87,6 +87,10 @@ class CBackend(Backend):
                         child_folder=child_path.stem
                     self.emit(child,output,ValueOptions(child_name,invoke_stack))
                     child_specs.append((owner,invoke,child_name,child_folder,child_path))
+        child_param_indices={}
+        for _owner,_invoke,_name,_folder,_path in child_specs:
+            child_model=parse_text(_invoke.inline_xml,str(_path)) if _invoke.inline_xml else parse_file(_path)
+            child_param_indices[_name]={item.id:index for index,item in enumerate(child_model.data)}
         source_stem=Path(machine.source).stem if machine.source else "machine"
         safe=ident(getattr(options,"name",None) or machine.name or source_stem or "machine")
         folder=ident(source_stem or safe)
@@ -1395,6 +1399,24 @@ class CBackend(Backend):
                 if invoke_counts[owner_id]==0:invoke_first[owner_id]=i
                 invoke_counts[owner_id]+=1
                 out.append('static int %s_invoke_initialize_%d(ESCX_StateMachine*p,void*v,ESCX_InvokeToken t){%s_Storage*s;%s_Context*c;ESCX_ProcessStatus r;s=(%s_Storage*)v;c=&((%s_Context*)p->instance)->invoke_context_%d;c->user_context=0;c->machine=(ESCX_StateMachine*)0;c->external_function=0;c->condition=0;c->execute=0;c->log=0;r=%s_initialize(&s->invoke_machine_%d,&s->invoke_storage_%d,c);if(r!=ESCX_STATUS_PROCESSED)return(int)r;r=ESCX_StateMachineConfigureParent(&s->invoke_machine_%d,p,t);if(r!=ESCX_STATUS_PROCESSED)return(int)r;return(int)ESCX_StateMachineConfigureTimers(&s->invoke_machine_%d,p->start_timer,p->cancel_timer,p->timer_context);}\n'%(safe,i,safe,child_name,safe,safe,i,child_name,i,i,i,i))
+                param_assignments=[]
+                for param_name,param_expr,param_location in invoke.params:
+                    if param_name not in child_param_indices[child_name]:
+                        raise ValueError('ESCX_INVOKE_PARAM: unknown child variable '+param_name)
+                    child_idx=child_param_indices[child_name][param_name]
+                    if param_expr is not None:
+                        param_value=value_constructor(param_expr)
+                    elif param_location in data_index:
+                        param_value='((%s_Context*)p->instance)->values[%dU]'%(safe,data_index[param_location])
+                    else:
+                        raise ValueError('ESCX_INVOKE_PARAM: unknown parent location '+str(param_location))
+                    param_assignments.append('c->values[%dU]=%s;c->data[%dU]=ESCX_ValueToNumber(c->values[%dU]);'%(child_idx,param_value,child_idx,child_idx))
+                if param_assignments:
+                    # Insert immediately before ConfigureTimers, after child initialization.
+                    generated=out.pop()
+                    marker='return(int)ESCX_StateMachineConfigureTimers'
+                    generated=generated.replace(marker,''.join(param_assignments)+marker)
+                    out.append(generated)
                 if invoke.idlocation:
                     if invoke.idlocation not in data_index: raise ValueError('ESCX_INVOKE_IDLOCATION: unknown data variable')
                     idx=data_index[invoke.idlocation]
