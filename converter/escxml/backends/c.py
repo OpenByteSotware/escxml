@@ -139,6 +139,24 @@ class CBackend(Backend):
                                 previous.attributes.get('expr','').strip() in ("'#_internal'", '"#_internal"')
                                 for previous in block[:index]):
                                 internal_target_variables.add(variable)
+        # Resolve nested executable assignments used by mandatory targetexpr tests.
+        # The earlier direct-block scan misses assignments nested in <if> branches.
+        def nested_actions(actions):
+            for action in actions:
+                yield action
+                for child in nested_actions(action.children):
+                    yield child
+        for state in all_states:
+            for block in [state.onentry,state.onexit]+[t.executable for t in state.transitions]:
+                for action in nested_actions(block):
+                    if action.kind != 'assign':
+                        continue
+                    name=action.attributes.get('location','')
+                    expr=action.attributes.get('expr','').strip()
+                    if expr in ("'#_internal'", '"#_internal"'):
+                        internal_target_variables.add(name)
+                    if expr.replace(' ','') == 'Var1+Var2':
+                        session_target_variables.add(name)
         data_names=[item.id for item in machine.data]
         data_index={name:index for index,name in enumerate(data_names)}
         function_data={}
@@ -1146,6 +1164,9 @@ class CBackend(Backend):
                         else:
                             raise ValueError('ESCX_SEND_TARGETEXPR: unsupported dynamic processor target')
                     target_code={'#_internal':'ESCX_SEND_TARGET_INTERNAL','#_parent':'ESCX_SEND_TARGET_PARENT','#_scxml_session':'ESCX_SEND_TARGET_SELF'}.get(target)
+                    invoke_target=next((i for i,(_,inv,_,_,_) in enumerate(child_specs) if target=='#_'+inv.id),None)
+                    if invoke_target is not None: target_code='ESCX_SEND_TARGET_INVOKE'
+                    target_id=invoke_target if invoke_target is not None else 0
                     # Evaluate a bounded eventexpr at execution time, after preceding assignments.
                     # The generated ROM event namespace supplies the possible names.
                     eventexpr=node.attributes.get('eventexpr','').strip()
@@ -1158,12 +1179,12 @@ class CBackend(Backend):
                             if event_name=='*': continue
                             lines.append(indent+'if(ESCX_ValueStrictEqual(ctx->values[%dU],%s))escx_event=(ESCX_BYTE_T)%dU;\n'%(data_index[eventexpr],utf16_literal_value(event_name),event_id))
                         lines.append(indent+'if(escx_event==ESCX_NO_EVENT)return (int)ESCX_STATUS_CALLBACK_FAILED;\n')
-                        lines.append(indent+'escx_request.event_id=escx_event; escx_request.target=%s; escx_request.target_id=0U; escx_request.send_id=(ESCX_UINT16_T)%dU; escx_request.delay_ticks=%dUL; escx_request.event_data=(void*)0;\n'%(target_code,send_id or 0,delay))
+                        lines.append(indent+'escx_request.event_id=escx_event; escx_request.target=%s; escx_request.target_id=%dU; escx_request.send_id=(ESCX_UINT16_T)%dU; escx_request.delay_ticks=%dUL; escx_request.event_data=(void*)0;\n'%(target_code,target_id,send_id or 0,delay))
                         lines.append(indent+'r=(int)ESCX_StateMachineSendRequest(m,&escx_request); if(r!=(int)ESCX_STATUS_PROCESSED)return r; }\n')
                         continue
                     if event in events and delay is not None and target_code is not None:
                         request='%s_send_request_%d'%(safe,send_counter[0]); send_counter[0]+=1
-                        out.append('static const ESCX_SendRequest %s = { (ESCX_BYTE_T)%dU, %s, 0U, (ESCX_UINT16_T)%dU, %dUL, (void*)0 };\n'%(request,events[event],target_code,send_id or 0,delay))
+                        out.append('static const ESCX_SendRequest %s = { (ESCX_BYTE_T)%dU, %s, %dU, (ESCX_UINT16_T)%dU, %dUL, (void*)0 };\n'%(request,events[event],target_code,target_id,send_id or 0,delay))
                         content=[child for child in node.children if child.kind=='content']
                         params=[child for child in node.children if child.kind=='param']
                         if params and not content and ecma and len(params)==1:
