@@ -410,6 +410,15 @@ class CBackend(Backend):
                 raise ValueError('unsupported expression')
             return emit(expression.tree)
         def condition_expression_c(text):
+            # Every SCXML event descriptor exposes these seven properties,
+            # even when optional property values are Undefined.
+            membership=re.fullmatch(r"\s*(['\"])(name|type|sendid|origin|origintype|invokeid|data)\1\s+in\s+_event\s*",text)
+            if membership:
+                return '(ESCX_StateMachineGetCurrentEvent(m)!=(const ESCX_Event*)0 && ESCX_StateMachineGetCurrentEvent(m)->name_id!=ESCX_NO_EVENT)'
+            if ' in _event' in text and '&&' in text:
+                terms=text.split('&&')
+                if all(re.fullmatch(r"\s*(['\"])(name|type|sendid|origin|origintype|invokeid|data)\1\s+in\s+_event\s*",term) for term in terms):
+                    return '(ESCX_StateMachineGetCurrentEvent(m)!=(const ESCX_Event*)0 && ESCX_StateMachineGetCurrentEvent(m)->name_id!=ESCX_NO_EVENT)'
             expression=parse_expression(text)
             node=expression.tree
             # Keep event payload values tagged through condition truthiness and
