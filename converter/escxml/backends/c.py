@@ -1401,6 +1401,16 @@ class CBackend(Backend):
                 invoke_counts[owner_id]+=1
                 out.append('static int %s_invoke_initialize_%d(ESCX_StateMachine*p,void*v,ESCX_InvokeToken t){%s_Storage*s;%s_Context*c;ESCX_ProcessStatus r;s=(%s_Storage*)v;c=&((%s_Context*)p->instance)->invoke_context_%d;c->user_context=0;c->machine=(ESCX_StateMachine*)0;c->external_function=0;c->condition=0;c->execute=0;c->log=0;r=%s_initialize(&s->invoke_machine_%d,&s->invoke_storage_%d,c);if(r!=ESCX_STATUS_PROCESSED)return(int)r;r=ESCX_StateMachineConfigureParent(&s->invoke_machine_%d,p,t);if(r!=ESCX_STATUS_PROCESSED)return(int)r;return(int)ESCX_StateMachineConfigureTimers(&s->invoke_machine_%d,p->start_timer,p->cancel_timer,p->timer_context);}\n'%(safe,i,safe,child_name,safe,safe,i,child_name,i,i,i,i))
                 param_assignments=[]
+                # SCXML invoke namelist copies parent values into matching child data.
+                # A missing child binding is ignored; the child cannot receive it.
+                for name in invoke.namelist.split():
+                    if name not in data_index:
+                        raise ValueError('ESCX_INVOKE_NAMELIST: unknown parent variable '+name)
+                    if name not in child_param_indices[child_name]:
+                        continue
+                    child_idx=child_param_indices[child_name][name]
+                    parent_idx=data_index[name]
+                    param_assignments.append('c->values[%dU]=ESCX_ValueAssign(c->string_data[%dU],ESCX_VALUE_STRING_CAPACITY,((%s_Context*)p->instance)->values[%dU]);c->data[%dU]=ESCX_ValueToNumber(c->values[%dU]);'%(child_idx,child_idx,safe,parent_idx,child_idx,child_idx))
                 for param_name,param_expr,param_location in invoke.params:
                     if param_name not in child_param_indices[child_name]:
                         raise ValueError('ESCX_INVOKE_PARAM: unknown child variable '+param_name)
