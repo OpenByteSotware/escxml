@@ -664,8 +664,8 @@ class CBackend(Backend):
                 elif node.kind=='state' and node.states:
                     children=[child for child in node.states if child.id in selected]
                     if not children:
-                        target=node.initial[0] if node.initial else next(child.id for child in node.states if child.kind!='history')
-                        add_path(target)
+                        targets=node.initial if node.initial else [next(child.id for child in node.states if child.kind!='history')]
+                        for target in targets:add_path(target)
                         children=[child for child in node.states if child.id in selected]
                     for child in children:close(child)
             for top in machine.states:
@@ -683,6 +683,22 @@ class CBackend(Backend):
         transition_plan_ids=[]
         for t in trans:
             exit_states=[i+1 for i in t.exit_indices]; entry_states=[i+1 for i in t.entry_indices]
+            # A transition entering a compound target must honor that target's
+            # explicit multi-target initial configuration, not its first child.
+            # Keep the existing path/other targets and replace only the
+            # descendants of the affected compound target.
+            for target_index in t.target_indices:
+                target_node=flat[target_index]
+                if target_node.kind=='state' and len(target_node.initial)>1:
+                    def below(candidate, ancestor):
+                        current=by_id[candidate]
+                        while current.parent is not None:
+                            if current.parent==ancestor:return True
+                            current=by_id[current.parent]
+                        return False
+                    entry_states=[state for state in entry_states if not below(flat[state-1].id,target_node.id)]
+                    entry_states.extend(initial_configuration([target_node.id]))
+                    entry_states=sorted(set(entry_states),key=lambda state:(flat[state-1].depth,flat[state-1].order))
             ex=len(plans); plans.append(exit_states); en=len(plans); plans.append(entry_states); transition_plan_ids.append((ex,en))
         if len(plans) > 65535 or any(len(plan) > 255 for plan in plans):
             raise ValueError("ESCX1195: generated plan count or plan length exceeds runtime representation")
