@@ -699,6 +699,15 @@ class CBackend(Backend):
                     entry_states=[state for state in entry_states if not below(flat[state-1].id,target_node.id)]
                     entry_states.extend(initial_configuration([target_node.id]))
                     entry_states=sorted(set(entry_states),key=lambda state:(flat[state-1].depth,flat[state-1].order))
+            # An external transition entering a parallel ancestor must enter
+            # every region, even if its explicit target names only one region.
+            for state_id in list(entry_states):
+                node=flat[state_id-1]
+                if node.kind=='parallel':
+                    for child in node.states:
+                        if child.kind!='history' and not any(flat[x-1].id==child.id for x in entry_states):
+                            entry_states.extend(initial_configuration([child.id],node.id))
+            entry_states=sorted(set(entry_states),key=lambda x:(flat[x-1].depth,flat[x-1].order))
             ex=len(plans); plans.append(exit_states); en=len(plans); plans.append(entry_states); transition_plan_ids.append((ex,en))
         if len(plans) > 65535 or any(len(plan) > 255 for plan in plans):
             raise ValueError("ESCX1195: generated plan count or plan length exceeds runtime representation")
