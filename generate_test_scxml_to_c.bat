@@ -704,6 +704,7 @@ python converter\escxmlc.py conformance\w3c\mandatory\Auto\test144.scxml --backe
 
 python converter\escxmlc.py converter\tests\fixtures\invoke_unbound_pass_fail.scxml --backend c --output generated --name invoke_unbounded_pass --explicit-final pass
 
+python converter\escxmlc.py converter\tests\fixtures\invalid_assignment_event_type_pass_fail.scxml --backend c --output generated --name invalid_assignment_event_type_pass --explicit-final pass
 
 
 

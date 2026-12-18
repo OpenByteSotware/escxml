@@ -609,6 +609,11 @@ class CBackend(Backend):
         for owner,invoke,child_name,child_folder,child_path in child_specs:
             done_name='done.invoke.'+invoke.id
             if done_name not in event_names:event_names.append(done_name)
+        # Invalid assignment locations generate a platform execution error.
+        if any(action.kind=='assign' and action.attributes.get('location','').strip() not in data_index
+               for state in flat for block in ([state.onentry,state.onexit]+[t.executable for t in state.transitions])
+               for action in nested_actions(block)):
+            if 'error.execution' not in event_names: event_names.append('error.execution')
         completion_event_names={}
         def can_complete(state):
             if state.kind=='final': return True
@@ -1333,6 +1338,9 @@ class CBackend(Backend):
                 else:
                     expression=(utf16_literal_value(parse_expression(attrs['expr']).tree.value) if isinstance(parse_expression(attrs['expr']).tree,ast.Constant) and isinstance(parse_expression(attrs['expr']).tree.value,str) else 'ESCX_ValueNumber(%s)'%expression_c(attrs['expr'])) if attrs.get('expr') else 'ESCX_ValueUndefined()'
                 builtin_lines.append(' case %dU: { ESCX_Value escx_log_value=%s; ESCX_LogEmit(ctx->log,%s,escx_log_value,ctx->user_context); return (int)ESCX_STATUS_PROCESSED; }\n'%(oid,expression,json.dumps(label)))
+                continue
+            if kind=='assign' and attrs.get('location','').strip() not in data_index:
+                builtin_lines.append(' case %dU: (void)ESCX_StateMachineReportError(m,ESCX_ERROR_EXECUTION,ESCX_STATUS_INVALID_ARGUMENT); return (int)ESCX_STATUS_PROCESSED;\n'%oid)
                 continue
             if kind=='assign' and attrs.get('location') in data_index and attrs.get('expr'):
                 expr_node=parse_expression(attrs['expr']).tree
