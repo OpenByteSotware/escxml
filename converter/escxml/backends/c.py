@@ -1063,6 +1063,14 @@ class CBackend(Backend):
                     lines.append(indent+'} }\n')
                 elif node.kind == 'if': lines.extend(emit_if(node,indent))
                 elif node.kind == 'send':
+                    # An invalid namelist expression aborts this send without dispatch.
+                    # The SCXML processor may queue error.execution, but must not
+                    # deliver the event whose arguments failed to evaluate.
+                    namelist=node.attributes.get('namelist','').strip()
+                    if namelist and (not all(re.fullmatch(r'[A-Za-z_$][A-Za-z0-9_$]*', part) and part in data_index for part in namelist.split())):
+                        if 'error.execution' in events:
+                            lines.append(indent+'r=(int)ESCX_StateMachineRaiseInternal(m,(ESCX_BYTE_T)%dU,(void*)0); if(r!=(int)ESCX_STATUS_PROCESSED)return r;\n'%events['error.execution'])
+                        continue
                     # Unsupported event processors are executable errors, not SCXML sends.
                     send_type=node.attributes.get('type','').strip()
                     if send_type and send_type not in ('http://www.w3.org/TR/scxml/#SCXMLEventProcessor', 'http://www.w3.org/TR/scxml'):
