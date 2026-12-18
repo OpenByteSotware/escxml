@@ -1246,6 +1246,10 @@ class CBackend(Backend):
                         continue
                     if send_id not in (None,0):
                         lines.append(indent+'r=(int)ESCX_StateMachineCancelSend(m,(ESCX_UINT16_T)%dU); if((r!=(int)ESCX_STATUS_PROCESSED)&&(r!=(int)ESCX_STATUS_SEND_NOT_FOUND))return r;\n'%send_id)
+                    elif node.attributes.get('sendid', '').strip() and not sendidexpr:
+                        # An unknown literal send ID belongs to no send in this session.
+                        # SCXML cancel must not reach the external executable callback.
+                        pass
                     else: lines.append(callback_line(node,indent))
                 elif node.kind not in ('elseif','else'): lines.append(callback_line(node,indent))
             return lines
