@@ -270,7 +270,7 @@ extern "C" {
 		ESCX_SystemContext system_context;
 		ESCX_IOProcessorSendFunction io_processor_send; void* io_processor_context;
 		const ESCX_BYTE_T* event_parent; ESCX_BYTE_T event_parent_count; ESCX_BYTE_T wildcard_event; ESCX_BYTE_T error_execution_event; ESCX_BYTE_T error_communication_event;
-		ESCX_BYTE_T last_error; ESCX_ProcessStatus last_error_status; void* final_data; ESCX_MacrostepResult last_macrostep_result; ESCX_ErrorEventData error_event_data; ESCX_ErrorEventData pending_error_event_data; ESCX_BOOL_T reporting_error; ESCX_BOOL_T pending_error_delivery; ESCX_BYTE_T final_state; ESCX_BOOL_T running; ESCX_BOOL_T processing; ESCX_BOOL_T finished; ESCX_BOOL_T finish_pending;
+		ESCX_BYTE_T last_error; ESCX_ProcessStatus last_error_status; void* final_data; ESCX_MacrostepResult last_macrostep_result; ESCX_ErrorEventData error_event_data; ESCX_ErrorEventData pending_error_event_data; ESCX_UINT16_T error_send_id; ESCX_UINT16_T pending_error_send_id; ESCX_BOOL_T reporting_error; ESCX_BOOL_T pending_error_delivery; ESCX_BYTE_T final_state; ESCX_BOOL_T running; ESCX_BOOL_T processing; ESCX_BOOL_T finished; ESCX_BOOL_T finish_pending;
 		ESCX_HistoryStorage* history; const ESCX_HistoryMap* history_map;
 		ESCX_BYTE_T data_binding; ESCX_BYTE_T* data_initialized_bits; ESCX_BYTE_T data_initialized_byte_count;
 		const ESCX_InvokeDescriptor* invokes; ESCX_InvokeInstance* invoke_instances; ESCX_BYTE_T invoke_count; const ESCX_InvokeMap* invoke_map; const ESCX_ExitOrder* exit_order;
@@ -337,6 +337,7 @@ extern "C" {
 	ESCX_ProcessStatus ESCX_StateMachineGetLastErrorStatus(const ESCX_StateMachine*);
 	const ESCX_ErrorEventData* ESCX_StateMachineGetLastErrorData(const ESCX_StateMachine*);
 	void ESCX_StateMachineClearError(ESCX_StateMachine*);
+	ESCX_ProcessStatus ESCX_StateMachineReportSendError(ESCX_StateMachine*, ESCX_ErrorCode, ESCX_ProcessStatus, ESCX_UINT16_T);
 	ESCX_ProcessStatus ESCX_StateMachineReportError(ESCX_StateMachine*, ESCX_ErrorCode, ESCX_ProcessStatus);
 
 #define ESCX_SEND_TARGET_SCXML_CURRENT {ESCX_IO_PROCESSOR_SCXML,ESCX_IO_TARGET_CURRENT_SESSION,0U}

@@ -928,6 +928,7 @@ m->definition = d;
  m->error_event_data.cause = ESCX_STATUS_PROCESSED;
  m->error_event_data.triggering_event = (m->has_triggering_event != ESCX_FALSE) ? m->triggering_event_descriptor : m->current_event_descriptor;
  m->pending_error_event_data = m->error_event_data;
+ m->pending_error_send_id = m->error_send_id;
  m->reporting_error = ESCX_FALSE;
  m->pending_error_delivery = ESCX_FALSE;
  m->final_state = ESCX_NO_STATE;
@@ -3606,7 +3607,7 @@ static void TryQueuePendingError(ESCX_StateMachine* m)
  return;
 
 	}
-	if (ESCX_EventQueuePushEx(&m->internal_queue, event_id, ESCX_EVENT_TYPE_PLATFORM, ESCX_EVENT_ORIGIN_PLATFORM, ESCX_NO_INVOKE, ESCX_NO_SEND_ID, &m->pending_error_event_data) != ESCX_FALSE) {
+	if (ESCX_EventQueuePushEx(&m->internal_queue, event_id, ESCX_EVENT_TYPE_PLATFORM, ESCX_EVENT_ORIGIN_PLATFORM, ESCX_NO_INVOKE, m->pending_error_send_id, &m->pending_error_event_data) != ESCX_FALSE) {
 		m->pending_error_delivery = ESCX_FALSE;
  m->reporting_error = ESCX_TRUE;
 
@@ -4650,8 +4651,9 @@ static ESCX_ProcessStatus ReportErrorInternal(ESCX_StateMachine* m, ESCX_ErrorCo
 	}
 
 	m->pending_error_event_data = m->error_event_data;
+ m->pending_error_send_id = m->error_send_id;
 
-	if (ESCX_EventQueuePushEx(&m->internal_queue, event_id, ESCX_EVENT_TYPE_PLATFORM, ESCX_EVENT_ORIGIN_PLATFORM, ESCX_NO_INVOKE, ESCX_NO_SEND_ID, &m->pending_error_event_data) == ESCX_FALSE) {
+	if (ESCX_EventQueuePushEx(&m->internal_queue, event_id, ESCX_EVENT_TYPE_PLATFORM, ESCX_EVENT_ORIGIN_PLATFORM, ESCX_NO_INVOKE, m->pending_error_send_id, &m->pending_error_event_data) == ESCX_FALSE) {
 		m->pending_error_delivery = ESCX_TRUE;
  return cause;
 
@@ -4679,6 +4681,15 @@ static ESCX_ProcessStatus ReportErrorInternal(ESCX_StateMachine* m, ESCX_ErrorCo
 	return cause;
 
 #endif
+}
+ESCX_ProcessStatus ESCX_StateMachineReportSendError(ESCX_StateMachine* m, ESCX_ErrorCode code, ESCX_ProcessStatus cause, ESCX_UINT16_T send_id)
+{
+ ESCX_ProcessStatus result;
+ if (m == (ESCX_StateMachine*)0) return ESCX_STATUS_INVALID_ARGUMENT;
+ m->error_send_id = send_id;
+ result = ReportErrorInternal(m,code,cause);
+ m->error_send_id = ESCX_NO_SEND_ID;
+ return result;
 }
 ESCX_ProcessStatus ESCX_StateMachineReportError(ESCX_StateMachine* m, ESCX_ErrorCode code, ESCX_ProcessStatus cause)
 {

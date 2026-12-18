@@ -614,6 +614,10 @@ class CBackend(Backend):
                for state in flat for block in ([state.onentry,state.onexit]+[t.executable for t in state.transitions])
                for action in nested_actions(block)):
             if 'error.execution' not in event_names: event_names.append('error.execution')
+        if any(action.kind=='send' and action.attributes.get('target') not in (None,'#_internal','#_parent','#_scxml_session') and not action.attributes.get('target','').startswith('#_')
+               for state in flat for block in ([state.onentry,state.onexit]+[t.executable for t in state.transitions])
+               for action in nested_actions(block)):
+            if 'error.communication' not in event_names: event_names.append('error.communication')
         completion_event_names={}
         def can_complete(state):
             if state.kind=='final': return True
@@ -1186,6 +1190,13 @@ class CBackend(Backend):
                     invoke_target=next((i for i,(_,inv,_,_,_) in enumerate(child_specs) if target=='#_'+inv.id),None)
                     if invoke_target is not None: target_code='ESCX_SEND_TARGET_INVOKE'
                     target_id=invoke_target if invoke_target is not None else 0
+                    if target_code is None and targetexpr is None:
+                        # A syntactically valid but unknown target is a send failure.
+                        # Preserve idlocation and the sendid on the platform event.
+                        if idlocation and ecma:
+                            lines.append(indent+'if(m->instance==(void*)0)return (int)ESCX_STATUS_CALLBACK_FAILED; ctx=(%s_Context*)m->instance; ctx->values[%dU]=%s; ctx->data[%dU]=ESCX_ValueToNumber(ctx->values[%dU]);\n'%(safe,data_index[idlocation],utf16_literal_value(str(send_id)),data_index[idlocation],data_index[idlocation]))
+                        lines.append(indent+'(void)ESCX_StateMachineReportSendError(m,ESCX_ERROR_COMMUNICATION,ESCX_STATUS_INVALID_TARGET,(ESCX_UINT16_T)%dU);\n'%(send_id or 0))
+                        continue
                     # Evaluate a bounded eventexpr at execution time, after preceding assignments.
                     # The generated ROM event namespace supplies the possible names.
                     eventexpr=node.attributes.get('eventexpr','').strip()
