@@ -59,6 +59,12 @@ class CBackend(Backend):
             from ..parser import parse_file, parse_text
             for owner in all_states:
                 for invoke in owner.invokes:
+                    # Invalid invoke argument evaluation abandons this invocation.
+                    # Preserve the machine and its timer; do not start the child.
+                    # Valid namelist handling remains a separate bounded-profile feature.
+                    names=invoke.namelist.split()
+                    if names and any(not re.fullmatch(r'[A-Za-z_$][A-Za-z0-9_$]*', name) or name not in {d.id for d in machine.data} for name in names):
+                        continue
                     child_path=(Path(machine.source).parent/invoke.src).resolve()
                     if child_path.suffix.lower() not in ('.scxml','.xml'):raise ValueError('ESCX2494: invoke src must name a local SCXML file')
                     if invoke.inline_xml:

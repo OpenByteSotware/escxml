@@ -36,6 +36,7 @@ class Invoke:
     location: SourceLocation
     inline_xml: str = ""
     idlocation: str = ""
+    namelist: str = ""
 @dataclass
 class State:
     id: str
