@@ -300,6 +300,8 @@ class CBackend(Backend):
                         if method=='startsWith':return '(ESCX_ValueStringStartsWith(ctx->values[%dU],%s,%s)!=ESCX_FALSE)'%(data_index[node.func.value.id],search,position)
                         return '(ESCX_ValueStringEndsWith(ctx->values[%dU],%s,%s,%s)!=ESCX_FALSE)'%(data_index[node.func.value.id],search,position,'ESCX_TRUE' if len(node.args)==2 else 'ESCX_FALSE')
                     raise ValueError('ESCX1796: string method requires tagged lowering')
+                if ecma and isinstance(node,ast.UnaryOp) and isinstance(node.op,ast.Not) and isinstance(node.operand,ast.Name) and node.operand.id in data_index:
+                    return '(!ESCX_ValueToBoolean(ctx->values[%dU]))'%data_index[node.operand.id]
                 if isinstance(node,ast.UnaryOp):
                     op='!' if isinstance(node.op,ast.Not) else ('-' if isinstance(node.op,ast.USub) else '+')
                     return '(%s%s)'%(op,emit(node.operand))
@@ -823,6 +825,18 @@ class CBackend(Backend):
         out=['#include "%s_machine.h"\n'%safe]
         for owner,invoke,child_name,child_folder,child_path in child_specs:out.append('#include "../%s/%s_machine.h"\n'%(child_folder,child_name))
         out.append('static const ESCX_BYTE_T %s_io_processors[2] = { ESCX_IO_PROCESSOR_SCXML, ESCX_IO_PROCESSOR_INTERNAL };\n'%safe)
+        # Named SCXML send IDs use a bounded, generated numeric namespace.
+        named_send_ids={}
+        def collect_named_ids(actions):
+            for action in actions:
+                if action.kind=='send':
+                    name=action.attributes.get('id','').strip()
+                    if name and not name.isdigit() and name not in named_send_ids:
+                        named_send_ids[name]=len(named_send_ids)+1
+                collect_named_ids(action.children)
+        for state in flat:
+            for block in [state.onentry,state.onexit]+[t.executable for t in state.transitions]:
+                collect_named_ids(block)
         if ecma:
             out.append('#include "ESCXNumber.h"\n')
             out.append('static ESCX_Value %s_current_event_data(ESCX_StateMachine* m) { const ESCX_Event* e; e=ESCX_StateMachineGetCurrentEvent(m); if((e==(const ESCX_Event*)0)||(e->data==(void*)0))return ESCX_ValueUndefined(); return *((const ESCX_Value*)e->data); }\n'%safe)
@@ -832,7 +846,8 @@ class CBackend(Backend):
             out.append('static ESCX_Value %s_current_event_name(ESCX_StateMachine* m) { const ESCX_Event* e; e=ESCX_StateMachineGetCurrentEvent(m); if((e==(const ESCX_Event*)0)||(e->name_id==ESCX_NO_EVENT))return ESCX_ValueUndefined(); switch(e->name_id){ %s default:return ESCX_ValueUndefined(); } }\n'%(safe,' '.join(name_cases)))
             out.append('static ESCX_Value %s_current_event_type(ESCX_StateMachine* m) { const ESCX_Event* e; e=ESCX_StateMachineGetCurrentEvent(m); if((e==(const ESCX_Event*)0)||(e->name_id==ESCX_NO_EVENT))return ESCX_ValueUndefined(); if(e->type==ESCX_EVENT_TYPE_PLATFORM)return %s; if(e->type==ESCX_EVENT_TYPE_INTERNAL)return %s; if(e->type==ESCX_EVENT_TYPE_EXTERNAL)return %s; return ESCX_ValueUndefined(); }\n'%(safe,utf16_literal_value('platform'),utf16_literal_value('internal'),utf16_literal_value('external')))
             out.append('static ESCX_Value %s_event_unsigned_string(ESCX_UINT16_T value, ESCX_UINT16_T* buffer, ESCX_UINT16_T capacity) { ESCX_UINT16_T count,i,digit; if((buffer==(ESCX_UINT16_T*)0)||(capacity<2U))return ESCX_ValueUndefined(); count=0U; do { if((ESCX_UINT16_T)(count+1U)>=capacity)return ESCX_ValueUndefined(); digit=(ESCX_UINT16_T)(value%%10U); buffer[count++]=(ESCX_UINT16_T)(0x0030U+digit); value=(ESCX_UINT16_T)(value/10U); } while(value!=0U); for(i=0U;i<count/2U;++i){digit=buffer[i];buffer[i]=buffer[count-i-1U];buffer[count-i-1U]=digit;} buffer[count]=0U; return ESCX_ValueStringView(buffer,count); }\n'%safe)
-            out.append('static ESCX_Value %s_current_event_sendid(ESCX_StateMachine* m) { const ESCX_Event* e; %s_Context* ctx; e=ESCX_StateMachineGetCurrentEvent(m); if((e==(const ESCX_Event*)0)||(e->name_id==ESCX_NO_EVENT)||(e->send_id==ESCX_NO_SEND_ID)||(m->instance==(void*)0))return ESCX_ValueUndefined(); ctx=(%s_Context*)m->instance; return %s_event_unsigned_string(e->send_id,ctx->event_sendid_string,6U); }\n'%(safe,safe,safe,safe))
+            sendid_cases=''.join('if(e->send_id==%dU)return %s; '%(numeric_id,utf16_literal_value(name)) for name,numeric_id in named_send_ids.items())
+            out.append('static ESCX_Value %s_current_event_sendid(ESCX_StateMachine* m) { const ESCX_Event* e; %s_Context* ctx; e=ESCX_StateMachineGetCurrentEvent(m); if((e==(const ESCX_Event*)0)||(e->name_id==ESCX_NO_EVENT)||(e->send_id==ESCX_NO_SEND_ID)||(m->instance==(void*)0))return ESCX_ValueUndefined(); %s ctx=(%s_Context*)m->instance; return %s_event_unsigned_string(e->send_id,ctx->event_sendid_string,6U); }\n'%(safe,safe,sendid_cases,safe,safe))
             out.append('static ESCX_Value %s_current_event_invokeid(ESCX_StateMachine* m) { const ESCX_Event* e; %s_Context* ctx; e=ESCX_StateMachineGetCurrentEvent(m); if((e==(const ESCX_Event*)0)||(e->name_id==ESCX_NO_EVENT)||(e->invoke_id==ESCX_NO_INVOKE)||(m->instance==(void*)0))return ESCX_ValueUndefined(); ctx=(%s_Context*)m->instance; return %s_event_unsigned_string((ESCX_UINT16_T)e->invoke_id,ctx->event_invokeid_string,4U); }\n'%(safe,safe,safe,safe))
             out.append('static ESCX_Value %s_current_event_origin(ESCX_StateMachine* m) { const ESCX_Event* e; e=ESCX_StateMachineGetCurrentEvent(m); if((e==(const ESCX_Event*)0)||(e->name_id==ESCX_NO_EVENT))return ESCX_ValueUndefined(); return ESCX_ValueUndefined(); }\n'%safe)
             out.append('static ESCX_Value %s_current_event_origintype(ESCX_StateMachine* m) { const ESCX_Event* e; e=ESCX_StateMachineGetCurrentEvent(m); if((e==(const ESCX_Event*)0)||(e->name_id==ESCX_NO_EVENT))return ESCX_ValueUndefined(); if(e->origin_type==ESCX_EVENT_ORIGIN_PLATFORM)return %s; if(e->origin_type==ESCX_EVENT_ORIGIN_SCXML)return %s; if(e->origin_type==ESCX_EVENT_ORIGIN_INVOKE)return %s; if(e->origin_type==ESCX_EVENT_ORIGIN_TIMER)return %s; return ESCX_ValueUndefined(); }\n'%(safe,utf16_literal_value('platform'),utf16_literal_value('http://www.w3.org/TR/scxml/#SCXMLEventProcessor'),utf16_literal_value('invoke'),utf16_literal_value('timer')))
@@ -872,18 +887,6 @@ class CBackend(Backend):
         out.append(c_array('ESCX_BYTE_T',safe+'_children',[str(v) for v in children]))
         out.append(c_array('ESCX_BYTE_T',safe+'_plan_states',[str(v) for v in plan_states]))
         out.append('static const ESCX_StatePlan %s_plans[%d] = { %s };\n'%(safe,len(plan_desc),', '.join('{ %dU, %dU }'%x for x in plan_desc)))
-        # Named SCXML send IDs use a bounded, generated numeric namespace.
-        named_send_ids={}
-        def collect_named_ids(actions):
-            for action in actions:
-                if action.kind=='send':
-                    name=action.attributes.get('id','').strip()
-                    if name and not name.isdigit() and name not in named_send_ids:
-                        named_send_ids[name]=len(named_send_ids)+1
-                collect_named_ids(action.children)
-        for state in flat:
-            for block in [state.onentry,state.onexit]+[t.executable for t in state.transitions]:
-                collect_named_ids(block)
         operation_ids={}; send_counter=[0]
         def operation_id(kind,attributes,text):
             key=(kind,tuple(sorted(attributes.items())),text)

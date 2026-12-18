@@ -4082,7 +4082,7 @@ void ESCX_StateMachineStop(ESCX_StateMachine* m)
 }
 static ESCX_ProcessStatus ReportErrorInternal(ESCX_StateMachine*, ESCX_ErrorCode, ESCX_ProcessStatus);
 
-static ESCX_ProcessStatus DispatchSend(ESCX_StateMachine*, ESCX_BYTE_T, void*, ESCX_BYTE_T, ESCX_BYTE_T);
+static ESCX_ProcessStatus DispatchSend(ESCX_StateMachine*, ESCX_BYTE_T, void*, ESCX_BYTE_T, ESCX_BYTE_T, ESCX_UINT16_T);
 
 ESCX_ProcessStatus ESCX_StateMachineConfigureTimers(ESCX_StateMachine* m, ESCX_StartTimerFunction st, ESCX_CancelTimerFunction ct, void* ctx)
 {
@@ -4143,7 +4143,7 @@ ESCX_ProcessStatus ESCX_StateMachineTimerExpired(ESCX_StateMachine* m, ESCX_Dela
  delivery_status = ESCX_StateMachineSendToTarget(m, &pending.target_descriptor, &delayed_event);
 
 		}
-		else delivery_status = DispatchSend(m, pending.event_id, pending.event_data, pending.target, pending.target_id);
+		else delivery_status = DispatchSend(m, pending.event_id, pending.event_data, pending.target, pending.target_id, pending.send_id);
 
 		/* Queue pressure has no delivery side effect. Retain the exact slot/token so the client may retry the same expiry after capacity is available. */
 		if (delivery_status == ESCX_STATUS_QUEUE_FULL) {
@@ -4354,7 +4354,7 @@ m->delayed_sends[i].timer_id = id;
 
 #endif
 }
-static ESCX_ProcessStatus DispatchSend(ESCX_StateMachine* m, ESCX_BYTE_T event_id, void* data, ESCX_BYTE_T target, ESCX_BYTE_T target_id)
+static ESCX_ProcessStatus DispatchSend(ESCX_StateMachine* m, ESCX_BYTE_T event_id, void* data, ESCX_BYTE_T target, ESCX_BYTE_T target_id, ESCX_UINT16_T send_id)
 {
 	ESCX_InvokeDescriptor d;
  int status;
@@ -4377,7 +4377,7 @@ static ESCX_ProcessStatus DispatchSend(ESCX_StateMachine* m, ESCX_BYTE_T event_i
 	    event.type = ESCX_EVENT_TYPE_EXTERNAL;
 	    event.origin_type = ESCX_EVENT_ORIGIN_SCXML;
 	    event.invoke_id = ESCX_NO_INVOKE;
-	    event.send_id = ESCX_NO_SEND_ID;
+	    event.send_id = send_id;
 	    event.data = data;
 	    return ESCX_StateMachineSendEvent(m, &event);
 	}
@@ -4441,7 +4441,7 @@ ESCX_ProcessStatus ESCX_StateMachineSendRequest(ESCX_StateMachine* m, const ESCX
 
 	if (request->delay_ticks == 0UL) {
 
-	    return DispatchSend(m, request->event_id, request->event_data, request->target, request->target_id);
+	    return DispatchSend(m, request->event_id, request->event_data, request->target, request->target_id, request->send_id);
 
 	}
 
