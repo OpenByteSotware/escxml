@@ -891,7 +891,7 @@ class CBackend(Backend):
         invoke_context=''.join(' %s_Context invoke_context_%d;'%(x[2],i) for i,x in enumerate(child_specs))
         invoke_storage=''.join(' %s_Storage invoke_storage_%d; ESCX_StateMachine invoke_machine_%d;'%(x[2],i,i) for i,x in enumerate(child_specs))
         invoke_array=max(1,len(child_specs))
-        value_storage=(' ESCX_Array arrays[%d]; ESCX_Value values[%d]; ESCX_UINT16_T string_data[%d][ESCX_VALUE_STRING_CAPACITY]; ESCX_UINT16_T event_sendid_string[6]; ESCX_UINT16_T event_invokeid_string[4]; ESCX_UINT16_T event_serialized_string[512]; ESCX_UINT16_T send_content_string[512]; ESCX_Value send_content_value; ESCX_ObjectEntry send_param_entry; ESCX_Value send_content_elements[16]; ESCX_Value done_data_literal; ESCX_ObjectEntry done_data_entry; ESCX_UINT16_T done_data_string[ESCX_VALUE_STRING_CAPACITY];'%(data_storage,data_storage,data_storage)) if ecma else ''
+        value_storage=(' ESCX_Array arrays[%d]; ESCX_Value values[%d]; ESCX_UINT16_T string_data[%d][ESCX_VALUE_STRING_CAPACITY]; ESCX_UINT16_T event_sendid_string[6]; ESCX_UINT16_T event_invokeid_string[4]; ESCX_UINT16_T event_serialized_string[512]; ESCX_UINT16_T send_content_string[512]; ESCX_Value send_content_value; ESCX_ObjectEntry send_param_entry; ESCX_ObjectEntry send_param_entries[16]; ESCX_Value send_content_elements[16]; ESCX_Value done_data_literal; ESCX_ObjectEntry done_data_entry; ESCX_UINT16_T done_data_string[ESCX_VALUE_STRING_CAPACITY];'%(data_storage,data_storage,data_storage)) if ecma else ''
         value_include='#include "ESCXNumber.h"\n#include "ESCXValue.h"\n#include "ESCXArray.h"' if ecma else '#include "ESCXNumber.h"\n#include "ESCXValue.h"'
         header='''#ifndef {guard}\n#define {guard}\n#include "StateMachine.h"
 {value_include}\n#ifdef __cplusplus\nextern "C" {{\n#endif\ntypedef enum {safe}_StateId {{\n{states}\n}} {safe}_StateId;\ntypedef enum {safe}_EventId {{\n{event_lines}\n}} {safe}_EventId;\n#define {up}_VARIABLE_COUNT {data_count}U\ntypedef enum {safe}_DataId {{\n{data_enum}\n}} {safe}_DataId;\ntypedef int (*{safe}_ConditionCallback)(ESCX_StateMachine*, ESCX_UINT16_T, void*);\ntypedef int (*{safe}_ExecutableCallback)(ESCX_StateMachine*, ESCX_UINT16_T, void*);\ntypedef ESCX_LogCallback {safe}_LogCallback;\ntypedef struct {safe}_Context {{ void* user_context; ESCX_StateMachine* machine; ESCX_ExternalFunctionCallback external_function; {data_type} data[{data_storage}];{value_storage}{invoke_context} {safe}_ConditionCallback condition; {safe}_ExecutableCallback execute; {safe}_LogCallback log; }} {safe}_Context;\ntypedef struct {safe}_Storage {{\n ESCX_BYTE_T active_bits[{active}]; ESCX_BYTE_T completion_bits[{completion}];\n ESCX_BYTE_T data_initialized_bits[{active}];\n ESCX_BYTE_T exit_buffer[{exits}]; ESCX_BYTE_T entry_buffer[{entries}];\n ESCX_BYTE_T exit_seen[{active}]; ESCX_BYTE_T entry_seen[{active}];\n ESCX_BYTE_T history_valid[{history_slots}]; ESCX_BYTE_T history_bits[{history_total}];\n{invoke_storage}
@@ -1221,7 +1221,26 @@ class CBackend(Backend):
                         out.append('static const ESCX_SendRequest %s = { (ESCX_BYTE_T)%dU, %s, %dU, (ESCX_UINT16_T)%dU, %dUL, (void*)0 };\n'%(request,events[event],target_code,target_id,send_id or 0,delay))
                         content=[child for child in node.children if child.kind=='content']
                         params=[child for child in node.children if child.kind=='param']
-                        if params and not content and ecma and len(params)==1:
+                        send_names=node.attributes.get('namelist','').split()
+                        if (send_names or params) and not content and ecma and (len(send_names)+len(params)<=16):
+                            entries=[]
+                            for name in send_names:
+                                if name not in data_index: raise ValueError('ESCX_SEND_NAMELIST: unknown variable '+name)
+                                entries.append((name,'ctx->values[%dU]'%data_index[name]))
+                            for param in params:
+                                key=param.attributes.get('name',''); expr=param.attributes.get('expr','')
+                                if not key or not expr: raise ValueError('ESCX_SEND_PARAM: name and expr required')
+                                entries.append((key,value_constructor(expr)))
+                            lines.append(indent+'if(m->instance==(void*)0)return (int)ESCX_STATUS_CALLBACK_FAILED; ctx=(%s_Context*)m->instance;\n'%safe)
+                            for index,(key,value) in enumerate(entries):
+                                units=[int.from_bytes(key.encode('utf-16-le')[i:i+2],'little') for i in range(0,len(key.encode('utf-16-le')),2)]
+                                key_name='%s_send_payload_key_%d'%(safe,send_counter[0]);send_counter[0]+=1
+                                out.append(c_array('ESCX_UINT16_T',key_name,[str(x)+'U' for x in units]))
+                                lines.append(indent+'ctx->send_param_entries[%dU].key=%s; ctx->send_param_entries[%dU].key_length=%dU; ctx->send_param_entries[%dU].value=%s;\n'%(index,key_name,index,len(units),index,value))
+                            lines.append(indent+'ctx->send_content_value=ESCX_ValueObjectView(ctx->send_param_entries,(ESCX_UINT16_T)%dU);\n'%len(entries))
+                            lines.append(indent+'{ ESCX_SendRequest request_copy=%s; request_copy.event_data=&ctx->send_content_value;\n'%request)
+                            lines.append(indent+'r=(int)ESCX_StateMachineSendRequest(m,&request_copy); } if(r!=(int)ESCX_STATUS_PROCESSED)return r;\n')
+                        elif params and not content and ecma and len(params)==1:
                             param=params[0]
                             key=param.attributes.get('name','')
                             expr=param.attributes.get('expr','')

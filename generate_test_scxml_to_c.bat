@@ -718,6 +718,9 @@ python converter\escxmlc.py converter\tests\fixtures\separate_onentry_blocks_pas
 python converter\escxmlc.py converter\tests\fixtures\invalid_return_condition_pass_fail.scxml --backend c --output generated --name invalid_return_condition_pass --explicit-final pass
 
 
+python converter\escxmlc.py converter\tests\fixtures\send_namelist_param_pass_fail.scxml --backend c --output generated --name send_namelist_param_pass --explicit-final pass
+
+
 
 REM python converter\escxmlc.py  --backend c --output generated --name w3c_test_pass --explicit-final pass
 
