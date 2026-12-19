@@ -706,6 +706,10 @@ python converter\escxmlc.py converter\tests\fixtures\invoke_unbound_pass_fail.sc
 
 python converter\escxmlc.py converter\tests\fixtures\invalid_assignment_event_type_pass_fail.scxml --backend c --output generated --name invalid_assignment_event_type_pass --explicit-final pass
 
+python converter\escxmlc.py converter\tests\fixtures\invalid_send_abandon_pass_fail.scxml --backend c --output generated --name invalid_send_abandon_pass --explicit-final pass
+
+
+
 
 
 REM python converter\escxmlc.py  --backend c --output generated --name w3c_test_pass --explicit-final pass
