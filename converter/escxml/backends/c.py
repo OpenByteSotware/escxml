@@ -751,6 +751,19 @@ class CBackend(Backend):
                     for child in node.states:
                         if child.kind!='history' and not any(flat[x-1].id==child.id for x in entry_states):
                             entry_states.extend(initial_configuration([child.id],node.id))
+            # Re-enter unaffected regions of a parallel domain after a
+            # cross-region transition. The parallel ancestor stays active.
+            if t.domain_index is not None and flat[t.domain_index].kind=='parallel' and t.target_indices:
+                domain=flat[t.domain_index]
+                for region in domain.states:
+                    if region.kind=='history': continue
+                    def under(candidate,ancestor):
+                        while candidate is not None:
+                            if candidate==ancestor:return True
+                            candidate=by_id[candidate].parent
+                        return False
+                    if not any(under(flat[x-1].id,region.id) for x in entry_states):
+                        entry_states.extend(initial_configuration([region.id],domain.id))
             entry_states=sorted(set(entry_states),key=lambda x:(flat[x-1].depth,flat[x-1].order))
             ex=len(plans); plans.append(exit_states); en=len(plans); plans.append(entry_states); transition_plan_ids.append((ex,en))
         if len(plans) > 65535 or any(len(plan) > 255 for plan in plans):

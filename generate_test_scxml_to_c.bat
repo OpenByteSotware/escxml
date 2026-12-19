@@ -720,6 +720,8 @@ python converter\escxmlc.py converter\tests\fixtures\invalid_return_condition_pa
 
 python converter\escxmlc.py converter\tests\fixtures\send_namelist_param_pass_fail.scxml --backend c --output generated --name send_namelist_param_pass --explicit-final pass
 
+python converter\escxmlc.py converter\tests\fixtures\parallel_cross_region_pass_fail.scxml --backend c --output generated --name parallel_cross_region_pass --explicit-final pass
+
 
 
 REM python converter\escxmlc.py  --backend c --output generated --name w3c_test_pass --explicit-final pass
