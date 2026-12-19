@@ -1203,6 +1203,11 @@ class CBackend(Backend):
                     invoke_target=next((i for i,(_,inv,_,_,_) in enumerate(child_specs) if target=='#_'+inv.id),None)
                     if invoke_target is not None: target_code='ESCX_SEND_TARGET_INVOKE'
                     target_id=invoke_target if invoke_target is not None else 0
+                    if target.startswith('#_scxml_') and target != '#_scxml_session' and target_code is None and targetexpr is None:
+                        # A syntactically valid session destination whose session is absent
+                        # is a communication failure, not an executable-expression error.
+                        lines.append(indent+'(void)ESCX_StateMachineReportSendError(m,ESCX_ERROR_COMMUNICATION,ESCX_STATUS_INVALID_TARGET,(ESCX_UINT16_T)%dU);\n'%(send_id or 0))
+                        continue
                     if target_code is None and targetexpr is None:
                         # A syntactically valid but unknown target is a send failure.
                         # Preserve idlocation and the sendid on the platform event.

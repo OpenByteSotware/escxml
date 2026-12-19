@@ -722,6 +722,8 @@ python converter\escxmlc.py converter\tests\fixtures\send_namelist_param_pass_fa
 
 python converter\escxmlc.py converter\tests\fixtures\parallel_cross_region_pass_fail.scxml --backend c --output generated --name parallel_cross_region_pass --explicit-final pass
 
+python converter\escxmlc.py converter\tests\fixtures\nonexistent_session_pass_fail.scxml --backend c --output generated --name nonexistent_session_pass_fail --explicit-final pass
+
 
 
 REM python converter\escxmlc.py  --backend c --output generated --name w3c_test_pass --explicit-final pass
