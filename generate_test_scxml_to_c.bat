@@ -709,7 +709,10 @@ python converter\escxmlc.py converter\tests\fixtures\invalid_assignment_event_ty
 python converter\escxmlc.py converter\tests\fixtures\invalid_send_abandon_pass_fail.scxml --backend c --output generated --name invalid_send_abandon_pass --explicit-final pass
 
 
+python converter\escxmlc.py converter\tests\fixtures\separate_onexit_blocks_pass_fail.scxml --backend c --output generated --name seperate_onexit_blocks_pass --explicit-final pass
 
+
+python converter\escxmlc.py converter\tests\fixtures\separate_onentry_blocks_pass_fail.scxml --backend c --output generated --name seperate_onentry_blocks_pass --explicit-final pass
 
 
 REM python converter\escxmlc.py  --backend c --output generated --name w3c_test_pass --explicit-final pass

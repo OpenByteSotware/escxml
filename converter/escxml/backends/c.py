@@ -1024,7 +1024,7 @@ class CBackend(Backend):
                     if any(n.kind == '__scxml_block' for n in nodes[block_position+1:]):
                         label='escx_block_end_%d'%block_serial[0]
                         block_serial[0]+=1
-                        lines.extend(line.replace('return r;', 'goto %s;'%label)
+                        lines.extend(line.replace('return r;', 'goto %s;'%label).replace('return (int)ESCX_STATUS_PROCESSED;', 'goto %s;'%label)
                                      for line in inner)
                         lines.append(indent+label+': ;\n')
                     else:
