@@ -213,7 +213,7 @@ class Parser:
             elif child_local == "invoke":
                 iloc = self.location(child_local)
                 self.invoke_order += 1
-                invoke_id = child.get("id") or "__escx_inline_%04d" % self.invoke_order
+                invoke_id = child.get("id") or (state_id + "." + str(self.invoke_order))
                 src = child.get("src")
                 # Relative file: URI references resolve beside the parent SCXML.
                 # Reject absolute/remote URI forms rather than silently

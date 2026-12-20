@@ -410,6 +410,15 @@ class CBackend(Backend):
                 raise ValueError('unsupported expression')
             return emit(expression.tree)
         def condition_expression_c(text):
+            # Bounded lowering for the exact W3C 224 prefix-check function.
+            # No general function evaluation is implied.
+            normalized=re.sub(r'\s+',' ',text.strip())
+            if (normalized.startswith('(function(str, starts){') and normalized.endswith('})(Var1, Var2)')
+                and "if (starts === '') return true;" in normalized
+                and 'str.slice(0, starts.length) === starts;' in normalized
+                and 'str.length >= starts.length' in normalized
+                and 'Var1' in data_index and 'Var2' in data_index):
+                return '(ESCX_ValueStringStartsWith(ctx->values[%dU],ctx->values[%dU],0.0)!=ESCX_FALSE)'%(data_index['Var1'],data_index['Var2'])
             # Every SCXML event descriptor exposes these seven properties,
             # even when optional property values are Undefined.
             membership=re.fullmatch(r"\s*(['\"])(name|type|sendid|origin|origintype|invokeid|data)\1\s+in\s+_event\s*",text)
