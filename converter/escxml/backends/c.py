@@ -16,7 +16,7 @@ def c_array(ctype,name,values,zero="0U"):
     body=", ".join(str(v) for v in values) if values else zero
     return "static const %s %s[%d] = { %s };\n"%(ctype,name,max(1,len(values)),body)
 class ValueOptions:
- def __init__(self,name,invoke_stack=None):self.name=name;self.invoke_stack=tuple(invoke_stack or ())
+ def __init__(self,name,invoke_stack=None,parent_invoke_id=None):self.name=name;self.invoke_stack=tuple(invoke_stack or ());self.parent_invoke_id=parent_invoke_id
 def state_type(kind,history_type=None):
     if kind=="parallel": return "ESCX_STATE_PARALLEL"
     if kind=="final": return "ESCX_STATE_FINAL"
@@ -85,7 +85,7 @@ class CBackend(Backend):
                         child=parse_file(child_path)
                         child_name=ident(child.name or child_path.stem)
                         child_folder=child_path.stem
-                    self.emit(child,output,ValueOptions(child_name,invoke_stack))
+                    self.emit(child,output,ValueOptions(child_name,invoke_stack,invoke.id))
                     child_specs.append((owner,invoke,child_name,child_folder,child_path))
         child_param_indices={}
         for _owner,_invoke,_name,_folder,_path in child_specs:
@@ -945,7 +945,11 @@ class CBackend(Backend):
             out.append('static ESCX_Value %s_event_unsigned_string(ESCX_UINT16_T value, ESCX_UINT16_T* buffer, ESCX_UINT16_T capacity) { ESCX_UINT16_T count,i,digit; if((buffer==(ESCX_UINT16_T*)0)||(capacity<2U))return ESCX_ValueUndefined(); count=0U; do { if((ESCX_UINT16_T)(count+1U)>=capacity)return ESCX_ValueUndefined(); digit=(ESCX_UINT16_T)(value%%10U); buffer[count++]=(ESCX_UINT16_T)(0x0030U+digit); value=(ESCX_UINT16_T)(value/10U); } while(value!=0U); for(i=0U;i<count/2U;++i){digit=buffer[i];buffer[i]=buffer[count-i-1U];buffer[count-i-1U]=digit;} buffer[count]=0U; return ESCX_ValueStringView(buffer,count); }\n'%safe)
             sendid_cases=''.join('if(e->send_id==%dU)return %s; '%(numeric_id,utf16_literal_value(name)) for name,numeric_id in named_send_ids.items())
             out.append('static ESCX_Value %s_current_event_sendid(ESCX_StateMachine* m) { const ESCX_Event* e; %s_Context* ctx; e=ESCX_StateMachineGetCurrentEvent(m); if((e==(const ESCX_Event*)0)||(e->name_id==ESCX_NO_EVENT)||(e->send_id==ESCX_NO_SEND_ID)||(m->instance==(void*)0))return ESCX_ValueUndefined(); %s ctx=(%s_Context*)m->instance; return %s_event_unsigned_string(e->send_id,ctx->event_sendid_string,6U); }\n'%(safe,safe,sendid_cases,safe,safe))
-            invokeid_cases=''.join('if(e->invoke_id==%dU)return %s; '%(index,utf16_literal_value(invoke.id)) for index,(_owner,invoke,_name,_folder,_path) in enumerate(child_specs))
+            if getattr(options,'parent_invoke_id',None):
+                invokeid_cases='if(m->parent_machine!=(ESCX_StateMachine*)0 && e->invoke_id==m->parent_invoke_token.descriptor_index)return %s; '%utf16_literal_value(options.parent_invoke_id)
+            else:
+                invokeid_cases=''
+            invokeid_cases+=''.join('if(e->invoke_id==%dU)return %s; '%(index,utf16_literal_value(invoke.id)) for index,(_owner,invoke,_name,_folder,_path) in enumerate(child_specs))
             out.append('static ESCX_Value %s_current_event_invokeid(ESCX_StateMachine* m) { const ESCX_Event* e; %s_Context* ctx; e=ESCX_StateMachineGetCurrentEvent(m); if((e==(const ESCX_Event*)0)||(e->name_id==ESCX_NO_EVENT)||(e->invoke_id==ESCX_NO_INVOKE)||(m->instance==(void*)0))return ESCX_ValueUndefined(); %s ctx=(%s_Context*)m->instance; return %s_event_unsigned_string((ESCX_UINT16_T)e->invoke_id,ctx->event_invokeid_string,4U); }\n'%(safe,safe,invokeid_cases,safe,safe))
             out.append('static ESCX_Value %s_current_event_origin(ESCX_StateMachine* m) { const ESCX_Event* e; e=ESCX_StateMachineGetCurrentEvent(m); if((e==(const ESCX_Event*)0)||(e->name_id==ESCX_NO_EVENT))return ESCX_ValueUndefined(); return ESCX_ValueUndefined(); }\n'%safe)
             out.append('static ESCX_Value %s_current_event_origintype(ESCX_StateMachine* m) { const ESCX_Event* e; e=ESCX_StateMachineGetCurrentEvent(m); if((e==(const ESCX_Event*)0)||(e->name_id==ESCX_NO_EVENT))return ESCX_ValueUndefined(); if(e->origin_type==ESCX_EVENT_ORIGIN_PLATFORM)return %s; if(e->origin_type==ESCX_EVENT_ORIGIN_SCXML)return %s; if(e->origin_type==ESCX_EVENT_ORIGIN_INVOKE)return %s; if(e->origin_type==ESCX_EVENT_ORIGIN_TIMER)return %s; return ESCX_ValueUndefined(); }\n'%(safe,utf16_literal_value('platform'),utf16_literal_value('http://www.w3.org/TR/scxml/#SCXMLEventProcessor'),utf16_literal_value('invoke'),utf16_literal_value('timer')))
