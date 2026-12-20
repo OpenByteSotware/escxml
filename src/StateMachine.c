@@ -2285,7 +2285,7 @@ ESCX_ProcessStatus ESCX_StateMachineReceiveInvokeEventDescriptor(ESCX_StateMachi
     if (normalized.name_id >= m->definition->event_count) {
         return ESCX_STATUS_INVALID_EVENT;
     }
-    normalized.origin_type = ESCX_EVENT_ORIGIN_INVOKE;
+    normalized.origin_type = (event->origin_type == ESCX_EVENT_ORIGIN_INVOKE) ? ESCX_EVENT_ORIGIN_SCXML : event->origin_type;
     normalized.invoke_id = token.descriptor_index;
  fs = ExecuteInvokeFinalizeEvent(m, &d, &normalized);
  if (fs != ESCX_STATUS_PROCESSED) {
