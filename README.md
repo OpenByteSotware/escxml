@@ -209,7 +209,8 @@ python converter\escxmlc.py converter\tests\fixtures\structural.scxml --backend 
 
 python converter\escxmlc.py converter\tests\fixtures\structural.scxml --backend analysis-json --output structural.analysis.json
 
-
+## run the converter for c++
+python converter/escxmlc.py machine.scxml --backend cpp --output generatedcpp --name machine
 
 
 # generate C code from an SCXML file
