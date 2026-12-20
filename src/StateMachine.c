@@ -3051,11 +3051,30 @@ static ESCX_ProcessStatus ExecuteWorkspaceEntries(ESCX_StateMachine* m, void* d)
  type = Type(m, state);
  ESCX_HPLAN("entry-state",state,type,IsActive(m,state));
  if ((type == ESCX_STATE_HISTORY_SHALLOW) || (type == ESCX_STATE_HISTORY_DEEP)) {
-			r = RestoreHistory(m, state, d);
- if (r != ESCX_STATUS_PROCESSED) {
-     return r;
- }
- continue;
+            if (m->history != (ESCX_HistoryStorage*)0 && m->history->valid[HistorySlot(m,state)] == 0U) {
+                ESCX_UINT16_T pid, first, j;
+                ESCX_BYTE_T count, child;
+                const ESCX_StatePlan* plan;
+                r = ExecuteGeneratedAction(m, &m->definition->states[state].history_default_action, d);
+                if (r != ESCX_STATUS_PROCESSED) return r;
+                pid = HistoryDefaultPlan(m,state);
+                if (pid >= m->definition->plan_count) return ESCX_STATUS_INVALID_ARGUMENT;
+                plan = &m->definition->plans[pid];
+                first = ESCX_ROM_READ_U16(&plan->first_state);
+                count = ESCX_ROM_READ_U8(&plan->state_count);
+                if ((ESCX_UINT16_T)(first + count) > m->definition->plan_state_count) return ESCX_STATUS_INVALID_ARGUMENT;
+                for (j = 0U; j < count; ++j) {
+                    child = ESCX_ROM_READ_U8(&m->definition->plan_states[first+j]);
+                    if (IsActive(m,child) == ESCX_FALSE) {
+                        r = EnterStateTree(m,child,d,0U);
+                        if (r != ESCX_STATUS_PROCESSED) return r;
+                    }
+                }
+            } else {
+                r = RestoreHistory(m,state,d);
+                if (r != ESCX_STATUS_PROCESSED) return r;
+            }
+            continue;
 
 		}
 if (IsActive(m, state) == ESCX_FALSE) {
@@ -3074,6 +3093,10 @@ SetActive(m, state, ESCX_TRUE);
  r = CallState(m, state, d, 2);
  if (r != ESCX_STATUS_PROCESSED) {
      return r;
+ }
+ if (type == ESCX_STATE_COMPOUND) {
+     r = ExecuteGeneratedAction(m, &m->definition->states[state].initial_action, d);
+     if (r != ESCX_STATUS_PROCESSED) return r;
  }
 
 		}
