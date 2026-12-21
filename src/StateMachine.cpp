@@ -4,6 +4,8 @@
 #include <algorithm>
 #include <codecvt>
 #include <locale>
+#include <sstream>
+#include <iomanip>
 #include <cstdlib>
 #include <cerrno>
 #include <limits>
@@ -11,6 +13,8 @@
 #include <algorithm>
 #include <codecvt>
 #include <locale>
+#include <sstream>
+#include <iomanip>
 #include <utility>
 namespace escxml {
 StateMachine::StateMachine(std::vector<State> states, std::vector<Transition> transitions,
@@ -214,7 +218,20 @@ static double scalarNumber(const Value& v) {
     while(last>first && (t[last-1]==' ' || t[last-1]=='\t' || t[last-1]=='\n' || t[last-1]=='\r')) --last;
     if(first==last) return 0.0;
     const std::string token=t.substr(first,last-first);
-    // Reject hex, Infinity, locale-specific and trailing junk until separately validated.
+    if(token=="Infinity" || token=="+Infinity") return std::numeric_limits<double>::infinity();
+    if(token=="-Infinity") return -std::numeric_limits<double>::infinity();
+    if(token.size()>2 && token[0]=='0' && (token[1]=='x'||token[1]=='X'||token[1]=='b'||token[1]=='B'||token[1]=='o'||token[1]=='O')) {
+        const int base=(token[1]=='x'||token[1]=='X')?16:(token[1]=='b'||token[1]=='B')?2:8;
+        double n=0.0;
+        for(std::size_t j=2;j<token.size();++j) {
+            const unsigned char c=static_cast<unsigned char>(token[j]);
+            const int digit=c>='0'&&c<='9'?c-'0':c>='a'&&c<='f'?c-'a'+10:c>='A'&&c<='F'?c-'A'+10:-1;
+            if(digit<0||digit>=base) return std::numeric_limits<double>::quiet_NaN();
+            n=n*base+digit;
+        }
+        return n;
+    }
+    // Decimal grammar is validated before strtod; locale-specific forms fail closed.
     std::size_t i=0;
     if(token[i]=='+' || token[i]=='-') ++i;
     bool digits=false;
@@ -560,11 +577,25 @@ Value StateMachine::numericBinary(const Value& left,const Value& right,char op) 
     const double a=scalarNumber(left),b=scalarNumber(right);
     double result=std::numeric_limits<double>::quiet_NaN();
     switch(op) {
-    case '+': result=a+b; break;
+    case '+':
+        if(left.type==Value::Type::string || right.type==Value::Type::string) {
+            const auto toText=[](const Value& v)->std::string {
+                if(v.type==Value::Type::string) return v.text;
+                if(v.type==Value::Type::undefined) return "undefined";
+                if(v.type==Value::Type::null_value) return "null";
+                if(v.type==Value::Type::boolean) return v.boolean?"true":"false";
+                if(std::isnan(v.number)) return "NaN";
+                if(std::isinf(v.number)) return std::signbit(v.number)?"-Infinity":"Infinity";
+                if(v.number==0.0) return "0";
+                std::ostringstream stream;stream.imbue(std::locale::classic());stream<<std::setprecision(15)<<v.number;return stream.str();
+            };
+            return Value::stringValue(toText(left)+toText(right));
+        }
+        result=a+b; break;
     case '-': result=a-b; break;
     case '*': result=a*b; break;
     case '/':
-        if(b==0.0) result=(std::isnan(a)||a==0.0)?std::numeric_limits<double>::quiet_NaN():std::copysign(std::numeric_limits<double>::infinity(),a*b);
+        if(b==0.0) result=(std::isnan(a)||a==0.0)?std::numeric_limits<double>::quiet_NaN():std::copysign(std::numeric_limits<double>::infinity(),a)*std::copysign(1.0,b);
         else result=a/b;
         break;
     case '%': result=(b==0.0 || std::isinf(a))?std::numeric_limits<double>::quiet_NaN():std::fmod(a,b); break;

@@ -2,6 +2,9 @@
 REM python converter\escxmlc.py  --backend cpp --output generated --name --explicit-final pass
 
 
+python converter\escxmlc.py converter\tests\fixtures\cpp_stage31_numeric_edges_pass_fail.scxml --backend cpp --output generated --name cpp_stage31_numeric_edges_pass --explicit-final pass
+
+
 
 python converter\escxmlc.py converter\tests\fixtures\cpp_stage30_numeric_coercion_pass_fail.scxml --backend cpp --output generated --name cpp_stage30_numeric_coercion_pass --explicit-final pass
 
