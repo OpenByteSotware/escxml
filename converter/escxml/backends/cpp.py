@@ -125,9 +125,19 @@ def expression_tree_cpp(expression):
             if n.id=='ESCX_UNDEFINED': return 'escxml::Value::undefinedValue()'
             return 'm.getValue(%s)' % quoted(n.id)
         if isinstance(n,ast.Attribute) and isinstance(n.value,ast.Name) and n.attr=='length':
-            return 'escxml::Value::numberValue(static_cast<double>(m.arrayLength(%s)))' % quoted(n.value.id)
+            name=n.value.id
+            return 'escxml::Value::numberValue(static_cast<double>(m.%s(%s)))' % ('arrayLength' if name in _array_names else 'stringLength',quoted(name))
         if isinstance(n,ast.Subscript) and isinstance(n.value,ast.Name):
-            return 'm.arrayAtExpression(%s, %s)' % (quoted(n.value.id),emit(n.slice))
+            name=n.value.id
+            if name in _array_names: return 'm.arrayAtExpression(%s, %s)' % (quoted(name),emit(n.slice))
+            return 'm.stringIndex(m.getValue(%s), %s)' % (quoted(name),emit(n.slice))
+        if isinstance(n,ast.Call) and isinstance(n.func,ast.Attribute) and n.func.attr in ('charAt','charCodeAt','substring','slice','substr','indexOf','lastIndexOf','includes','startsWith','endsWith','concat','replace','replaceAll','toUpperCase','toLowerCase','trim','trimStart','trimEnd'):
+            receiver=n.func.value
+            if not isinstance(receiver,(ast.Name,ast.Call)): raise NotImplementedError('cpp string receiver')
+            if isinstance(receiver,ast.Name) and receiver.id in _array_names: pass
+            else:
+                if n.keywords or len(n.args)>2: raise NotImplementedError('cpp string arguments')
+                return 'm.stringEvaluate(%s, %s, std::vector<escxml::Value>{%s})' % (emit(receiver),quoted(n.func.attr),', '.join(emit(a) for a in n.args))
         if isinstance(n,ast.Call) and isinstance(n.func,ast.Attribute) and isinstance(n.func.value,ast.Name):
             name=n.func.value.id; method=n.func.attr
             if n.keywords: raise NotImplementedError('cpp array keyword arguments')
@@ -232,6 +242,14 @@ def actions_cpp(actions):
             if transform:
                 parts.append(transform)
                 continue
+            if not re.search(r'\.(?:push|pop|shift|unshift|splice|sort|reverse)\s*\(',expression):
+                try:
+                    tree_value=expression_tree_cpp(expression)
+                except (NotImplementedError,ValueError,SyntaxError):
+                    tree_value=None
+                if tree_value is not None:
+                    parts.append('m.setValue(%s, %s);' % (quoted(location),tree_value))
+                    continue
             call=array_call(expression)
             if call:
                 method=re.search(r'\.(\w+)\(',expression).group(1)

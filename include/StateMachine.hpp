@@ -65,6 +65,8 @@ public:
     void arraySet(const std::string& name, std::size_t index, const Value& value);
     std::size_t arrayLength(const std::string& name) const;
     std::size_t stringLength(const std::string& name) const;
+    Value stringEvaluate(const Value& source, const std::string& method, const std::vector<Value>& arguments) const;
+    Value stringIndex(const Value& source, const Value& index) const;
     Value stringAt(const std::string& name, long index) const;
     Value stringCharAt(const std::string& name, long index) const;
     Value stringCharCodeAt(const std::string& name, long index) const;

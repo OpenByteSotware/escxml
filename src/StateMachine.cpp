@@ -559,6 +559,56 @@ double StateMachine::requireNumber(const Value& value) const {
     if(value.type!=Value::Type::number) throw std::invalid_argument("numeric expression requires Number");
     return value.number;
 }
+Value StateMachine::stringIndex(const Value& source,const Value& index) const {
+    if(source.type!=Value::Type::string || index.type!=Value::Type::number || !std::isfinite(index.number) || index.number<0 || index.number!=std::floor(index.number) || index.number>=static_cast<double>(source.utf16.size())) return Value::undefinedValue();
+    return Value::codeUnitValue(source.utf16[static_cast<std::size_t>(index.number)]);
+}
+Value StateMachine::stringEvaluate(const Value& source,const std::string& method,const std::vector<Value>& args) const {
+    if(source.type!=Value::Type::string) return Value::undefinedValue();
+    const auto& text=source.utf16;
+    const auto integer=[&](std::size_t index,long fallback)->long {
+        if(index>=args.size()) return fallback;
+        if(args[index].type!=Value::Type::number || !std::isfinite(args[index].number) || args[index].number>static_cast<double>(LONG_MAX) || args[index].number<static_cast<double>(LONG_MIN)) throw std::invalid_argument("string index requires finite Number");
+        return static_cast<long>(args[index].number);
+    };
+    const auto clamp=[&](long x)->std::size_t {return x<0?0:static_cast<unsigned long>(x)>=text.size()?text.size():static_cast<std::size_t>(x);};
+    if(method=="charAt" || method=="charCodeAt") {
+        const long n=integer(0,0);
+        if(n<0 || static_cast<unsigned long>(n)>=text.size()) return method=="charAt"?Value::stringValue(""):Value::numberValue(std::numeric_limits<double>::quiet_NaN());
+        return method=="charAt"?Value::codeUnitValue(text[static_cast<std::size_t>(n)]):Value::numberValue(static_cast<double>(text[static_cast<std::size_t>(n)]));
+    }
+    if(method=="substring" || method=="slice" || method=="substr") {
+        long start=integer(0,0), end=integer(1,LONG_MAX);
+        std::size_t a,b;
+        if(method=="substring") {a=clamp(start);b=end==LONG_MAX?text.size():clamp(end);if(a>b) std::swap(a,b);}
+        else {a=start<0?static_cast<std::size_t>(std::max(0L,static_cast<long>(text.size())+start)):clamp(start);
+            if(method=="substr") b=end==LONG_MAX?text.size():a+std::min(text.size()-a,static_cast<std::size_t>(std::max(0L,end)));
+            else b=end==LONG_MAX?text.size():end<0?static_cast<std::size_t>(std::max(0L,static_cast<long>(text.size())+end)):clamp(end);}
+        return fromUtf16(text.substr(a,b>a?b-a:0));
+    }
+    if(method=="indexOf" || method=="lastIndexOf" || method=="includes" || method=="startsWith" || method=="endsWith" || method=="concat") {
+        if(args.empty() || args[0].type!=Value::Type::string) return Value::undefinedValue();
+        const auto& pattern=args[0].utf16;
+        if(method=="concat") return fromUtf16(text+pattern);
+        const long start=integer(1,method=="lastIndexOf"?LONG_MAX:0);
+        if(method=="startsWith") {const auto pos=clamp(start);return Value::booleanValue(pos<=text.size() && pattern.size()<=text.size()-pos && text.compare(pos,pattern.size(),pattern)==0);}
+        if(method=="endsWith") {const auto end= args.size()>1?clamp(start):text.size();return Value::booleanValue(pattern.size()<=end && text.compare(end-pattern.size(),pattern.size(),pattern)==0);}
+        const auto found=method=="lastIndexOf"?text.rfind(pattern,start==LONG_MAX?text.size():clamp(start)):text.find(pattern,clamp(start));
+        return method=="includes"?Value::booleanValue(found!=std::u16string::npos):Value::numberValue(found==std::u16string::npos?-1.0:static_cast<double>(found));
+    }
+    if(method=="toUpperCase" || method=="toLowerCase" || method=="trim" || method=="trimStart" || method=="trimEnd" || method=="replace" || method=="replaceAll") {
+        std::u16string result=text;
+        if(method=="replace" || method=="replaceAll") {
+            if(args.size()!=2 || args[0].type!=Value::Type::string || args[1].type!=Value::Type::string) return Value::undefinedValue();
+            const auto& needle=args[0].utf16;const auto& replacement=args[1].utf16;
+            if(needle.empty()) {if(method=="replace") result=replacement+result;else {result=replacement;for(char16_t c:text){result.push_back(c);result+=replacement;if(result.size()>64)return Value::undefinedValue();}}}
+            else {std::size_t pos=0;while((pos=result.find(needle,pos))!=std::u16string::npos){if(result.size()-needle.size()+replacement.size()>64)return Value::undefinedValue();result.replace(pos,needle.size(),replacement);pos+=replacement.size();if(method=="replace")break;}}
+        } else if(method=="toUpperCase" || method=="toLowerCase") {for(auto& c:result){if(method=="toUpperCase" && c>=u'a' && c<=u'z')c=static_cast<char16_t>(c-32);else if(method=="toLowerCase" && c>=u'A' && c<=u'Z')c=static_cast<char16_t>(c+32);}}
+        else {const auto space=[](char16_t c){return c==u' '||c==u'\t'||c==u'\r'||c==u'\n'||c==0x00A0||c==0xFEFF;};std::size_t a=0,b=result.size();if(method!="trimEnd")while(a<b&&space(result[a]))++a;if(method!="trimStart")while(b>a&&space(result[b-1]))--b;result=result.substr(a,b-a);}
+        return fromUtf16(result);
+    }
+    return Value::undefinedValue();
+}
 void StateMachine::setValue(const std::string& name, const Value& value) {values_[name]=value;}
 Value StateMachine::getValue(const std::string& name) const {
     const auto it=values_.find(name);
