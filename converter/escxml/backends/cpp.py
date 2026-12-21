@@ -55,6 +55,19 @@ def actions_cpp(actions):
             else:
                 sendid=attrs.get('sendid') or literal_string_expression(expression)
                 parts.append('m.cancel(%s);' % quoted(sendid))
+        elif action.kind == 'assign':
+            attrs=action.attributes
+            location=attrs.get('location','').strip()
+            expression=attrs.get('expr','')
+            if not re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*',location):
+                raise NotImplementedError('cpp assign requires simple variable location')
+            try:
+                value=quoted(literal_string_expression(expression))
+            except NotImplementedError:
+                if not re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*',expression.strip()):
+                    raise NotImplementedError('cpp assign expression requires string literal or variable')
+                value='m.getString(%s)' % quoted(expression.strip())
+            parts.append('m.setString(%s, %s);' % (quoted(location),value))
         elif action.kind == 'log':
             # Logging has no state-machine side effect. Preserve it as an explicit no-op
             # until the C++ host logging callback is exposed.
@@ -69,6 +82,10 @@ def guard_cpp(condition):
         return '{}'
     match = re.fullmatch(r"\s*_event\.name\s*(===|==|!==|!=)\s*(['\"])([^'\"]+)\2\s*", condition)
     if not match:
+        scalar=re.fullmatch(r"\s*([A-Za-z_][A-Za-z_0-9]*)\s*(===|==|!==|!=)\s*(['\"])([^'\"]*)\3\s*",condition)
+        if scalar:
+            variable,op,_,value=scalar.groups()
+            return '[](const escxml::StateMachine& m) { return m.getString(%s) %s %s; }' % (quoted(variable), '!=' if '!' in op else '==', quoted(value))
         raise NotImplementedError('cpp guard expression: ' + condition)
     op, _, value = match.groups()
     return '[](const escxml::StateMachine& m) { return m.currentEventName() %s %s; }' % (
