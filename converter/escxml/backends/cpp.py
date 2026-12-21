@@ -86,6 +86,7 @@ def array_transform(expr, destination):
     match=re.fullmatch(r'('+IDENT+r')\.(slice|concat|reverse|fill|copyWithin|sort|splice)\(([^()]*)\)',expr)
     if not match: return None
     source,method,args=match.groups()
+    if source not in _array_names: return None
     arguments=[x.strip() for x in args.split(',')] if args.strip() else []
     if method=='sort':
         if arguments or destination!=source: raise NotImplementedError('cpp numeric sort requires same destination and no comparator')
