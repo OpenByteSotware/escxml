@@ -1,0 +1,6 @@
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" initial="start">
+ <datamodel><data id="first" expr="4"/><data id="second" expr="5"/><data id="word" expr="'apple'"/><data id="other" expr="'banana'"/></datamodel>
+ <state id="start"><transition cond="first &lt; second &amp;&amp; word &lt; other" target="next"/><transition target="fail"/></state>
+ <state id="next"><transition cond="first !== second &amp;&amp; word === 'apple' &amp;&amp; first !== '4'" target="pass"/><transition target="fail"/></state>
+ <final id="pass"/><final id="fail"/>
+</scxml>

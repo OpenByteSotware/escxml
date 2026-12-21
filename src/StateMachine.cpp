@@ -187,6 +187,21 @@ bool Value::abstractEquals(const Value& other) const {
     // Number/string coercion is not supported until a validated parser is available.
     return false;
 }
+bool Value::relationalCompare(const Value& other, const std::string& op) const {
+    if(type==Type::string && other.type==Type::string) {
+        if(op=="<") return text<other.text;
+        if(op=="<=") return text<=other.text;
+        if(op==">") return text>other.text;
+        if(op==">=") return text>=other.text;
+    }
+    if(type==Type::number && other.type==Type::number) {
+        if(op=="<") return number<other.number;
+        if(op=="<=") return number<=other.number;
+        if(op==">") return number>other.number;
+        if(op==">=") return number>=other.number;
+    }
+    return false;
+}
 void StateMachine::setValue(const std::string& name, const Value& value) {values_[name]=value;}
 Value StateMachine::getValue(const std::string& name) const {
     const auto it=values_.find(name);

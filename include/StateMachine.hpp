@@ -24,6 +24,7 @@ struct Value {
     static Value stringValue(const std::string& x) { Value v; v.type=Type::string; v.text=x; return v; }
     bool strictEquals(const Value& other) const;
     bool abstractEquals(const Value& other) const;
+    bool relationalCompare(const Value& other, const std::string& op) const;
     bool truthy() const;
 };
 using Action = std::function<void(StateMachine&)>;

@@ -181,9 +181,26 @@ def guard_cpp(condition):
     if not condition: return '{}'
     return '[](const escxml::StateMachine& m) { return '+_logical_guard(condition)+'; }'
 
+def _comparison_operand(expr):
+    expr=expr.strip()
+    if re.fullmatch(IDENT,expr): return 'm.getValue(%s)' % quoted(expr)
+    return tagged_literal(expr)
+
 def _guard_leaf(condition):
     if not condition:
         return '{}'
+    operand=r'(?:'+IDENT+r'|'+NUM+r'|true|false|null|undefined|\"[^\"]*\"|\'[^\']*\')'
+    comparison=re.fullmatch(r'\s*('+operand+r')\s*(===|!==|==|!=|<=|>=|<|>)\s*('+operand+r')\s*',condition)
+    if comparison:
+        left,op,right=comparison.groups()
+        lhs=_comparison_operand(left);rhs=_comparison_operand(right)
+        if op in ('===','!==','==','!='):
+            method='strictEquals' if op in ('===','!==') else 'abstractEquals'
+            body='%s.%s(%s)' % (lhs,method,rhs)
+            if op in ('!==','!='): body='!('+body+')'
+        else:
+            body='%s.relationalCompare(%s, %s)' % (lhs,rhs,quoted(op))
+        return '[](const escxml::StateMachine& m) { return %s; }' % body
     if re.fullmatch(r'\s*!?\s*(?:'+IDENT+r'|true|false|null|undefined|'+NUM+r')\s*',condition):
         return truth_guard(condition)
     equality=re.fullmatch(r'\s*('+IDENT+r')\s*(===|!==|==|!=)\s*(true|false|null|undefined|'+NUM+r')\s*',condition)
