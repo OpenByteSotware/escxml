@@ -132,6 +132,9 @@ def expression_tree_cpp(expression):
             name=n.value.id
             if name in _array_names: return 'm.arrayAtExpression(%s, %s)' % (quoted(name),emit(n.slice))
             return 'm.stringIndex(m.getValue(%s), %s)' % (quoted(name),emit(n.slice))
+        if isinstance(n,ast.Call) and isinstance(n.func,ast.Attribute) and isinstance(n.func.value,ast.Name) and n.func.value.id=='String' and n.func.attr=='fromCharCode':
+            if len(n.args)!=1 or n.keywords: raise NotImplementedError('cpp fromCharCode arity')
+            return 'escxml::StateMachine::stringFromCharCode(static_cast<long>(m.toNumber(%s)))' % emit(n.args[0])
         if isinstance(n,ast.Call) and isinstance(n.func,ast.Name) and n.func.id=='In':
             if len(n.args)!=1 or not isinstance(n.args[0],ast.Constant) or not isinstance(n.args[0].value,str) or n.keywords:
                 raise NotImplementedError('cpp In requires one literal state id')
@@ -245,6 +248,13 @@ def actions_cpp(actions):
             transform=array_transform(expression,location)
             if transform:
                 parts.append(transform)
+                continue
+            regex_match=re.fullmatch(r"\s*("+IDENT+r")\.replace\(\s*/((?:\\.|[^/])*)/([gi]*)\s*,\s*('(?:[^'\\]|\\.)*'|\"(?:[^\"\\]|\\.)*\")\s*\)\s*",expression,re.S)
+            if regex_match:
+                source,pattern,flags,replacement=regex_match.groups()
+                if len(set(flags))!=len(flags) or re.search(r'(?<!\\)[*+?{}()\[\]|]',pattern):
+                    raise NotImplementedError('cpp unsupported regex replacement')
+                parts.append('m.setValue(%s, m.stringRegexReplace(%s, %s, %s, %s));' % (quoted(location),quoted(source),quoted(pattern),quoted(flags),tagged_literal(replacement)))
                 continue
             if not re.search(r'\.(?:push|pop|shift|unshift|splice|sort|reverse)\s*\(',expression):
                 try:
