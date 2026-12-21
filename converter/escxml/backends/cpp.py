@@ -31,7 +31,12 @@ def actions_cpp(actions):
                 if millis: raise NotImplementedError('delayed internal send')
                 parts.append('m.raise(%s);' % quoted(event))
             else:
-                parts.append('m.send(%s, std::chrono::milliseconds(%d));' % (quoted(event),millis))
+                parts.append('m.send(%s, std::chrono::milliseconds(%d), %s);' % (quoted(event),millis,quoted(attrs.get('id',''))))
+        elif action.kind == 'cancel':
+            attrs=action.attributes
+            if not attrs.get('sendid') or attrs.get('sendidexpr'):
+                raise NotImplementedError('cpp cancel requires literal sendid')
+            parts.append('m.cancel(%s);' % quoted(attrs['sendid']))
         elif action.kind == 'log':
             # Logging has no state-machine side effect. Preserve it as an explicit no-op
             # until the C++ host logging callback is exposed.

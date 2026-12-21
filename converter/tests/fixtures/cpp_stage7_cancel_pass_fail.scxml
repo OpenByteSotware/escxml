@@ -1,0 +1,12 @@
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" initial="waiting">
+ <state id="waiting">
+  <onentry>
+   <send id="abort-me" event="timeout" delay="30ms"/>
+   <cancel sendid="abort-me"/>
+   <send event="complete" delay="50ms"/>
+  </onentry>
+  <transition event="timeout" target="fail"/>
+  <transition event="complete" target="pass"/>
+ </state>
+ <final id="pass"/><final id="fail"/>
+</scxml>

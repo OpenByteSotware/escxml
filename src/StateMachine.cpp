@@ -154,9 +154,14 @@ std::chrono::milliseconds StateMachine::timeUntilNextTimer() const {
     return std::chrono::duration_cast<std::chrono::milliseconds>(next-now)+std::chrono::milliseconds(1);
 }
 void StateMachine::raise(const std::string& event) {internal_.push_back(event);}
-void StateMachine::send(const std::string& event, std::chrono::milliseconds delay) {
+void StateMachine::send(const std::string& event, std::chrono::milliseconds delay, const std::string& sendid) {
     if(delay.count()<=0) external_.push_back(event);
-    else scheduled_.push_back({event,std::chrono::steady_clock::now()+delay});
+    else scheduled_.push_back({event,std::chrono::steady_clock::now()+delay,sendid});
+}
+void StateMachine::cancel(const std::string& sendid) {
+    if(sendid.empty()) return;
+    scheduled_.erase(std::remove_if(scheduled_.begin(),scheduled_.end(),
+        [&sendid](const Scheduled& item) {return item.sendid==sendid;}),scheduled_.end());
 }
 Status StateMachine::dispatch(const std::string& event) {
     if(!valid_) return Status::invalid_definition;

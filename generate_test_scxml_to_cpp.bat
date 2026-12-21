@@ -2,6 +2,10 @@
 REM python converter\escxmlc.py  --backend cpp --output generated --name --explicit-final pass
 
 
+python converter\escxmlc.py converter\tests\fixtures\cpp_stage7_cancel_pass_fail.scxml --backend cpp --output generated --name cpp_stage7_cancel_pass --explicit-final pass
+
+
+
 python converter\escxmlc.py converter\tests\fixtures\cpp_stage6_delayed_pass_fail.scxml --backend cpp --output generated --name cpp_stage6_delayed_pass --explicit-final pass
 
 
@@ -22,7 +26,6 @@ python converter\escxmlc.py conformance\w3c\mandatory\Auto\test396.scxml --backe
 python converter\escxmlc.py conformance\w3c\adapted\ecmascript\test399.scxml --backend cpp --output generated --name w3c_adapt_test399
 
 python converter\escxmlc.py conformance\w3c\mandatory\Auto\test399.scxml --backend cpp --output generated --name w3c_test399_pass --explicit-final pass
-
 
 
 
