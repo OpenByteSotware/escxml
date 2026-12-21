@@ -18,6 +18,19 @@ def literal_string_expression(expression):
     return match.group(2)
 
 
+NUM = r'-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?'
+IDENT = r'[A-Za-z_][A-Za-z_0-9]*'
+def number_expression(expr):
+    expr=(expr or '').strip()
+    if re.fullmatch(NUM,expr): return expr
+    if re.fullmatch(IDENT,expr): return 'm.getNumber(%s)' % quoted(expr)
+    match=re.fullmatch(r'('+IDENT+r')\s*([+*\/-])\s*('+NUM+r')',expr)
+    if match:
+        var,op,num=match.groups()
+        if op=='/' and float(num)==0: raise NotImplementedError('division by zero literal')
+        return '(m.getNumber(%s) %s %s)' % (quoted(var),op,num)
+    raise NotImplementedError('cpp numeric expression: '+expr)
+
 def actions_cpp(actions):
     parts = []
     for action in actions:
@@ -61,6 +74,10 @@ def actions_cpp(actions):
             expression=attrs.get('expr','')
             if not re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*',location):
                 raise NotImplementedError('cpp assign requires simple variable location')
+            numeric = bool(re.fullmatch(NUM,expression.strip()) or re.fullmatch(IDENT+r'\s*[+*\/-]\s*'+NUM,expression.strip()))
+            if numeric:
+                parts.append('m.setNumber(%s, %s);' % (quoted(location),number_expression(expression)))
+                continue
             try:
                 value=quoted(literal_string_expression(expression))
             except NotImplementedError:
@@ -86,6 +103,11 @@ def guard_cpp(condition):
         if scalar:
             variable,op,_,value=scalar.groups()
             return '[](const escxml::StateMachine& m) { return m.getString(%s) %s %s; }' % (quoted(variable), '!=' if '!' in op else '==', quoted(value))
+        numeric=re.fullmatch(r'\s*('+IDENT+r')\s*(===|==|!==|!=|<=|>=|<|>)\s*('+NUM+r')\s*',condition)
+        if numeric:
+            var,op,num=numeric.groups()
+            op={'===':'==','!==':'!='}.get(op,op)
+            return '[](const escxml::StateMachine& m) { return m.getNumber(%s) %s %s; }' % (quoted(var),op,num)
         raise NotImplementedError('cpp guard expression: ' + condition)
     op, _, value = match.groups()
     return '[](const escxml::StateMachine& m) { return m.currentEventName() %s %s; }' % (
@@ -113,7 +135,8 @@ class CppBackend(Backend):
             if item.owner_state or not re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*',item.id):
                 raise NotImplementedError('cpp supports only top-level simple string variables')
             if item.expression is not None:
-                literal_string_expression(item.expression)
+                try: literal_string_expression(item.expression)
+                except NotImplementedError: number_expression(item.expression)
         for node in flat:
             if node.initial_transition is not None:
                 raise NotImplementedError('cpp stage 1 does not support initial-transition executable content')
@@ -150,7 +173,7 @@ class CppBackend(Backend):
         output.mkdir(parents=True, exist_ok=True)
         header = '#pragma once\n#include "StateMachine.hpp"\nnamespace generated {\nescxml::StateMachine make_%s();\n}\n' % name
         source = '#include "%s.hpp"\nnamespace generated {\nescxml::StateMachine make_%s() {\n    escxml::StateMachine m(\n      {\n%s\n      },\n      {\n%s\n      },\n      {%s});\n%s    return m;\n}\n}\n' % (
-            name, name, ',\n'.join(state_lines), ',\n'.join(transitions), ', '.join(str(index[x]) for x in initial), ''.join('    m.setString(%s, %s);\n' % (quoted(item.id), quoted(literal_string_expression(item.expression)) if item.expression else quoted('')) for item in machine.data))
+            name, name, ',\n'.join(state_lines), ',\n'.join(transitions), ', '.join(str(index[x]) for x in initial), ''.join('    m.setNumber(%s, %s);\n' % (quoted(item.id), item.expression.strip()) if item.expression and re.fullmatch(NUM,item.expression.strip()) else '    m.setString(%s, %s);\n' % (quoted(item.id), quoted(literal_string_expression(item.expression)) if item.expression else quoted('')) for item in machine.data))
         final = getattr(options, 'explicit_final', None)
         if final is not None and final not in index:
             raise ValueError('explicit final state not found')

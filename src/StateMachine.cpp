@@ -163,6 +163,11 @@ std::string StateMachine::getString(const std::string& name) const {
     const auto it=strings_.find(name);
     return it==strings_.end() ? std::string() : it->second;
 }
+void StateMachine::setNumber(const std::string& name, double value) {numbers_[name]=value;}
+double StateMachine::getNumber(const std::string& name) const {
+    const auto it=numbers_.find(name);
+    return it==numbers_.end() ? 0.0 : it->second;
+}
 std::string StateMachine::sendWithIdLocation(const std::string& event, std::chrono::milliseconds delay, const std::string& location) {
     const std::string id="escx-send-"+std::to_string(++next_send_id_);
     setString(location,id);

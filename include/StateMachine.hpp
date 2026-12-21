@@ -43,6 +43,8 @@ public:
     void cancel(const std::string& sendid);
     void setString(const std::string& name, const std::string& value);
     std::string getString(const std::string& name) const;
+    void setNumber(const std::string& name, double value);
+    double getNumber(const std::string& name) const;
     std::string sendWithIdLocation(const std::string& event, std::chrono::milliseconds delay, const std::string& location);
     const std::string& currentEventName() const noexcept { return current_event_; }
     bool isActive(const std::string& id) const;
@@ -67,6 +69,7 @@ private:
     struct Scheduled { std::string event; std::chrono::steady_clock::time_point due; std::string sendid; };
     std::vector<Scheduled> scheduled_;
     std::map<std::string, std::string> strings_;
+    std::map<std::string, double> numbers_;
     std::size_t next_send_id_ = 0;
     std::string final_;
     std::string current_event_;
