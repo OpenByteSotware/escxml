@@ -112,7 +112,7 @@ bool StateMachine::transition(const std::string& event) {
         if(!match) continue;
         int depth=0;
         for(int i=t.source;i>=0;i=states_[i].parent) ++depth;
-        int domain=t.target<0 ? -2 : (t.internal && descendant(t.target,t.source) ? t.source : commonAncestor(states_[t.source].parent,t.target));
+        int domain=t.target<0 ? -2 : (t.internal && states_[t.source].kind==Kind::compound && t.target!=t.source && descendant(t.target,t.source) ? t.source : commonAncestor(states_[t.source].parent,t.target));
         Candidate c{&t,depth,domain,{}};
         if(t.target>=0) {
             for(std::size_t i=0;i<states_.size();++i) {
