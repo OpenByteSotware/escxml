@@ -541,9 +541,9 @@ class CppBackend(Backend):
             if any(t.transition_type not in ('external', 'internal') or len(t.targets) > 1 for t in node.transitions):
                 raise NotImplementedError('cpp stage 1 requires single-target, unconditional transitions without actions')
         for item in machine.data:
-            if item.owner_state or not re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*',item.id):
+            if not re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*',item.id):
                 raise NotImplementedError('cpp supports only top-level simple string variables')
-            if item.expression is not None:
+            if item.expression is not None and not item.owner_state:
                 array_literal(item.expression) if item.expression.strip().startswith("[") else tagged_literal(item.expression)
         for node in flat:
             if node.initial_transition is not None:
@@ -559,6 +559,17 @@ class CppBackend(Backend):
             if node.kind == 'state' and node.states and len(node.initial or [node.states[0].id]) != 1:
                 raise NotImplementedError('cpp stage 1 supports one initial child per compound state')
         state_lines = []
+        def data_expression(expr):
+            if not expr: return 'escxml::Value::undefinedValue()'
+            if expr.strip().startswith('['): raise NotImplementedError('cpp state-local arrays not yet supported')
+            return expression_tree_cpp(expr)
+        local_data = {}
+        for item in machine.data:
+            if item.owner_state: local_data.setdefault(item.owner_state, []).append(item)
+        for owner in local_data:
+            if owner not in index: raise ValueError('unknown datamodel owner: '+owner)
+        binding = machine.binding or 'early'
+        if binding not in ('early','late'): raise NotImplementedError('cpp datamodel binding: '+binding)
         for node in flat:
             children = (node.initial or [node.states[0].id]) if node.states else []
             if node.kind == 'history':
@@ -569,10 +580,11 @@ class CppBackend(Backend):
                     'parallel': 'parallel', 'history': 'deep_history' if node.history_type == 'deep' else 'shallow_history'}[node.kind]
             done = node.done_data_expression
             done_callback = '[](const escxml::StateMachine& m) { return %s; }' % (('m.getValue(%s)' % quoted(done)) if re.fullmatch(IDENT,done or '') else tagged_literal(done)) if done else '{}'
-            state_lines.append('        {%s, %d, %s, {%s}, escxml::Kind::%s, %s, %s, %s}' % (
+            local_init = ''.join('m.initializeData(%s, %s);' % (quoted(item.id), data_expression(item.expression)) for item in local_data.get(node.id, []))
+            state_lines.append('        {%s, %d, %s, {%s}, escxml::Kind::%s, %s, %s, %s, %s}' % (
                 quoted(node.id), index.get(node.parent, -1),
                 'true' if node.kind == 'final' else 'false',
-                ', '.join(str(index[c]) for c in children), kind, '[ ](escxml::StateMachine& m) {'+entry+'}' if entry else '{}', '[ ](escxml::StateMachine& m) {'+leaving+'}' if leaving else '{}', done_callback))
+                ', '.join(str(index[c]) for c in children), kind, '[ ](escxml::StateMachine& m) {'+entry+'}' if entry else '{}', '[ ](escxml::StateMachine& m) {'+leaving+'}' if leaving else '{}', done_callback, '[](escxml::StateMachine& m) {'+local_init+'}' if local_init else '{}'))
         transitions = []
         for node in flat:
             if node.kind == 'history': continue
@@ -583,7 +595,7 @@ class CppBackend(Backend):
         output.mkdir(parents=True, exist_ok=True)
         header = '#pragma once\n#include "StateMachine.hpp"\nnamespace generated {\nescxml::StateMachine make_%s();\n}\n' % name
         source = '#include "%s.hpp"\nnamespace generated {\nescxml::StateMachine make_%s() {\n    escxml::StateMachine m(\n      {\n%s\n      },\n      {\n%s\n      },\n      {%s});\n%s    return m;\n}\n}\n' % (
-            name, name, ',\n'.join(state_lines), ',\n'.join(transitions), ', '.join(str(index[x]) for x in initial), ''.join(('    m.setArray(%s, %s);\n' % (quoted(item.id),array_literal(item.expression)) if item.expression and item.expression.strip().startswith('[') else '    m.setValue(%s, %s);\n' % (quoted(item.id),tagged_literal(item.expression) if item.expression else 'escxml::Value::undefinedValue()')) for item in machine.data))
+            name, name, ',\n'.join(state_lines), ',\n'.join(transitions), ', '.join(str(index[x]) for x in initial), ''.join(('    m.setArray(%s, %s);\n' % (quoted(item.id),array_literal(item.expression)) if item.expression and item.expression.strip().startswith('[') else '    m.setValue(%s, %s);\n' % (quoted(item.id),tagged_literal(item.expression) if item.expression else 'escxml::Value::undefinedValue()')) for item in machine.data if not item.owner_state))
         final = getattr(options, 'explicit_final', None)
         if final is not None and final not in index:
             raise ValueError('explicit final state not found')

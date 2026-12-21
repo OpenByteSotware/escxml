@@ -77,6 +77,7 @@ bool StateMachine::enter(int index,bool descend) {
     }
     if(active_[index]) return true;
     active_[index]=true;
+    if(s.data_init && !data_initialized_[index]) { s.data_init(*this); data_initialized_[index]=true; }
     if(s.onentry) s.onentry(*this);
     if(s.final_state && s.parent<0) {finished_=true;final_=s.id;}
     if(descend) {
@@ -166,6 +167,7 @@ Status StateMachine::initialize() {
     if(!valid_) return Status::invalid_definition;
     std::fill(active_.begin(),active_.end(),false);
     for(auto& h:history_) h.clear();
+    data_initialized_.assign(states_.size(),false);
     completion_sent_.assign(states_.size(),false); pending_done_data_.clear(); current_event_data_=Value::undefinedValue();
     internal_.clear();external_.clear();scheduled_.clear();next_send_id_=0;final_.clear();current_event_.clear();finished_=false;exhausted_=false;
     for(int i:initial_) if(!enter(i)) return Status::invalid_definition;
@@ -670,6 +672,7 @@ Value StateMachine::stringEvaluate(const Value& source,const std::string& method
     }
     return Value::undefinedValue();
 }
+void StateMachine::initializeData(const std::string& name, const Value& value) { setValue(name,value); }
 void StateMachine::setValue(const std::string& name, const Value& value) {values_[name]=value;}
 Value StateMachine::getValue(const std::string& name) const {
     const auto it=values_.find(name);

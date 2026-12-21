@@ -40,6 +40,7 @@ struct State {
     Action onentry;
     Action onexit;
     std::function<Value(const StateMachine&)> done_data;
+    Action data_init;
 };
 struct Transition {
     int source = -1;
@@ -98,6 +99,7 @@ public:
     double toNumber(const Value& value) const;
     Value numericBinary(const Value& left, const Value& right, char op) const;
     void setValue(const std::string& name, const Value& value);
+    void initializeData(const std::string& name, const Value& value);
     Value getValue(const std::string& name) const;
     void copyValue(const std::string& destination, const std::string& source);
     void setString(const std::string& name, const std::string& value);
@@ -135,6 +137,7 @@ private:
     Value current_event_data_;
     std::map<std::string, Value> pending_done_data_;
     std::vector<bool> completion_sent_;
+    std::vector<bool> data_initialized_;
     bool finished_ = false;
     bool valid_ = true;
     bool exhausted_ = false;
