@@ -29,23 +29,32 @@ def actions_cpp(actions):
             attrs=action.attributes
             event=attrs.get('event')
             delay=attrs.get('delay', '0ms')
-            if not event or any(k in attrs for k in ('eventexpr','delayexpr','targetexpr','typeexpr','namelist','idlocation')) or attrs.get('target','') not in ('','#_internal') or attrs.get('type','') not in ('','http://www.w3.org/TR/scxml/#SCXMLEventProcessor'):
+            if not event or any(k in attrs for k in ('eventexpr','delayexpr','targetexpr','typeexpr','namelist')) or attrs.get('target','') not in ('','#_internal') or attrs.get('type','') not in ('','http://www.w3.org/TR/scxml/#SCXMLEventProcessor'):
                 raise NotImplementedError('cpp send supports only literal local events')
             m=re.fullmatch(r'([0-9]+(?:\.[0-9]+)?)(ms|s)',delay)
             if delay=='0ms': millis=0
             elif not m: raise NotImplementedError('cpp send delay: '+delay)
             else: millis=round(float(m.group(1))*(1000 if m.group(2)=='s' else 1))
+            if attrs.get('idlocation') and (attrs.get('id') or not re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*',attrs['idlocation'])):
+                raise NotImplementedError('cpp send idlocation must name a simple variable without id')
             if attrs.get('target')=='#_internal':
                 if millis: raise NotImplementedError('delayed internal send')
                 parts.append('m.raise(%s);' % quoted(event))
             else:
-                parts.append('m.send(%s, std::chrono::milliseconds(%d), %s);' % (quoted(event),millis,quoted(attrs.get('id',''))))
+                if attrs.get('idlocation'):
+                    parts.append('m.sendWithIdLocation(%s, std::chrono::milliseconds(%d), %s);' % (quoted(event),millis,quoted(attrs['idlocation'])))
+                else:
+                    parts.append('m.send(%s, std::chrono::milliseconds(%d), %s);' % (quoted(event),millis,quoted(attrs.get('id',''))))
         elif action.kind == 'cancel':
             attrs=action.attributes
             if bool(attrs.get('sendid')) == bool(attrs.get('sendidexpr')):
                 raise NotImplementedError('cpp cancel requires exactly one sendid or sendidexpr')
-            sendid = attrs.get('sendid') or literal_string_expression(attrs.get('sendidexpr'))
-            parts.append('m.cancel(%s);' % quoted(sendid))
+            expression=attrs.get('sendidexpr')
+            if expression and re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*',expression.strip()):
+                parts.append('m.cancel(m.getString(%s));' % quoted(expression.strip()))
+            else:
+                sendid=attrs.get('sendid') or literal_string_expression(expression)
+                parts.append('m.cancel(%s);' % quoted(sendid))
         elif action.kind == 'log':
             # Logging has no state-machine side effect. Preserve it as an explicit no-op
             # until the C++ host logging callback is exposed.
@@ -83,8 +92,11 @@ class CppBackend(Backend):
                 raise NotImplementedError('cpp stage 1 supports only simple and compound states and final states without executable content')
             if any(t.transition_type not in ('external', 'internal') or len(t.targets) != 1 for t in node.transitions):
                 raise NotImplementedError('cpp stage 1 requires single-target, unconditional transitions without actions')
-        if machine.data:
-            raise NotImplementedError('cpp stage 1 does not support datamodels or parallel states')
+        for item in machine.data:
+            if item.owner_state or not re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*',item.id):
+                raise NotImplementedError('cpp supports only top-level simple string variables')
+            if item.expression is not None:
+                literal_string_expression(item.expression)
         for node in flat:
             if node.initial_transition is not None:
                 raise NotImplementedError('cpp stage 1 does not support initial-transition executable content')
@@ -120,8 +132,8 @@ class CppBackend(Backend):
         output = Path(output) / name
         output.mkdir(parents=True, exist_ok=True)
         header = '#pragma once\n#include "StateMachine.hpp"\nnamespace generated {\nescxml::StateMachine make_%s();\n}\n' % name
-        source = '#include "%s.hpp"\nnamespace generated {\nescxml::StateMachine make_%s() {\n    return escxml::StateMachine(\n      {\n%s\n      },\n      {\n%s\n      },\n      {%s});\n}\n}\n' % (
-            name, name, ',\n'.join(state_lines), ',\n'.join(transitions), ', '.join(str(index[x]) for x in initial))
+        source = '#include "%s.hpp"\nnamespace generated {\nescxml::StateMachine make_%s() {\n    escxml::StateMachine m(\n      {\n%s\n      },\n      {\n%s\n      },\n      {%s});\n%s    return m;\n}\n}\n' % (
+            name, name, ',\n'.join(state_lines), ',\n'.join(transitions), ', '.join(str(index[x]) for x in initial), ''.join('    m.setString(%s, %s);\n' % (quoted(item.id), quoted(literal_string_expression(item.expression)) if item.expression else quoted('')) for item in machine.data))
         final = getattr(options, 'explicit_final', None)
         if final is not None and final not in index:
             raise ValueError('explicit final state not found')

@@ -1,0 +1,11 @@
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" initial="waiting">
+ <datamodel><data id="pending" expr="''"/></datamodel>
+ <state id="waiting"><onentry>
+  <send event="timeout" delay="25ms" idlocation="pending"/>
+  <cancel sendidexpr="pending"/>
+  <send event="complete" delay="40ms"/>
+ </onentry>
+ <transition event="timeout" target="fail"/>
+ <transition event="complete" target="pass"/>
+ </state><final id="pass"/><final id="fail"/>
+</scxml>

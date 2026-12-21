@@ -139,7 +139,7 @@ Status StateMachine::initialize() {
     if(!valid_) return Status::invalid_definition;
     std::fill(active_.begin(),active_.end(),false);
     for(auto& h:history_) h.clear();
-    internal_.clear();external_.clear();scheduled_.clear();final_.clear();current_event_.clear();finished_=false;exhausted_=false;
+    internal_.clear();external_.clear();scheduled_.clear();next_send_id_=0;final_.clear();current_event_.clear();finished_=false;exhausted_=false;
     for(int i:initial_) if(!enter(i)) return Status::invalid_definition;
     checkCompletion();stabilize();
     if(!internal_.empty()) return process();
@@ -157,6 +157,17 @@ void StateMachine::raise(const std::string& event) {internal_.push_back(event);}
 void StateMachine::send(const std::string& event, std::chrono::milliseconds delay, const std::string& sendid) {
     if(delay.count()<=0) external_.push_back(event);
     else scheduled_.push_back({event,std::chrono::steady_clock::now()+delay,sendid});
+}
+void StateMachine::setString(const std::string& name, const std::string& value) {strings_[name]=value;}
+std::string StateMachine::getString(const std::string& name) const {
+    const auto it=strings_.find(name);
+    return it==strings_.end() ? std::string() : it->second;
+}
+std::string StateMachine::sendWithIdLocation(const std::string& event, std::chrono::milliseconds delay, const std::string& location) {
+    const std::string id="escx-send-"+std::to_string(++next_send_id_);
+    setString(location,id);
+    send(event,delay,id);
+    return id;
 }
 void StateMachine::cancel(const std::string& sendid) {
     if(sendid.empty()) return;
