@@ -89,6 +89,7 @@ public:
     long arrayIndexOf(const std::string& name, const Value& value, long from = 0) const;
     long arrayLastIndexOf(const std::string& name, const Value& value, long from = LONG_MAX) const;
     bool arrayIncludes(const std::string& name, const Value& value, long from = 0) const;
+    double requireNumber(const Value& value) const;
     void setValue(const std::string& name, const Value& value);
     Value getValue(const std::string& name) const;
     void copyValue(const std::string& destination, const std::string& source);

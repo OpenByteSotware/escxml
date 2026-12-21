@@ -111,6 +111,44 @@ def array_transform(expr, destination):
     if not 2<=len(arguments)<=3 or any(not re.fullmatch(r'-?\d+',x) for x in arguments): raise NotImplementedError('cpp copyWithin integer bounds')
     return 'm.arrayCopyWithin(%s, %s);' % (quoted(source),', '.join(arguments))
 
+def expression_tree_cpp(expression):
+    """Compile the existing validated expression AST; never execute Python expressions."""
+    from escxml.expressions import parse_expression
+    node=parse_expression(expression).tree
+    def emit(n):
+        if isinstance(n,ast.Constant):
+            if type(n.value) is bool: return 'escxml::Value::booleanValue(%s)' % str(n.value).lower()
+            if type(n.value) in (int,float): return 'escxml::Value::numberValue(%s)' % repr(n.value)
+            if isinstance(n.value,str): return 'escxml::Value::stringValue(%s)' % quoted(n.value)
+        if isinstance(n,ast.Name):
+            if n.id=='ESCX_NULL': return 'escxml::Value::nullValue()'
+            if n.id=='ESCX_UNDEFINED': return 'escxml::Value::undefinedValue()'
+            return 'm.getValue(%s)' % quoted(n.id)
+        if isinstance(n,ast.UnaryOp) and isinstance(n.op,(ast.USub,ast.UAdd)):
+            return 'escxml::Value::numberValue(%s%s)' % ('-' if isinstance(n.op,ast.USub) else '+',num(n.operand))
+        if isinstance(n,ast.BinOp) and isinstance(n.op,(ast.Add,ast.Sub,ast.Mult,ast.Div,ast.Mod)):
+            op={ast.Add:'+',ast.Sub:'-',ast.Mult:'*',ast.Div:'/',ast.Mod:'%'}[type(n.op)]
+            if op=='%': return 'escxml::Value::numberValue(std::fmod(%s, %s))' % (num(n.left),num(n.right))
+            return 'escxml::Value::numberValue((%s %s %s))' % (num(n.left),op,num(n.right))
+        if isinstance(n,ast.Compare) and len(n.ops)==1:
+            lhs,rhs=emit(n.left),emit(n.comparators[0]);op=n.ops[0]
+            if isinstance(op,(ast.Is,ast.IsNot,ast.Eq,ast.NotEq)):
+                method='strictEquals' if isinstance(op,(ast.Is,ast.IsNot)) else 'abstractEquals'
+                body='(%s).%s(%s)' % (lhs,method,rhs)
+                if isinstance(op,(ast.IsNot,ast.NotEq)): body='!'+body
+            else:
+                symbol={ast.Lt:'<',ast.LtE:'<=',ast.Gt:'>',ast.GtE:'>='}.get(type(op))
+                if symbol is None: raise NotImplementedError('cpp tree comparison')
+                body='(%s).relationalCompare(%s, %s)' % (lhs,rhs,quoted(symbol))
+            return 'escxml::Value::booleanValue(%s)' % body
+        if isinstance(n,ast.UnaryOp) and isinstance(n.op,ast.Not):
+            return 'escxml::Value::booleanValue(!(%s).truthy())' % emit(n.operand)
+        raise NotImplementedError('cpp expression tree node: '+type(n).__name__)
+    def num(n):
+        value=emit(n)
+        return 'm.requireNumber(%s)' % value
+    return emit(node)
+
 def actions_cpp(actions):
     parts = []
     for action in actions:
@@ -189,6 +227,13 @@ def actions_cpp(actions):
             numeric = bool(re.fullmatch(NUM,expression.strip()) or re.fullmatch(IDENT+r'\s*[+*\/-]\s*'+NUM,expression.strip()))
             if numeric:
                 parts.append('m.setNumber(%s, %s);' % (quoted(location),number_expression(expression)))
+                continue
+            try:
+                tree_value=expression_tree_cpp(expression)
+            except (NotImplementedError,ValueError,SyntaxError):
+                tree_value=None
+            if tree_value is not None:
+                parts.append('m.setValue(%s, %s);' % (quoted(location),tree_value))
                 continue
             try:
                 value=quoted(literal_string_expression(expression))

@@ -549,6 +549,10 @@ Value StateMachine::stringRegexReplace(const std::string& name,const std::string
     }
     return fromUtf16(result);
 }
+double StateMachine::requireNumber(const Value& value) const {
+    if(value.type!=Value::Type::number) throw std::invalid_argument("numeric expression requires Number");
+    return value.number;
+}
 void StateMachine::setValue(const std::string& name, const Value& value) {values_[name]=value;}
 Value StateMachine::getValue(const std::string& name) const {
     const auto it=values_.find(name);
