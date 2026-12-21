@@ -115,6 +115,7 @@ def array_transform(expr, destination):
 
 def expression_tree_cpp(expression):
     """Compile the existing validated expression AST; never execute Python expressions."""
+    expression=re.sub(r'\btypeof\s+(_sessionid|_name)\b', r"'string'", expression)
     from escxml.expressions import parse_expression
     node=parse_expression(expression).tree
     def emit(n):
@@ -123,6 +124,19 @@ def expression_tree_cpp(expression):
             if type(n.value) in (int,float): return 'escxml::Value::numberValue(%s)' % repr(n.value)
             if isinstance(n.value,str): return 'escxml::Value::stringValue(%s)' % quoted(n.value)
         if isinstance(n,ast.Attribute) and isinstance(n.value,ast.Name) and n.value.id=='_event' and n.attr=='data': return 'm.currentEventData()'
+        if isinstance(n,ast.Name) and n.id in ('_sessionid','_name'):
+            return 'escxml::Value::stringValue(m.%s())' % ('sessionId' if n.id=='_sessionid' else 'machineName')
+        if isinstance(n,ast.Name) and n.id=='_ioprocessors':
+            return 'escxml::Value::booleanValue(true)'
+        if isinstance(n,ast.Attribute) and isinstance(n.value,ast.Name) and n.value.id in ('_sessionid','_name') and n.attr=='length':
+            return 'escxml::Value::numberValue(static_cast<double>(m.%s().size()))' % ('sessionId' if n.value.id=='_sessionid' else 'machineName')
+        if isinstance(n,ast.Attribute) and isinstance(n.value,ast.Name) and n.value.id=='_event':
+            if n.attr=='name': return 'escxml::Value::stringValue(m.currentEventName())'
+            if n.attr=='type': return 'escxml::Value::stringValue(m.currentEventType())'
+            if n.attr=='origintype': return 'm.currentEventType()=="platform" ? escxml::Value::stringValue("platform") : escxml::Value::undefinedValue()'
+            if n.attr in ('sendid','origin','invokeid'): return 'escxml::Value::undefinedValue()'
+        if isinstance(n,ast.UnaryOp) and isinstance(n.op,ast.Not) and isinstance(n.operand,ast.Name) and n.operand.id in ('_sessionid','_name'):
+            return 'escxml::Value::stringValue("string")'
         if isinstance(n,ast.Name):
             if n.id=='ESCX_NULL': return 'escxml::Value::nullValue()'
             if n.id=='ESCX_UNDEFINED': return 'escxml::Value::undefinedValue()'
@@ -594,8 +608,8 @@ class CppBackend(Backend):
         output = Path(output) / name
         output.mkdir(parents=True, exist_ok=True)
         header = '#pragma once\n#include "StateMachine.hpp"\nnamespace generated {\nescxml::StateMachine make_%s();\n}\n' % name
-        source = '#include "%s.hpp"\nnamespace generated {\nescxml::StateMachine make_%s() {\n    escxml::StateMachine m(\n      {\n%s\n      },\n      {\n%s\n      },\n      {%s});\n%s    return m;\n}\n}\n' % (
-            name, name, ',\n'.join(state_lines), ',\n'.join(transitions), ', '.join(str(index[x]) for x in initial), ''.join(('    m.setArray(%s, %s);\n' % (quoted(item.id),array_literal(item.expression)) if item.expression and item.expression.strip().startswith('[') else '    m.setValue(%s, %s);\n' % (quoted(item.id),tagged_literal(item.expression) if item.expression else 'escxml::Value::undefinedValue()')) for item in machine.data if not item.owner_state))
+        source = '#include "%s.hpp"\nnamespace generated {\nescxml::StateMachine make_%s() {\n    escxml::StateMachine m(\n      {\n%s\n      },\n      {\n%s\n      },\n      {%s});\n    m.setMachineName(%s);\n%s    return m;\n}\n}\n' % (
+            name, name, ',\n'.join(state_lines), ',\n'.join(transitions), ', '.join(str(index[x]) for x in initial), quoted(machine.name or name), ''.join(('    m.setArray(%s, %s);\n' % (quoted(item.id),array_literal(item.expression)) if item.expression and item.expression.strip().startswith('[') else '    m.setValue(%s, %s);\n' % (quoted(item.id),tagged_literal(item.expression) if item.expression else 'escxml::Value::undefinedValue()')) for item in machine.data if not item.owner_state))
         final = getattr(options, 'explicit_final', None)
         if final is not None and final not in index:
             raise ValueError('explicit final state not found')

@@ -151,6 +151,33 @@ python converter\escxmlc.py C:\projects\SourceCode\git_repos\open_source\escxml\
 
 python converter\escxmlc.py conformance\w3c\mandatory\Auto\test144.scxml --backend cpp --output generated --name w3c_test144_pass --explicit-final pass
 
+
+python converter\escxmlc.py converter/tests/fixtures/stage119_w3c_event_scope.scxml --backend cpp --output generated --name stage119_w3c_event_scope
+
+python converter\escxmlc.py converter\tests\fixtures\stage121_w3c_system_variables.scxml --backend cpp --output generated --name stage121_w3c_system_variables
+
+python converter\escxmlc.py converter/tests/fixtures/stage120_w3c_system_context.scxml --backend cpp --output generated --name stage120_w3c_system_context
+
+python converter\escxmlc.py converter\tests\fixtures\stage122_w3c_event_metadata.scxml --backend cpp --output generated --name stage122_w3c_event_metadata
+
+python converter\escxmlc.py converter\tests\fixtures\stage123_w3c_early_binding.scxml --backend cpp --output generated --name stage123_w3c_early_binding
+
+python converter\escxmlc.py converter\tests\fixtures\stage123_w3c_late_binding.scxml --backend cpp --output generated --name stage123_w3c_late_binding
+
+python converter\escxmlc.py converter\tests\fixtures\stage124_w3c_transition_domains.scxml --backend cpp --output generated --name stage124_w3c_transition_domains
+
+python converter\escxmlc.py converter\tests\fixtures\stage125_w3c_history.scxml --backend cpp --output generated --name stage125_w3c_history
+
+python converter\escxmlc.py converter\tests\fixtures\stage126_w3c_eventless_first.scxml --backend cpp --output generated --name stage126_w3c_eventless_first
+
+python converter\escxmlc.py converter\tests\fixtures\stage126_w3c_microstep_order.scxml --backend cpp --output generated --name stage126_w3c_microstep_order
+
+python converter\escxmlc.py converter\tests\fixtures\stage126_w3c_optimal_set.scxml --backend cpp --output generated --name stage126_w3c_optimal_set
+
+python converter\escxmlc.py converter\tests\fixtures\stage127_w3c_error_queue.scxml --backend cpp --output generated --name stage127_w3c_error_queue
+
+python converter\escxmlc.py converter\tests\fixtures\stage127_w3c_invoke_external_order.scxml --backend cpp --output generated --name stage127_w3c_invoke_external_order
+
 exit /b 0
 
 REM STOP HERE******************************
@@ -158,32 +185,6 @@ REM STOP HERE******************************
 
 REM python converter\escxmlc.py converter/tests/fixtures/benchmark_256_states.scxml --backend c --output generated --name benchmark_256
 
-
-python converter\escxmlc.py converter/tests/fixtures/stage119_w3c_event_scope.scxml --backend c --output generated --name stage119_w3c_event_scope
-
-python converter\escxmlc.py converter\tests\fixtures\stage121_w3c_system_variables.scxml --backend c --output generated --name stage121_w3c_system_variables
-
-python converter\escxmlc.py converter/tests/fixtures/stage120_w3c_system_context.scxml --backend c --output generated --name stage120_w3c_system_context
-
-python converter\escxmlc.py converter\tests\fixtures\stage122_w3c_event_metadata.scxml --backend c --output generated --name stage122_w3c_event_metadata
-
-python converter\escxmlc.py converter\tests\fixtures\stage123_w3c_early_binding.scxml --backend c --output generated --name stage123_w3c_early_binding
-
-python converter\escxmlc.py converter\tests\fixtures\stage123_w3c_late_binding.scxml --backend c --output generated --name stage123_w3c_late_binding
-
-python converter\escxmlc.py converter\tests\fixtures\stage124_w3c_transition_domains.scxml --backend c --output generated --name stage124_w3c_transition_domains
-
-python converter\escxmlc.py converter\tests\fixtures\stage125_w3c_history.scxml --backend c --output generated --name stage125_w3c_history
-
-python converter\escxmlc.py converter\tests\fixtures\stage126_w3c_eventless_first.scxml --backend c --output generated --name stage126_w3c_eventless_first
-
-python converter\escxmlc.py converter\tests\fixtures\stage126_w3c_microstep_order.scxml --backend c --output generated --name stage126_w3c_microstep_order
-
-python converter\escxmlc.py converter\tests\fixtures\stage126_w3c_optimal_set.scxml --backend c --output generated --name stage126_w3c_optimal_set
-
-python converter\escxmlc.py converter\tests\fixtures\stage127_w3c_error_queue.scxml --backend c --output generated --name stage127_w3c_error_queue
-
-python converter\escxmlc.py converter\tests\fixtures\stage127_w3c_invoke_external_order.scxml --backend c --output generated --name stage127_w3c_invoke_external_order
 
 python converter\escxmlc.py converter\tests\fixtures\stage128_parent.scxml --backend c --output generated --name stage128_parent
 

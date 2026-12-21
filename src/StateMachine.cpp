@@ -717,8 +717,9 @@ Status StateMachine::process() {
         if(internal_.empty() && external_.empty()) break;
         if(++steps>1024) return Status::step_limit;
         std::string event;
-        if(!internal_.empty()) {event=std::move(internal_.front());internal_.pop_front();}
-        else {event=std::move(external_.front());external_.pop_front();}
+        if(!internal_.empty()) {current_event_type_="internal";event=std::move(internal_.front());internal_.pop_front();}
+        else {current_event_type_="external";event=std::move(external_.front());external_.pop_front();}
+        if(event=="error.execution" || event=="error.communication") current_event_type_="platform";
         current_event_=event;
         auto payload=pending_done_data_.find(event);
         current_event_data_=payload==pending_done_data_.end()?Value::undefinedValue():payload->second;
@@ -726,7 +727,7 @@ Status StateMachine::process() {
         transition(event);stabilize();
         if(exhausted_) return Status::step_limit;
     }
-    current_event_.clear(); current_event_data_=Value::undefinedValue();
+    current_event_.clear(); current_event_type_.clear(); current_event_data_=Value::undefinedValue();
     return valid_ ? Status::processed : Status::invalid_definition;
 }
 Value StateMachine::currentEventData() const { return current_event_data_; }

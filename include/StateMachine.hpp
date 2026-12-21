@@ -61,6 +61,10 @@ public:
     std::chrono::milliseconds timeUntilNextTimer() const;
     void raise(const std::string& event);
     Value currentEventData() const;
+    const std::string& sessionId() const noexcept { return session_id_; }
+    const std::string& machineName() const noexcept { return machine_name_; }
+    void setMachineName(const std::string& name) { machine_name_=name; }
+    const std::string& currentEventType() const noexcept { return current_event_type_; }
     void send(const std::string& event, std::chrono::milliseconds delay, const std::string& sendid = {});
     void cancel(const std::string& sendid);
     void setArray(const std::string& name, const std::vector<Value>& elements);
@@ -134,6 +138,9 @@ private:
     std::size_t next_send_id_ = 0;
     std::string final_;
     std::string current_event_;
+    std::string current_event_type_;
+    std::string session_id_="1";
+    std::string machine_name_;
     Value current_event_data_;
     std::map<std::string, Value> pending_done_data_;
     std::vector<bool> completion_sent_;
