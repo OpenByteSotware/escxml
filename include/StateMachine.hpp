@@ -23,6 +23,8 @@ struct Value {
     static Value numberValue(double x) { Value v; v.type=Type::number; v.number=x; return v; }
     static Value stringValue(const std::string& x) { Value v; v.type=Type::string; v.text=x; return v; }
     bool strictEquals(const Value& other) const;
+    bool abstractEquals(const Value& other) const;
+    bool truthy() const;
 };
 using Action = std::function<void(StateMachine&)>;
 struct State {

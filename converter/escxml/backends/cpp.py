@@ -110,9 +110,30 @@ def actions_cpp(actions):
     return ' '.join(parts)
 
 
+def truth_guard(expression):
+    expression=expression.strip()
+    neg=False
+    if expression.startswith('!'):
+        neg=True
+        expression=expression[1:].strip()
+    if re.fullmatch(IDENT,expression):
+        body='m.getValue(%s).truthy()' % quoted(expression)
+    elif expression in ('true','false','null','undefined') or re.fullmatch(NUM,expression):
+        body=tagged_literal(expression)+'.truthy()'
+    else:
+        raise NotImplementedError('cpp truthiness expression: '+expression)
+    return '[](const escxml::StateMachine& m) { return %s(%s); }' % ('!' if neg else '',body)
+
 def guard_cpp(condition):
     if not condition:
         return '{}'
+    if re.fullmatch(r'\s*!?\s*(?:'+IDENT+r'|true|false|null|undefined|'+NUM+r')\s*',condition):
+        return truth_guard(condition)
+    equality=re.fullmatch(r'\s*('+IDENT+r')\s*(===|!==|==|!=)\s*(true|false|null|undefined|'+NUM+r')\s*',condition)
+    if equality:
+        var,op,literal=equality.groups()
+        method='strictEquals' if op in ('===','!==') else 'abstractEquals'
+        return '[](const escxml::StateMachine& m) { return %sm.getValue(%s).%s(%s); }' % ('!' if op in ('!==','!=') else '',quoted(var),method,tagged_literal(literal))
     match = re.fullmatch(r"\s*_event\.name\s*(===|==|!==|!=)\s*(['\"])([^'\"]+)\2\s*", condition)
     if not match:
         scalar=re.fullmatch(r"\s*([A-Za-z_][A-Za-z_0-9]*)\s*(===|==|!==|!=)\s*(['\"])([^'\"]*)\3\s*",condition)

@@ -1,4 +1,5 @@
 #include "StateMachine.hpp"
+#include <cmath>
 #include <algorithm>
 #include <utility>
 namespace escxml {
@@ -166,6 +167,24 @@ bool Value::strictEquals(const Value& other) const {
     case Type::number: return number==other.number;
     case Type::string: return text==other.text;
     }
+    return false;
+}
+bool Value::truthy() const {
+    switch(type) {
+    case Type::undefined: case Type::null_value: return false;
+    case Type::boolean: return boolean;
+    case Type::number: return number!=0.0 && !std::isnan(number);
+    case Type::string: return !text.empty();
+    }
+    return false;
+}
+bool Value::abstractEquals(const Value& other) const {
+    if(type==other.type) return strictEquals(other);
+    if((type==Type::null_value && other.type==Type::undefined) ||
+       (type==Type::undefined && other.type==Type::null_value)) return true;
+    if(type==Type::boolean) return Value::numberValue(boolean ? 1.0 : 0.0).abstractEquals(other);
+    if(other.type==Type::boolean) return abstractEquals(Value::numberValue(other.boolean ? 1.0 : 0.0));
+    // Number/string coercion is not supported until a validated parser is available.
     return false;
 }
 void StateMachine::setValue(const std::string& name, const Value& value) {values_[name]=value;}

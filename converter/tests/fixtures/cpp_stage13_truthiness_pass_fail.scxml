@@ -1,0 +1,8 @@
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" initial="start">
+ <datamodel><data id="empty" expr="''"/><data id="flag" expr="true"/><data id="nothing" expr="null"/><data id="missing"/></datamodel>
+ <state id="start"><transition cond="!empty" target="second"/><transition target="fail"/></state>
+ <state id="second"><transition cond="flag" target="third"/><transition target="fail"/></state>
+ <state id="third"><transition cond="nothing == undefined" target="fourth"/><transition target="fail"/></state>
+ <state id="fourth"><transition cond="missing === undefined" target="pass"/><transition target="fail"/></state>
+ <final id="pass"/><final id="fail"/>
+</scxml>
