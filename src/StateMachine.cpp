@@ -269,6 +269,53 @@ std::size_t StateMachine::arrayLength(const std::string& name) const {
     const auto it=arrays_.find(name);
     return it==arrays_.end() ? 0 : it->second.size();
 }
+std::size_t StateMachine::arrayPush(const std::string& name, const Value& value) {
+    auto& a=arrays_.at(name);
+    if(a.size()>=16) throw std::out_of_range("array capacity 16 exceeded");
+    a.push_back(value); return a.size();
+}
+Value StateMachine::arrayPop(const std::string& name) {
+    auto& a=arrays_.at(name);
+    if(a.empty()) return Value::undefinedValue();
+    Value result=a.back(); a.pop_back(); return result;
+}
+std::size_t StateMachine::arrayUnshift(const std::string& name, const Value& value) {
+    auto& a=arrays_.at(name);
+    if(a.size()>=16) throw std::out_of_range("array capacity 16 exceeded");
+    a.insert(a.begin(),value); return a.size();
+}
+Value StateMachine::arrayShift(const std::string& name) {
+    auto& a=arrays_.at(name);
+    if(a.empty()) return Value::undefinedValue();
+    Value result=a.front(); a.erase(a.begin()); return result;
+}
+static long searchStart(long from, std::size_t size) {
+    if(from<0) { const long n=static_cast<long>(size); return from < -n ? 0 : n+from; }
+    return from;
+}
+long StateMachine::arrayIndexOf(const std::string& name, const Value& value, long from) const {
+    const auto& a=arrays_.at(name); long start=searchStart(from,a.size());
+    for(long i=start;i<static_cast<long>(a.size());++i)
+        if(a[static_cast<std::size_t>(i)].strictEquals(value)) return i;
+    return -1;
+}
+long StateMachine::arrayLastIndexOf(const std::string& name, const Value& value, long from) const {
+    const auto& a=arrays_.at(name);
+    if(a.empty()) return -1;
+    long start=from<0 ? static_cast<long>(a.size())+from : from;
+    if(start>=static_cast<long>(a.size())) start=static_cast<long>(a.size())-1;
+    for(long i=start;i>=0;--i)
+        if(a[static_cast<std::size_t>(i)].strictEquals(value)) return i;
+    return -1;
+}
+bool StateMachine::arrayIncludes(const std::string& name, const Value& value, long from) const {
+    const auto& a=arrays_.at(name); long start=searchStart(from,a.size());
+    for(long i=start;i<static_cast<long>(a.size());++i) {
+        const Value& item=a[static_cast<std::size_t>(i)];
+        if(item.strictEquals(value) || (item.type==Value::Type::number && value.type==Value::Type::number && std::isnan(item.number) && std::isnan(value.number))) return true;
+    }
+    return false;
+}
 void StateMachine::setValue(const std::string& name, const Value& value) {values_[name]=value;}
 Value StateMachine::getValue(const std::string& name) const {
     const auto it=values_.find(name);

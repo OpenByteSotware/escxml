@@ -1,6 +1,7 @@
 #ifndef ESCX_CPP_STATE_MACHINE_HPP
 #define ESCX_CPP_STATE_MACHINE_HPP
 #include <cstddef>
+#include <climits>
 #include <chrono>
 #include <deque>
 #include <functional>
@@ -61,6 +62,13 @@ public:
     Value arrayAt(const std::string& name, std::size_t index) const;
     void arraySet(const std::string& name, std::size_t index, const Value& value);
     std::size_t arrayLength(const std::string& name) const;
+    std::size_t arrayPush(const std::string& name, const Value& value);
+    Value arrayPop(const std::string& name);
+    std::size_t arrayUnshift(const std::string& name, const Value& value);
+    Value arrayShift(const std::string& name);
+    long arrayIndexOf(const std::string& name, const Value& value, long from = 0) const;
+    long arrayLastIndexOf(const std::string& name, const Value& value, long from = LONG_MAX) const;
+    bool arrayIncludes(const std::string& name, const Value& value, long from = 0) const;
     void setValue(const std::string& name, const Value& value);
     Value getValue(const std::string& name) const;
     void copyValue(const std::string& destination, const std::string& source);

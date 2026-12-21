@@ -1,0 +1,12 @@
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" initial="start">
+ <datamodel><data id="items" expr="[1,2,1]"/><data id="removed" expr="0"/><data id="count" expr="0"/></datamodel>
+ <state id="start"><onentry>
+  <assign location="count" expr="items.push(3)"/>
+  <assign location="removed" expr="items.pop()"/>
+  <assign location="count" expr="items.unshift(9)"/>
+  <assign location="removed" expr="items.shift()"/>
+ </onentry>
+ <transition cond="items.length === 3 &amp;&amp; items.indexOf(1) === 0 &amp;&amp; items.lastIndexOf(1) === 2 &amp;&amp; items.includes(2) === true &amp;&amp; items.indexOf(1,1) === 2 &amp;&amp; items.includes(9) === false" target="pass"/>
+ <transition target="fail"/>
+ </state><final id="pass"/><final id="fail"/>
+</scxml>

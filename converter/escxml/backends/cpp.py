@@ -58,6 +58,24 @@ def array_literal(expr):
         else: raise NotImplementedError('cpp array elements must be numeric or boolean literals')
     return '{'+', '.join(values)+'}'
 
+def array_call(expr):
+    match=re.fullmatch(r'\s*('+IDENT+r')\.(push|pop|shift|unshift|indexOf|lastIndexOf|includes)\(([^()]*)\)\s*',expr)
+    if not match: return None
+    name,method,args=match.groups()
+    arguments=[x.strip() for x in args.split(',')] if args.strip() else []
+    if method in ('push','unshift','indexOf','lastIndexOf','includes') and len(arguments) not in (1,2):
+        raise NotImplementedError('cpp array method arguments: '+expr)
+    if method in ('push','unshift') and len(arguments)!=1: raise NotImplementedError('cpp array mutation arguments')
+    if method in ('pop','shift') and arguments: raise NotImplementedError('cpp array mutation arguments')
+    if len(arguments)==2 and method not in ('indexOf','lastIndexOf','includes'): raise NotImplementedError('cpp array method arguments')
+    methods={'push':'arrayPush','pop':'arrayPop','shift':'arrayShift','unshift':'arrayUnshift','indexOf':'arrayIndexOf','lastIndexOf':'arrayLastIndexOf','includes':'arrayIncludes'}
+    params=[quoted(name)]
+    if arguments: params.append(tagged_literal(arguments[0]))
+    if len(arguments)==2:
+        if not re.fullmatch(r'-?\d+',arguments[1]): raise NotImplementedError('cpp array search offset')
+        params.append(arguments[1])
+    return 'm.%s(%s)' % (methods[method],', '.join(params))
+
 def actions_cpp(actions):
     parts = []
     for action in actions:
@@ -95,6 +113,8 @@ def actions_cpp(actions):
             else:
                 sendid=attrs.get('sendid') or literal_string_expression(expression)
                 parts.append('m.cancel(%s);' % quoted(sendid))
+        elif action.kind == 'script':
+            raise NotImplementedError('cpp script executable content')
         elif action.kind == 'assign':
             attrs=action.attributes
             location=attrs.get('location','').strip()
@@ -108,6 +128,13 @@ def actions_cpp(actions):
                 continue
             if expression.strip().startswith('['):
                 parts.append('m.setArray(%s, %s);' % (quoted(location),array_literal(expression)))
+                continue
+            call=array_call(expression)
+            if call:
+                method=re.search(r'\.(\w+)\(',expression).group(1)
+                if method=='includes': parts.append('m.setValue(%s, escxml::Value::booleanValue(%s));' % (quoted(location),call))
+                elif method in ('pop','shift'): parts.append('m.setValue(%s, %s);' % (quoted(location),call))
+                else: parts.append('m.setNumber(%s, static_cast<double>(%s));' % (quoted(location),call))
                 continue
             if expression.strip() in ('true','false','null','undefined'):
                 parts.append('m.setValue(%s, %s);' % (quoted(location),tagged_literal(expression)))
@@ -218,6 +245,16 @@ def _guard_leaf(condition):
     if array_match:
         name,index,length,op,literal=array_match.groups()
         lhs=('escxml::Value::numberValue(static_cast<double>(m.arrayLength(%s)))' % quoted(name)) if length else ('m.arrayAt(%s, %s)' % (quoted(name),index))
+        rhs=tagged_literal(literal)
+        if op in ('===','!==','==','!='):
+            expression='%s.%s(%s)' % (lhs,'strictEquals' if op in ('===','!==') else 'abstractEquals',rhs)
+            if op in ('!==','!='): expression='!('+expression+')'
+        else: expression='%s.relationalCompare(%s, %s)' % (lhs,rhs,quoted(op))
+        return '[](const escxml::StateMachine& m) { return '+expression+'; }'
+    callmatch=re.fullmatch(r'\s*('+IDENT+r'\.(?:indexOf|lastIndexOf|includes)\([^()]*\))\s*(===|!==|==|!=|<=|>=|<|>)\s*('+NUM+r'|true|false)\s*',condition)
+    if callmatch:
+        call,op,literal=callmatch.groups(); lowered=array_call(call)
+        lhs='escxml::Value::booleanValue(%s)' % lowered if '.includes(' in call else 'escxml::Value::numberValue(static_cast<double>(%s))' % lowered
         rhs=tagged_literal(literal)
         if op in ('===','!==','==','!='):
             expression='%s.%s(%s)' % (lhs,'strictEquals' if op in ('===','!==') else 'abstractEquals',rhs)
