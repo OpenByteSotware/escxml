@@ -94,13 +94,13 @@ bool StateMachine::enter(int index,bool descend) {
     return true;
 }
 bool StateMachine::transition(const std::string& event) {
-    // SCXML event descriptors match the complete event or a dot-delimited prefix.
-    // A transition from the deepest active source has priority over its ancestors.
-    const Transition* selected=nullptr;
-    int bestDepth=-1;
-    for(const auto& candidate:transitions_) {
-        if(!active_[candidate.source] || (candidate.guard && !candidate.guard(*this))) continue;
-        const std::string& descriptor=candidate.event;
+    // Select a maximal conflict-free set. Descendants preempt ancestors;
+    // independent parallel regions may take transitions in the same microstep.
+    struct Candidate { const Transition* t; int depth; int domain; std::vector<int> exits; };
+    std::vector<Candidate> candidates;
+    for(const auto& t:transitions_) {
+        if(!active_[t.source] || (t.guard && !t.guard(*this))) continue;
+        const std::string& descriptor=t.event;
         bool match=(descriptor==event);
         if(!match && !descriptor.empty() && !event.empty()) {
             if(descriptor=="*") match=true;
@@ -111,28 +111,56 @@ bool StateMachine::transition(const std::string& event) {
         }
         if(!match) continue;
         int depth=0;
-        for(int i=candidate.source;i>=0;i=states_[i].parent) ++depth;
-        if(depth>bestDepth) {selected=&candidate;bestDepth=depth;}
-    }
-    if(selected) {
-        const auto& t=*selected;
-        if(t.target<0) { if(t.action) t.action(*this); return true; }
-        int domain=t.internal && descendant(t.target,t.source) ? t.source : commonAncestor(states_[t.source].parent,t.target);
-        if(domain<0) {
-            for(std::size_t i=0;i<states_.size();++i) if(states_[i].parent<0 && active_[i]) exit(static_cast<int>(i));
-        } else {
-            for(std::size_t i=0;i<states_.size();++i)
-                if(states_[i].parent==domain && active_[i] && descendant(t.source,static_cast<int>(i))) exit(static_cast<int>(i));
+        for(int i=t.source;i>=0;i=states_[i].parent) ++depth;
+        int domain=t.target<0 ? -2 : (t.internal && descendant(t.target,t.source) ? t.source : commonAncestor(states_[t.source].parent,t.target));
+        Candidate c{&t,depth,domain,{}};
+        if(t.target>=0) {
+            for(std::size_t i=0;i<states_.size();++i) {
+                if(!active_[i]) continue;
+                if(domain<0 || (static_cast<int>(i)!=domain && descendant(static_cast<int>(i),domain)))
+                    c.exits.push_back(static_cast<int>(i));
+            }
         }
-        if(t.action) t.action(*this);
+        candidates.push_back(std::move(c));
+    }
+    std::stable_sort(candidates.begin(),candidates.end(),[](const Candidate& a,const Candidate& b){return a.depth>b.depth;});
+    std::vector<Candidate> chosen;
+    for(const auto& c:candidates) {
+        bool conflict=false;
+        for(const auto& x:chosen) {
+            // Only one transition per source ancestry chain, including targetless.
+            if(descendant(c.t->source,x.t->source) || descendant(x.t->source,c.t->source)) {conflict=true;break;}
+            for(int i:c.exits) if(std::find(x.exits.begin(),x.exits.end(),i)!=x.exits.end()) {conflict=true;break;}
+            if(conflict) break;
+        }
+        if(!conflict) chosen.push_back(c);
+    }
+    if(chosen.empty()) return false;
+    // Global exits precede all transition actions. Exit deepest states first.
+    std::vector<int> exits;
+    for(const auto& c:chosen) for(int i:c.exits)
+        if(std::find(exits.begin(),exits.end(),i)==exits.end()) exits.push_back(i);
+    auto depthOf=[this](int i){int d=0;for(;i>=0;i=states_[i].parent)++d;return d;};
+    std::sort(exits.begin(),exits.end(),[&](int a,int b){
+        if(depthOf(a)!=depthOf(b)) return depthOf(a)>depthOf(b);
+        return a>b;
+    });
+    for(int i:exits) if(active_[i]) exit(i);
+    // Transition content is in document order, not priority order.
+    std::sort(chosen.begin(),chosen.end(),[this](const Candidate& a,const Candidate& b){
+        return a.t-&transitions_[0] < b.t-&transitions_[0];
+    });
+    for(const auto& c:chosen) if(c.t->action) c.t->action(*this);
+    // Build ordered entry paths; enter ancestors without default closure until leaf.
+    for(const auto& c:chosen) {
+        if(c.t->target<0) continue;
         std::vector<int> path;
-        for(int i=t.target;i>=0 && i!=domain;i=states_[i].parent) path.push_back(i);
+        for(int i=c.t->target;i>=0 && i!=c.domain;i=states_[i].parent) path.push_back(i);
         for(auto it=path.rbegin();it!=path.rend();++it)
             if(!enter(*it,it+1==path.rend())) {valid_=false;return false;}
-        checkCompletion();
-        return true;
     }
-    return false;
+    checkCompletion();
+    return true;
 }
 void StateMachine::checkCompletion() {
     for(std::size_t i=0;i<states_.size();++i) {

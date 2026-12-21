@@ -240,6 +240,43 @@ python converter\escxmlc.py conformance\w3c\adapted\ecmascript\test503.scxml --b
 python converter\escxmlc.py conformance\w3c\adapted\ecmascript\test412.scxml --backend cpp --output generated --name w3c_adapt_test412
 
 
+python converter\escxmlc.py conformance\w3c\official\ecmascript\test503.scxml --backend cpp --output generated --name w3c_test503
+
+python converter\escxmlc.py conformance\w3c\official\ecmascript\test412.scxml --backend cpp --output generated --name w3c_test412
+
+python converter\escxmlc.py conformance\w3c\adapted\ecmascript\test387.scxml --backend cpp --output generated --name w3c_adapt_test387 
+
+python converter\escxmlc.py conformance\w3c\adapted\ecmascript\test388.scxml --backend cpp --output generated --name  w3c_adapt_test388
+
+python converter\escxmlc.py conformance\w3c\adapted\ecmascript\test579.scxml --backend cpp --output generated --name w3c_adapt_test579
+
+python converter\escxmlc.py conformance\w3c\adapted\ecmascript\test580.scxml --backend cpp --output generated --name w3c_adapt_test580
+
+
+python converter\escxmlc.py conformance\w3c\official\ecmascript\test387.scxml --backend cpp --output generated --name w3c_test387
+
+python converter\escxmlc.py conformance\w3c\official\ecmascript\test388.scxml --backend cpp --output generated --name w3c_test388
+
+python converter\escxmlc.py conformance\w3c\official\ecmascript\test579.scxml --backend cpp --output generated --name w3c_test579
+
+python converter\escxmlc.py conformance\w3c\official\ecmascript\test580.scxml --backend cpp --output generated --name w3c_test580
+
+
+
+python converter\escxmlc.py conformance\w3c\official\ecmascript\test403.scxml --backend cpp --output generated --name w3c_test403 --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\official\ecmascript\test404.scxml --backend cpp --output generated --name w3c_test404 --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\official\ecmascript\test405.scxml --backend cpp --output generated --name w3c_test405 --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\official\ecmascript\test406.scxml --backend cpp --output generated --name w3c_test406 --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\official\ecmascript\test411.scxml --backend cpp --output generated --name w3c_test411 --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\official\ecmascript\test419.scxml --backend cpp --output generated --name w3c_test419 --explicit-final pass
+
+
+
 exit /b 0
 
 REM STOP HERE******************************
@@ -252,39 +289,6 @@ REM python converter\escxmlc.py converter/tests/fixtures/benchmark_256_states.sc
 
 
 
-
-python converter\escxmlc.py conformance\w3c\official\ecmascript\test503.scxml --backend c --output generated --name w3c_test503
-
-python converter\escxmlc.py conformance\w3c\official\ecmascript\test412.scxml --backend c --output generated --name w3c_test412
-
-python converter\escxmlc.py conformance\w3c\adapted\ecmascript\test387.scxml --backend c --output generated --name w3c_adapt_test387 
-
-python converter\escxmlc.py conformance\w3c\adapted\ecmascript\test388.scxml --backend c --output generated --name  w3c_adapt_test388
-
-python converter\escxmlc.py conformance\w3c\adapted\ecmascript\test579.scxml --backend c --output generated --name w3c_adapt_test579
-
-python converter\escxmlc.py conformance\w3c\adapted\ecmascript\test580.scxml --backend c --output generated --name w3c_adapt_test580
-
-
-python converter\escxmlc.py conformance\w3c\official\ecmascript\test387.scxml --backend c --output generated --name w3c_test387
-
-python converter\escxmlc.py conformance\w3c\official\ecmascript\test388.scxml --backend c --output generated --name w3c_test388
-
-python converter\escxmlc.py conformance\w3c\official\ecmascript\test579.scxml --backend c --output generated --name w3c_test579
-
-python converter\escxmlc.py conformance\w3c\official\ecmascript\test580.scxml --backend c --output generated --name w3c_test580
-
-python converter\escxmlc.py conformance\w3c\official\ecmascript\test403.scxml --backend c --output generated --name w3c_test403 --explicit-final pass
-
-python converter\escxmlc.py conformance\w3c\official\ecmascript\test404.scxml --backend c --output generated --name w3c_test404 --explicit-final pass
-
-python converter\escxmlc.py conformance\w3c\official\ecmascript\test405.scxml --backend c --output generated --name w3c_test405 --explicit-final pass
-
-python converter\escxmlc.py conformance\w3c\official\ecmascript\test406.scxml --backend c --output generated --name w3c_test406 --explicit-final pass
-
-python converter\escxmlc.py conformance\w3c\official\ecmascript\test411.scxml --backend c --output generated --name w3c_test411 --explicit-final pass
-
-python converter\escxmlc.py conformance\w3c\official\ecmascript\test419.scxml --backend c --output generated --name w3c_test419 --explicit-final pass
 
 
 python converter\escxmlc.py conformance\w3c\official\ecmascript\test504.scxml --backend c --output generated --name w3c_test504 --explicit-final pass
