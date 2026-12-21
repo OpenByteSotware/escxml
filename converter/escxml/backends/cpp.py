@@ -141,6 +141,15 @@ def expression_tree_cpp(expression):
                 if symbol is None: raise NotImplementedError('cpp tree comparison')
                 body='(%s).relationalCompare(%s, %s)' % (lhs,rhs,quoted(symbol))
             return 'escxml::Value::booleanValue(%s)' % body
+        if isinstance(n,ast.BoolOp) and isinstance(n.op,(ast.And,ast.Or)):
+            # ECMAScript logical operators return an operand, not a Boolean.
+            # Each operand is evaluated once, left-to-right, with short circuiting.
+            parts=[]
+            for operand in n.values[:-1]:
+                parts.append('{ escxml::Value v = %s; if (%sv.truthy()) return v; }' %
+                             (emit(operand), '!' if isinstance(n.op,ast.And) else ''))
+            parts.append('return %s;' % emit(n.values[-1]))
+            return '([&]() -> escxml::Value { %s }())' % ' '.join(parts)
         if isinstance(n,ast.UnaryOp) and isinstance(n.op,ast.Not):
             return 'escxml::Value::booleanValue(!(%s).truthy())' % emit(n.operand)
         raise NotImplementedError('cpp expression tree node: '+type(n).__name__)
@@ -320,7 +329,11 @@ def _logical_guard(expr):
 
 def guard_cpp(condition):
     if not condition: return '{}'
-    return '[](const escxml::StateMachine& m) { return '+_logical_guard(condition)+'; }'
+    try:
+        tree=expression_tree_cpp(condition)
+        return '[](const escxml::StateMachine& m) { return (%s).truthy(); }' % tree
+    except (NotImplementedError, ValueError, SyntaxError):
+        return '[](const escxml::StateMachine& m) { return '+_logical_guard(condition)+'; }'
 
 def _comparison_operand(expr):
     expr=expr.strip()
