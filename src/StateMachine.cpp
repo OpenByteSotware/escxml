@@ -133,13 +133,14 @@ bool StateMachine::transition(const std::string& event) {
 }
 void StateMachine::checkCompletion() {
     for(std::size_t i=0;i<states_.size();++i) {
-        if(!active_[i] || states_[i].kind!=Kind::compound) continue;
+        if(!active_[i] || states_[i].kind!=Kind::compound || completion_sent_[i]) continue;
         bool completed=false;
         for(std::size_t c=0;c<states_.size();++c)
             if(states_[c].parent==static_cast<int>(i) && active_[c] && states_[c].final_state) completed=true;
         if(completed) {
             const std::string event="done.state."+states_[i].id;
-            if(std::find(internal_.begin(),internal_.end(),event)==internal_.end()) raise(event);
+            for(std::size_t c=0;c<states_.size();++c) if(states_[c].parent==static_cast<int>(i) && active_[c] && states_[c].final_state && states_[c].done_data) pending_done_data_[event]=states_[c].done_data(*this);
+            completion_sent_[i]=true; raise(event);
         }
     }
     for(std::size_t i=0;i<states_.size();++i) {
@@ -165,6 +166,7 @@ Status StateMachine::initialize() {
     if(!valid_) return Status::invalid_definition;
     std::fill(active_.begin(),active_.end(),false);
     for(auto& h:history_) h.clear();
+    completion_sent_.assign(states_.size(),false); pending_done_data_.clear(); current_event_data_=Value::undefinedValue();
     internal_.clear();external_.clear();scheduled_.clear();next_send_id_=0;final_.clear();current_event_.clear();finished_=false;exhausted_=false;
     for(int i:initial_) if(!enter(i)) return Status::invalid_definition;
     checkCompletion();stabilize();
@@ -715,14 +717,19 @@ Status StateMachine::process() {
         if(!internal_.empty()) {event=std::move(internal_.front());internal_.pop_front();}
         else {event=std::move(external_.front());external_.pop_front();}
         current_event_=event;
+        auto payload=pending_done_data_.find(event);
+        current_event_data_=payload==pending_done_data_.end()?Value::undefinedValue():payload->second;
+        if(payload!=pending_done_data_.end()) pending_done_data_.erase(payload);
         transition(event);stabilize();
         if(exhausted_) return Status::step_limit;
     }
-    current_event_.clear();
+    current_event_.clear(); current_event_data_=Value::undefinedValue();
     return valid_ ? Status::processed : Status::invalid_definition;
 }
+Value StateMachine::currentEventData() const { return current_event_data_; }
 bool StateMachine::isActive(const std::string& id) const {
     for(std::size_t i=0;i<states_.size();++i) if(states_[i].id==id) return active_[i];
     return false;
 }
 }
+

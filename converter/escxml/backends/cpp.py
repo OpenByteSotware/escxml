@@ -122,6 +122,7 @@ def expression_tree_cpp(expression):
             if type(n.value) is bool: return 'escxml::Value::booleanValue(%s)' % str(n.value).lower()
             if type(n.value) in (int,float): return 'escxml::Value::numberValue(%s)' % repr(n.value)
             if isinstance(n.value,str): return 'escxml::Value::stringValue(%s)' % quoted(n.value)
+        if isinstance(n,ast.Attribute) and isinstance(n.value,ast.Name) and n.value.id=='_event' and n.attr=='data': return 'm.currentEventData()'
         if isinstance(n,ast.Name):
             if n.id=='ESCX_NULL': return 'escxml::Value::nullValue()'
             if n.id=='ESCX_UNDEFINED': return 'escxml::Value::undefinedValue()'
@@ -535,7 +536,7 @@ class CppBackend(Backend):
                 walk(node.states)
         walk(machine.states)
         for node in flat:
-            if node.kind not in ('state', 'final', 'parallel', 'history') or node.invokes or node.initial_transition or node.done_data_expression:
+            if node.kind not in ('state', 'final', 'parallel', 'history') or node.invokes or node.initial_transition:
                 raise NotImplementedError('cpp stage 1 supports only simple and compound states and final states without executable content')
             if any(t.transition_type not in ('external', 'internal') or len(t.targets) > 1 for t in node.transitions):
                 raise NotImplementedError('cpp stage 1 requires single-target, unconditional transitions without actions')
@@ -566,10 +567,12 @@ class CppBackend(Backend):
             leaving = actions_cpp(node.onexit)
             kind = {'state': 'compound' if node.states else 'atomic', 'final': 'final_state',
                     'parallel': 'parallel', 'history': 'deep_history' if node.history_type == 'deep' else 'shallow_history'}[node.kind]
-            state_lines.append('        {%s, %d, %s, {%s}, escxml::Kind::%s, %s, %s}' % (
+            done = node.done_data_expression
+            done_callback = '[](const escxml::StateMachine& m) { return %s; }' % (('m.getValue(%s)' % quoted(done)) if re.fullmatch(IDENT,done or '') else tagged_literal(done)) if done else '{}'
+            state_lines.append('        {%s, %d, %s, {%s}, escxml::Kind::%s, %s, %s, %s}' % (
                 quoted(node.id), index.get(node.parent, -1),
                 'true' if node.kind == 'final' else 'false',
-                ', '.join(str(index[c]) for c in children), kind, '[ ](escxml::StateMachine& m) {'+entry+'}' if entry else '{}', '[ ](escxml::StateMachine& m) {'+leaving+'}' if leaving else '{}'))
+                ', '.join(str(index[c]) for c in children), kind, '[ ](escxml::StateMachine& m) {'+entry+'}' if entry else '{}', '[ ](escxml::StateMachine& m) {'+leaving+'}' if leaving else '{}', done_callback))
         transitions = []
         for node in flat:
             if node.kind == 'history': continue

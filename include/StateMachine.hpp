@@ -39,6 +39,7 @@ struct State {
     Kind kind = Kind::atomic;
     Action onentry;
     Action onexit;
+    std::function<Value(const StateMachine&)> done_data;
 };
 struct Transition {
     int source = -1;
@@ -58,6 +59,7 @@ public:
     bool hasPendingTimers() const noexcept { return !scheduled_.empty(); }
     std::chrono::milliseconds timeUntilNextTimer() const;
     void raise(const std::string& event);
+    Value currentEventData() const;
     void send(const std::string& event, std::chrono::milliseconds delay, const std::string& sendid = {});
     void cancel(const std::string& sendid);
     void setArray(const std::string& name, const std::vector<Value>& elements);
@@ -130,6 +132,9 @@ private:
     std::size_t next_send_id_ = 0;
     std::string final_;
     std::string current_event_;
+    Value current_event_data_;
+    std::map<std::string, Value> pending_done_data_;
+    std::vector<bool> completion_sent_;
     bool finished_ = false;
     bool valid_ = true;
     bool exhausted_ = false;
