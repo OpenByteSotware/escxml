@@ -1,0 +1,8 @@
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" initial="start">
+ <datamodel><data id="source" expr="true"/><data id="copy"/><data id="nothing" expr="null"/></datamodel>
+ <state id="start"><onentry><assign location="copy" expr="source"/><raise event="check"/></onentry>
+ <transition event="check" cond="copy === true" target="verify"/>
+ <transition event="check" target="fail"/></state>
+ <state id="verify"><transition cond="nothing === null" target="pass"/><transition target="fail"/></state>
+ <final id="pass"/><final id="fail"/>
+</scxml>

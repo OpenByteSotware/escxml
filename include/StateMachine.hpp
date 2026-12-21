@@ -11,6 +11,19 @@ namespace escxml {
 enum class Status { processed, invalid_definition, step_limit };
 enum class Kind { atomic, compound, parallel, final_state, shallow_history, deep_history };
 class StateMachine;
+struct Value {
+    enum class Type { undefined, null_value, boolean, number, string };
+    Type type = Type::undefined;
+    bool boolean = false;
+    double number = 0.0;
+    std::string text;
+    static Value undefinedValue() { return {}; }
+    static Value nullValue() { Value v; v.type=Type::null_value; return v; }
+    static Value booleanValue(bool x) { Value v; v.type=Type::boolean; v.boolean=x; return v; }
+    static Value numberValue(double x) { Value v; v.type=Type::number; v.number=x; return v; }
+    static Value stringValue(const std::string& x) { Value v; v.type=Type::string; v.text=x; return v; }
+    bool strictEquals(const Value& other) const;
+};
 using Action = std::function<void(StateMachine&)>;
 struct State {
     std::string id;
@@ -41,6 +54,9 @@ public:
     void raise(const std::string& event);
     void send(const std::string& event, std::chrono::milliseconds delay, const std::string& sendid = {});
     void cancel(const std::string& sendid);
+    void setValue(const std::string& name, const Value& value);
+    Value getValue(const std::string& name) const;
+    void copyValue(const std::string& destination, const std::string& source);
     void setString(const std::string& name, const std::string& value);
     std::string getString(const std::string& name) const;
     void setNumber(const std::string& name, double value);
@@ -68,8 +84,7 @@ private:
     std::deque<std::string> external_;
     struct Scheduled { std::string event; std::chrono::steady_clock::time_point due; std::string sendid; };
     std::vector<Scheduled> scheduled_;
-    std::map<std::string, std::string> strings_;
-    std::map<std::string, double> numbers_;
+    std::map<std::string, Value> values_;
     std::size_t next_send_id_ = 0;
     std::string final_;
     std::string current_event_;

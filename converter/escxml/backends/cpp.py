@@ -31,6 +31,16 @@ def number_expression(expr):
         return '(m.getNumber(%s) %s %s)' % (quoted(var),op,num)
     raise NotImplementedError('cpp numeric expression: '+expr)
 
+def tagged_literal(expr):
+    expr=(expr or '').strip()
+    if expr == 'true': return 'escxml::Value::booleanValue(true)'
+    if expr == 'false': return 'escxml::Value::booleanValue(false)'
+    if expr == 'null': return 'escxml::Value::nullValue()'
+    if expr == 'undefined': return 'escxml::Value::undefinedValue()'
+    if re.fullmatch(NUM,expr): return 'escxml::Value::numberValue(%s)' % expr
+    try: return 'escxml::Value::stringValue(%s)' % quoted(literal_string_expression(expr))
+    except NotImplementedError: raise NotImplementedError('cpp tagged literal: '+expr)
+
 def actions_cpp(actions):
     parts = []
     for action in actions:
@@ -74,6 +84,12 @@ def actions_cpp(actions):
             expression=attrs.get('expr','')
             if not re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*',location):
                 raise NotImplementedError('cpp assign requires simple variable location')
+            if expression.strip() in ('true','false','null','undefined'):
+                parts.append('m.setValue(%s, %s);' % (quoted(location),tagged_literal(expression)))
+                continue
+            if re.fullmatch(IDENT,expression.strip()):
+                parts.append('m.copyValue(%s, %s);' % (quoted(location),quoted(expression.strip())))
+                continue
             numeric = bool(re.fullmatch(NUM,expression.strip()) or re.fullmatch(IDENT+r'\s*[+*\/-]\s*'+NUM,expression.strip()))
             if numeric:
                 parts.append('m.setNumber(%s, %s);' % (quoted(location),number_expression(expression)))
@@ -108,6 +124,10 @@ def guard_cpp(condition):
             var,op,num=numeric.groups()
             op={'===':'==','!==':'!='}.get(op,op)
             return '[](const escxml::StateMachine& m) { return m.getNumber(%s) %s %s; }' % (quoted(var),op,num)
+        tagged=re.fullmatch(r'\s*('+IDENT+r')\s*(===|!==)\s*(true|false|null|undefined)\s*',condition)
+        if tagged:
+            var,op,literal=tagged.groups()
+            return '[](const escxml::StateMachine& m) { return %sm.getValue(%s).strictEquals(%s); }' % ('!' if op=='!==' else '',quoted(var),tagged_literal(literal))
         raise NotImplementedError('cpp guard expression: ' + condition)
     op, _, value = match.groups()
     return '[](const escxml::StateMachine& m) { return m.currentEventName() %s %s; }' % (
@@ -135,8 +155,7 @@ class CppBackend(Backend):
             if item.owner_state or not re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*',item.id):
                 raise NotImplementedError('cpp supports only top-level simple string variables')
             if item.expression is not None:
-                try: literal_string_expression(item.expression)
-                except NotImplementedError: number_expression(item.expression)
+                tagged_literal(item.expression)
         for node in flat:
             if node.initial_transition is not None:
                 raise NotImplementedError('cpp stage 1 does not support initial-transition executable content')
@@ -173,7 +192,7 @@ class CppBackend(Backend):
         output.mkdir(parents=True, exist_ok=True)
         header = '#pragma once\n#include "StateMachine.hpp"\nnamespace generated {\nescxml::StateMachine make_%s();\n}\n' % name
         source = '#include "%s.hpp"\nnamespace generated {\nescxml::StateMachine make_%s() {\n    escxml::StateMachine m(\n      {\n%s\n      },\n      {\n%s\n      },\n      {%s});\n%s    return m;\n}\n}\n' % (
-            name, name, ',\n'.join(state_lines), ',\n'.join(transitions), ', '.join(str(index[x]) for x in initial), ''.join('    m.setNumber(%s, %s);\n' % (quoted(item.id), item.expression.strip()) if item.expression and re.fullmatch(NUM,item.expression.strip()) else '    m.setString(%s, %s);\n' % (quoted(item.id), quoted(literal_string_expression(item.expression)) if item.expression else quoted('')) for item in machine.data))
+            name, name, ',\n'.join(state_lines), ',\n'.join(transitions), ', '.join(str(index[x]) for x in initial), ''.join('    m.setValue(%s, %s);\n' % (quoted(item.id),tagged_literal(item.expression) if item.expression else 'escxml::Value::undefinedValue()') for item in machine.data))
         final = getattr(options, 'explicit_final', None)
         if final is not None and final not in index:
             raise ValueError('explicit final state not found')

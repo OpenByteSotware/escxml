@@ -158,15 +158,33 @@ void StateMachine::send(const std::string& event, std::chrono::milliseconds dela
     if(delay.count()<=0) external_.push_back(event);
     else scheduled_.push_back({event,std::chrono::steady_clock::now()+delay,sendid});
 }
-void StateMachine::setString(const std::string& name, const std::string& value) {strings_[name]=value;}
-std::string StateMachine::getString(const std::string& name) const {
-    const auto it=strings_.find(name);
-    return it==strings_.end() ? std::string() : it->second;
+bool Value::strictEquals(const Value& other) const {
+    if(type!=other.type) return false;
+    switch(type) {
+    case Type::undefined: case Type::null_value: return true;
+    case Type::boolean: return boolean==other.boolean;
+    case Type::number: return number==other.number;
+    case Type::string: return text==other.text;
+    }
+    return false;
 }
-void StateMachine::setNumber(const std::string& name, double value) {numbers_[name]=value;}
+void StateMachine::setValue(const std::string& name, const Value& value) {values_[name]=value;}
+Value StateMachine::getValue(const std::string& name) const {
+    const auto it=values_.find(name);
+    return it==values_.end() ? Value::undefinedValue() : it->second;
+}
+void StateMachine::copyValue(const std::string& destination, const std::string& source) {
+    setValue(destination,getValue(source));
+}
+void StateMachine::setString(const std::string& name, const std::string& value) {setValue(name,Value::stringValue(value));}
+std::string StateMachine::getString(const std::string& name) const {
+    const Value v=getValue(name);
+    return v.type==Value::Type::string ? v.text : std::string();
+}
+void StateMachine::setNumber(const std::string& name, double value) {setValue(name,Value::numberValue(value));}
 double StateMachine::getNumber(const std::string& name) const {
-    const auto it=numbers_.find(name);
-    return it==numbers_.end() ? 0.0 : it->second;
+    const Value v=getValue(name);
+    return v.type==Value::Type::number ? v.number : 0.0;
 }
 std::string StateMachine::sendWithIdLocation(const std::string& event, std::chrono::milliseconds delay, const std::string& location) {
     const std::string id="escx-send-"+std::to_string(++next_send_id_);
