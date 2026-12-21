@@ -121,45 +121,43 @@ python converter\escxmlc.py conformance\w3c\adapted\ecmascript\test399.scxml --b
 
 python converter\escxmlc.py conformance\w3c\mandatory\Auto\test399.scxml --backend cpp --output generated --name w3c_test399_pass --explicit-final pass
 
+python converter\escxmlc.py converter\tests\fixtures\stage94_semantic_validation.scxml --backend cpp --output generated --name stage94_semantic_validation
+python converter\escxmlc.py converter\tests\fixtures\stage95_limits.scxml --backend cpp --output generated --name stage95_limits
+python converter\escxmlc.py converter\tests\fixtures\stage96_ecmascript.scxml --backend cpp --output generated --name ecmascript96
+python converter\escxmlc.py converter\tests\fixtures\stage97_ecmascript.scxml --backend cpp --output generated --name ecmascript97
+python converter\escxmlc.py converter\tests\fixtures\stage98_typed_numeric.scxml --backend cpp --output generated --name ecmascript98
+python converter\escxmlc.py converter\tests\fixtures\stage99_number.scxml --backend cpp --output generated --name stage99_number
+python converter\escxmlc.py converter\tests\fixtures\stage100_typed_comparisons.scxml --backend cpp --output generated --name stage100_typed_comparisons
+python converter\escxmlc.py converter\tests\fixtures\stage101_tagged_values.scxml --backend cpp --output generated --name stage101_tagged_values
+python converter\escxmlc.py converter\tests\fixtures\stage102_null_undefined_truthiness.scxml --backend cpp --output generated --name stage102_null_undefined_truthiness
+python converter\escxmlc.py converter\tests\fixtures\stage103_strings.scxml --backend cpp --output generated --name stage103_strings
+python converter\escxmlc.py converter\tests\fixtures\stage104_utf16.scxml --backend cpp --output generated --name stage104_utf16
+python converter\escxmlc.py converter\tests\fixtures\stage105_string_index_length.scxml --backend cpp --output generated --name stage105_string_index_length
+python converter\escxmlc.py converter\tests\fixtures\stage106_string_methods.scxml --backend cpp --output generated --name stage106_string_methods
+python converter\escxmlc.py converter\tests\fixtures\stage107_string_ranges.scxml --backend cpp --output generated --name stage107_string_ranges
+python converter\escxmlc.py converter\tests\fixtures\stage108_string_search.scxml --backend cpp --output generated --name stage108_string_search
+python converter\escxmlc.py converter\tests\fixtures\stage109_replace.scxml --backend cpp --output generated --name stage109_replace
+python converter\escxmlc.py converter\tests\fixtures\stage110_regex_replace.scxml --backend cpp --output generated --name stage110_regex_replace
+python converter\escxmlc.py converter\tests\fixtures\stage111_w3c_test310.scxml --backend cpp --output generated --name stage111_w3c_test310
+python converter\escxmlc.py converter/tests/fixtures/stage112_w3c_condition_error.scxml --backend cpp --output generated --name stage112_w3c_condition_error
+python converter\escxmlc.py converter/tests/fixtures/stage113_w3c_raise_order.scxml --backend cpp --output generated --name stage113_w3c_raise_order
+python converter\escxmlc.py converter/tests/fixtures/stage114_w3c_executable_error.scxml --backend cpp --output generated --name stage114_w3c_executable_error
+python converter\escxmlc.py converter/tests/fixtures/stage116_w3c_done_state.scxml --backend cpp --output generated --name stage116_w3c_done_state
+python converter\escxmlc.py converter/tests/fixtures/stage117_w3c_parallel_done.scxml --backend cpp --output generated --name stage117_w3c_parallel_done
+python converter\escxmlc.py converter/tests/fixtures/stage118_w3c_donedata.scxml --backend cpp --output generated --name stage118_w3c_donedata
+python converter\escxmlc.py converter\tests\fixtures\structural.scxml --backend cpp --output generated --name structural
+python converter\escxmlc.py C:\projects\SourceCode\git_repos\open_source\escxml\converter\tests\fixtures\stage88_late_binding.scxml --backend cpp --output generated --name late_binding
+python converter\escxmlc.py C:\projects\SourceCode\git_repos\open_source\escxml\converter\tests\fixtures\stage87_datamodel_in.scxml --backend cpp --output generated --name datamodel_in
 
+python converter\escxmlc.py conformance\w3c\mandatory\Auto\test144.scxml --backend cpp --output generated --name w3c_test144_pass --explicit-final pass
 
 exit /b 0
 
 REM STOP HERE******************************
 
 
-python converter\escxmlc.py converter/tests/fixtures/benchmark_256_states.scxml --backend c --output generated --name benchmark_256
+REM python converter\escxmlc.py converter/tests/fixtures/benchmark_256_states.scxml --backend c --output generated --name benchmark_256
 
-python converter\escxmlc.py C:\projects\SourceCode\git_repos\open_source\escxml\converter\tests\fixtures\stage88_late_binding.scxml --backend c --output generated --name late_binding
-python converter\escxmlc.py C:\projects\SourceCode\git_repos\open_source\escxml\converter\tests\fixtures\stage87_datamodel_in.scxml --backend c --output generated --name datamodel_in
-python converter\escxmlc.py converter\tests\fixtures\structural.scxml --backend c --output generated --name structural
-python converter\escxmlc.py C:\projects\SourceCode\git_repos\open_source\escxml\converter\tests\fixtures\stage89_initial_transition_content.scxml --backend c --output generated --name initial_transition
-python converter\escxmlc.py converter\tests\fixtures\stage91_eventless_fallback.scxml --backend c --output generated --name eventless_fallback
-python converter\escxmlc.py converter\tests\fixtures\stage91_guard_fallback.scxml --backend c --output generated --name guard_fallback
-python converter\escxmlc.py converter\tests\fixtures\stage94_semantic_validation.scxml --backend c --output generated --name stage94_semantic_validation
-python converter\escxmlc.py converter\tests\fixtures\stage95_limits.scxml --backend c --output generated --name stage95_limits
-python converter\escxmlc.py converter\tests\fixtures\stage96_ecmascript.scxml --backend c --output generated --name ecmascript96
-python converter\escxmlc.py converter\tests\fixtures\stage97_ecmascript.scxml --backend c --output generated --name ecmascript97
-python converter\escxmlc.py converter\tests\fixtures\stage98_typed_numeric.scxml --backend c --output generated --name ecmascript98
-python converter\escxmlc.py converter\tests\fixtures\stage99_number.scxml --backend c --output generated --name stage99_number
-python converter\escxmlc.py converter\tests\fixtures\stage100_typed_comparisons.scxml --backend c --output generated --name stage100_typed_comparisons
-python converter\escxmlc.py converter\tests\fixtures\stage101_tagged_values.scxml --backend c --output generated --name stage101_tagged_values
-python converter\escxmlc.py converter\tests\fixtures\stage102_null_undefined_truthiness.scxml --backend c --output generated --name stage102_null_undefined_truthiness
-python converter\escxmlc.py converter\tests\fixtures\stage103_strings.scxml --backend c --output generated --name stage103_strings
-python converter\escxmlc.py converter\tests\fixtures\stage104_utf16.scxml --backend c --output generated --name stage104_utf16
-python converter\escxmlc.py converter\tests\fixtures\stage105_string_index_length.scxml --backend c --output generated --name stage105_string_index_length
-python converter\escxmlc.py converter\tests\fixtures\stage106_string_methods.scxml --backend c --output generated --name stage106_string_methods
-python converter\escxmlc.py converter\tests\fixtures\stage107_string_ranges.scxml --backend c --output generated --name stage107_string_ranges
-python converter\escxmlc.py converter\tests\fixtures\stage108_string_search.scxml --backend c --output generated --name stage108_string_search
-python converter\escxmlc.py converter\tests\fixtures\stage109_replace.scxml --backend c --output generated --name stage109_replace
-python converter\escxmlc.py converter\tests\fixtures\stage110_regex_replace.scxml --backend c --output generated --name stage110_regex_replace
-python converter\escxmlc.py converter\tests\fixtures\stage111_w3c_test310.scxml --backend c --output generated --name stage111_w3c_test310
-python converter\escxmlc.py converter/tests/fixtures/stage112_w3c_condition_error.scxml --backend c --output generated --name stage112_w3c_condition_error
-python converter\escxmlc.py converter/tests/fixtures/stage113_w3c_raise_order.scxml --backend c --output generated --name stage113_w3c_raise_order
-python converter\escxmlc.py converter/tests/fixtures/stage114_w3c_executable_error.scxml --backend c --output generated --name stage114_w3c_executable_error
-python converter\escxmlc.py converter/tests/fixtures/stage116_w3c_done_state.scxml --backend c --output generated --name stage116_w3c_done_state
-python converter\escxmlc.py converter/tests/fixtures/stage117_w3c_parallel_done.scxml --backend c --output generated --name stage117_w3c_parallel_done
-python converter\escxmlc.py converter/tests/fixtures/stage118_w3c_donedata.scxml --backend c --output generated --name stage118_w3c_donedata
 
 python converter\escxmlc.py converter/tests/fixtures/stage119_w3c_event_scope.scxml --backend c --output generated --name stage119_w3c_event_scope
 
@@ -809,8 +807,6 @@ python converter\escxmlc.py conformance\w3c\mandatory\Auto\test149.scxml --backe
 python converter\escxmlc.py conformance\w3c\mandatory\Auto\test148.scxml --backend c --output generated --name w3c_test148_pass --explicit-final pass
 
 python converter\escxmlc.py conformance\w3c\mandatory\Auto\test147.scxml --backend c --output generated --name w3c_test147_pass --explicit-final pass
-
-python converter\escxmlc.py conformance\w3c\mandatory\Auto\test144.scxml --backend c --output generated --name w3c_test144_pass --explicit-final pass
 
 python converter\escxmlc.py converter\tests\fixtures\invoke_unbound_pass_fail.scxml --backend c --output generated --name invoke_unbounded_pass --explicit-final pass
 

@@ -40,6 +40,7 @@ def tagged_literal(expr):
     if expr == 'null': return 'escxml::Value::nullValue()'
     if expr == 'undefined': return 'escxml::Value::undefinedValue()'
     if re.fullmatch(NUM,expr): return 'escxml::Value::numberValue(%s)' % expr
+    if expr in ('0 / 0','0/0'): return 'escxml::Value::numberValue(std::numeric_limits<double>::quiet_NaN())'
     try: return 'escxml::Value::stringValue(%s)' % quoted(literal_string_expression(expr))
     except NotImplementedError: raise NotImplementedError('cpp tagged literal: '+expr)
 
@@ -131,6 +132,10 @@ def expression_tree_cpp(expression):
             name=n.value.id
             if name in _array_names: return 'm.arrayAtExpression(%s, %s)' % (quoted(name),emit(n.slice))
             return 'm.stringIndex(m.getValue(%s), %s)' % (quoted(name),emit(n.slice))
+        if isinstance(n,ast.Call) and isinstance(n.func,ast.Name) and n.func.id=='In':
+            if len(n.args)!=1 or not isinstance(n.args[0],ast.Constant) or not isinstance(n.args[0].value,str) or n.keywords:
+                raise NotImplementedError('cpp In requires one literal state id')
+            return 'escxml::Value::booleanValue(m.isActive(%s))' % quoted(n.args[0].value)
         if isinstance(n,ast.Call) and isinstance(n.func,ast.Attribute) and n.func.attr in ('charAt','charCodeAt','substring','slice','substr','indexOf','lastIndexOf','includes','startsWith','endsWith','concat','replace','replaceAll','toUpperCase','toLowerCase','trim','trimStart','trimEnd'):
             receiver=n.func.value
             if not isinstance(receiver,(ast.Name,ast.Call)): raise NotImplementedError('cpp string receiver')
@@ -182,7 +187,7 @@ def expression_tree_cpp(expression):
 def actions_cpp(actions):
     parts = []
     for action in actions:
-        if action.kind == '__scxml_block':
+        if action.kind in ('__scxml_block', '__script_group'):
             parts.append(actions_cpp(action.children))
         elif action.kind == 'raise' and action.attributes.get('event'):
             parts.append('m.raise(%s);' % quoted(action.attributes['event']))
@@ -419,6 +424,8 @@ def string_expression(expr):
     return None
 
 def _guard_leaf(condition):
+    match=re.fullmatch(r"\s*In\(\s*(['\"])([A-Za-z_][A-Za-z_0-9]*)\1\s*\)\s*",condition)
+    if match: return '[](const escxml::StateMachine& m) { return m.isActive(%s); }' % quoted(match.group(2))
     dynamic_match=re.fullmatch(r'\s*('+IDENT+r')\[('+IDENT+r')\]\s*(===|!==|==|!=|<=|>=|<|>)\s*('+NUM+r'|true|false)\s*',condition)
     if dynamic_match:
         name,index,op,literal=dynamic_match.groups()
