@@ -62,6 +62,12 @@ public:
     Value arrayAt(const std::string& name, std::size_t index) const;
     void arraySet(const std::string& name, std::size_t index, const Value& value);
     std::size_t arrayLength(const std::string& name) const;
+    void arrayCopy(const std::string& destination, const std::string& source);
+    void arraySlice(const std::string& destination, const std::string& source, long start, long end = LONG_MAX);
+    void arrayConcat(const std::string& destination, const std::string& left, const std::string& right);
+    void arrayReverse(const std::string& name);
+    void arrayFill(const std::string& name, const Value& value, long start = 0, long end = LONG_MAX);
+    void arrayCopyWithin(const std::string& name, long target, long start, long end = LONG_MAX);
     std::size_t arrayPush(const std::string& name, const Value& value);
     Value arrayPop(const std::string& name);
     std::size_t arrayUnshift(const std::string& name, const Value& value);

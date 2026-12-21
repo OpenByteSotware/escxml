@@ -1,11 +1,29 @@
-<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" initial="start">
- <datamodel><data id="value" expr="'before'"/><data id="copy" expr="''"/></datamodel>
- <state id="start"><onentry>
-  <assign location="value" expr="'after'"/>
-  <assign location="copy" expr="value"/>
-  <raise event="check"/>
- </onentry>
- <transition event="check" cond="copy === 'after'" target="pass"/>
- <transition event="check" target="fail"/>
- </state><final id="pass"/><final id="fail"/>
+<?xml version="1.0" encoding="UTF-8"?>
+<scxml xmlns="http://www.w3.org/2005/07/scxml"
+       version="1.0"
+       datamodel="ecmascript"
+       initial="start">
+
+    <datamodel>
+        <data id="value" expr="'before'"/>
+        <data id="copy" expr="''"/>
+    </datamodel>
+
+    <state id="start">
+        <onentry>
+            <assign location="value" expr="'after'"/>
+            <assign location="copy" expr="value"/>
+            <raise event="check"/>
+        </onentry>
+
+        <transition event="check"
+                    cond="copy === 'after'"
+                    target="pass"/>
+
+        <transition event="check" target="fail"/>
+    </state>
+
+    <final id="pass"/>
+    <final id="fail"/>
+
 </scxml>

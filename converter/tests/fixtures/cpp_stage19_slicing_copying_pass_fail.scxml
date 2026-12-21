@@ -1,0 +1,14 @@
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" initial="start">
+ <datamodel><data id="a" expr="[1,2,3,4]"/><data id="b" expr="[]"/><data id="c" expr="[]"/><data id="d" expr="[8]"/></datamodel>
+ <state id="start"><onentry>
+  <assign location="b" expr="a.slice(1,3)"/>
+  <assign location="c" expr="b"/>
+  <assign location="c" expr="c.reverse()"/>
+  <assign location="c" expr="c.concat(d)"/>
+  <assign location="c" expr="c.fill(9,2,3)"/>
+  <assign location="c" expr="c.copyWithin(1,0,1)"/>
+ </onentry>
+ <transition cond="a.length === 4 &amp;&amp; b.length === 2 &amp;&amp; b[0] === 2 &amp;&amp; c.length === 3 &amp;&amp; c[0] === 3 &amp;&amp; c[1] === 3 &amp;&amp; c[2] === 9" target="pass"/>
+ <transition target="fail"/>
+ </state><final id="pass"/><final id="fail"/>
+</scxml>

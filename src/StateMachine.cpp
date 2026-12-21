@@ -1,6 +1,7 @@
 #include "StateMachine.hpp"
 #include <cmath>
 #include <stdexcept>
+#include <algorithm>
 #include <cstdlib>
 #include <cerrno>
 #include <limits>
@@ -315,6 +316,38 @@ bool StateMachine::arrayIncludes(const std::string& name, const Value& value, lo
         if(item.strictEquals(value) || (item.type==Value::Type::number && value.type==Value::Type::number && std::isnan(item.number) && std::isnan(value.number))) return true;
     }
     return false;
+}
+static std::size_t arrayBound(long pos, std::size_t length) {
+    if(pos<0) { const long n=static_cast<long>(length); return static_cast<std::size_t>(pos < -n ? 0 : n+pos); }
+    return static_cast<std::size_t>(pos)>=length ? length : static_cast<std::size_t>(pos);
+}
+void StateMachine::arrayCopy(const std::string& destination, const std::string& source) {
+    const auto copy=arrays_.at(source); arrays_[destination]=copy;
+}
+void StateMachine::arraySlice(const std::string& destination, const std::string& source, long start, long end) {
+    const auto original=arrays_.at(source);
+    const auto first=arrayBound(start,original.size()), last=arrayBound(end,original.size());
+    if(first>=last) { arrays_[destination].clear(); return; }
+    arrays_[destination]=std::vector<Value>(original.begin()+first,original.begin()+last);
+}
+void StateMachine::arrayConcat(const std::string& destination, const std::string& left, const std::string& right) {
+    auto result=arrays_.at(left); const auto second=arrays_.at(right);
+    if(result.size()+second.size()>16) throw std::out_of_range("array capacity 16 exceeded");
+    result.insert(result.end(),second.begin(),second.end()); arrays_[destination]=result;
+}
+void StateMachine::arrayReverse(const std::string& name) {
+    auto& a=arrays_.at(name); std::reverse(a.begin(),a.end());
+}
+void StateMachine::arrayFill(const std::string& name, const Value& value, long start, long end) {
+    auto& a=arrays_.at(name); const auto first=arrayBound(start,a.size()),last=arrayBound(end,a.size());
+    for(auto i=first;i<last;++i) a[i]=value;
+}
+void StateMachine::arrayCopyWithin(const std::string& name, long target, long start, long end) {
+    auto& a=arrays_.at(name); const auto t=arrayBound(target,a.size()), first=arrayBound(start,a.size()),last=arrayBound(end,a.size());
+    if(first>=last || t>=a.size()) return;
+    const auto count=std::min(last-first,a.size()-t);
+    const auto snapshot=a;
+    for(std::size_t i=0;i<count;++i) a[t+i]=snapshot[first+i];
 }
 void StateMachine::setValue(const std::string& name, const Value& value) {values_[name]=value;}
 Value StateMachine::getValue(const std::string& name) const {

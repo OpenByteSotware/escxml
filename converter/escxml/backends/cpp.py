@@ -76,6 +76,32 @@ def array_call(expr):
         params.append(arguments[1])
     return 'm.%s(%s)' % (methods[method],', '.join(params))
 
+_array_names = set()
+
+def array_transform(expr, destination):
+    expr=expr.strip()
+    if re.fullmatch(IDENT,expr) and destination in _array_names and expr in _array_names: return 'm.arrayCopy(%s, %s);' % (quoted(destination),quoted(expr))
+    match=re.fullmatch(r'('+IDENT+r')\.(slice|concat|reverse|fill|copyWithin)\(([^()]*)\)',expr)
+    if not match: return None
+    source,method,args=match.groups()
+    arguments=[x.strip() for x in args.split(',')] if args.strip() else []
+    if method=='concat':
+        if len(arguments)!=1 or not re.fullmatch(IDENT,arguments[0]): raise NotImplementedError('cpp concat requires array variable')
+        return 'm.arrayConcat(%s, %s, %s);' % (quoted(destination),quoted(source),quoted(arguments[0]))
+    if method=='slice':
+        if len(arguments)>2 or any(not re.fullmatch(r'-?\d+',x) for x in arguments): raise NotImplementedError('cpp slice integer bounds')
+        bounds=arguments+(['0'] if not arguments else [])
+        return 'm.arraySlice(%s, %s, %s%s);' % (quoted(destination),quoted(source),bounds[0],(', '+bounds[1]) if len(bounds)>1 else '')
+    if destination!=source: raise NotImplementedError('cpp in-place array operation requires same destination')
+    if method=='reverse':
+        if arguments: raise NotImplementedError('cpp reverse takes no arguments')
+        return 'm.arrayReverse(%s);' % quoted(source)
+    if method=='fill':
+        if not 1<=len(arguments)<=3 or any(not re.fullmatch(r'-?\d+',x) for x in arguments[1:]): raise NotImplementedError('cpp fill literal arguments')
+        return 'm.arrayFill(%s, %s%s);' % (quoted(source),tagged_literal(arguments[0]),''.join(', '+x for x in arguments[1:]))
+    if not 2<=len(arguments)<=3 or any(not re.fullmatch(r'-?\d+',x) for x in arguments): raise NotImplementedError('cpp copyWithin integer bounds')
+    return 'm.arrayCopyWithin(%s, %s);' % (quoted(source),', '.join(arguments))
+
 def actions_cpp(actions):
     parts = []
     for action in actions:
@@ -128,6 +154,10 @@ def actions_cpp(actions):
                 continue
             if expression.strip().startswith('['):
                 parts.append('m.setArray(%s, %s);' % (quoted(location),array_literal(expression)))
+                continue
+            transform=array_transform(expression,location)
+            if transform:
+                parts.append(transform)
                 continue
             call=array_call(expression)
             if call:
@@ -307,6 +337,8 @@ class CppBackend(Backend):
     name = 'cpp'
 
     def emit(self, machine, output, options):
+        global _array_names
+        _array_names = {item.id for item in machine.data if item.expression and item.expression.strip().startswith("[")}
         analysis = analyze(machine)
         states = analysis.states
         flat = []
