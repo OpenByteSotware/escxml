@@ -1,5 +1,6 @@
 #include "StateMachine.hpp"
 #include <cmath>
+#include <stdexcept>
 #include <cstdlib>
 #include <cerrno>
 #include <limits>
@@ -249,6 +250,24 @@ bool Value::relationalCompare(const Value& other, const std::string& op) const {
         if(op==">=") return a>=b;
     }
     return false;
+}
+void StateMachine::setArray(const std::string& name, const std::vector<Value>& elements) {
+    if(elements.size()>16) throw std::out_of_range("array capacity 16 exceeded");
+    arrays_[name]=elements;
+}
+Value StateMachine::arrayAt(const std::string& name, std::size_t index) const {
+    const auto it=arrays_.find(name);
+    if(it==arrays_.end() || index>=it->second.size()) return Value::undefinedValue();
+    return it->second[index];
+}
+void StateMachine::arraySet(const std::string& name, std::size_t index, const Value& value) {
+    auto it=arrays_.find(name);
+    if(it==arrays_.end() || index>=it->second.size()) throw std::out_of_range("array assignment outside length");
+    it->second[index]=value;
+}
+std::size_t StateMachine::arrayLength(const std::string& name) const {
+    const auto it=arrays_.find(name);
+    return it==arrays_.end() ? 0 : it->second.size();
 }
 void StateMachine::setValue(const std::string& name, const Value& value) {values_[name]=value;}
 Value StateMachine::getValue(const std::string& name) const {

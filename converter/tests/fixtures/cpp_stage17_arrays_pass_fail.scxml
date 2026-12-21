@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<scxml xmlns="http://www.w3.org/2005/07/scxml"
+       version="1.0"
+       datamodel="ecmascript"
+       initial="start">
+
+    <datamodel>
+        <data id="items" expr="[1, true, 3]"/>
+    </datamodel>
+
+    <state id="start">
+        <onentry>
+            <assign location="items[1]" expr="2"/>
+        </onentry>
+
+        <transition
+            cond="items.length === 3 &amp;&amp;
+                  items[0] === 1 &amp;&amp;
+                  items[1] === 2 &amp;&amp;
+                  items[2] === 3"
+            target="pass"/>
+
+        <transition target="fail"/>
+    </state>
+
+    <final id="pass"/>
+    <final id="fail"/>
+
+</scxml>

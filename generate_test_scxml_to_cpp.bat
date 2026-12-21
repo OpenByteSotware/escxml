@@ -1,6 +1,9 @@
 
 REM python converter\escxmlc.py  --backend cpp --output generated --name --explicit-final pass
 
+python converter\escxmlc.py converter\tests\fixtures\cpp_stage17_arrays_pass_fail.scxml --backend cpp --output generated --name cpp_stage17_arrays_pass --explicit-final pass
+
+
 
 python converter\escxmlc.py converter\tests\fixtures\cpp_stage16_coercion_pass_fail.scxml --backend cpp --output generated --name cpp_stage16_coercion_pass --explicit-final pass
 

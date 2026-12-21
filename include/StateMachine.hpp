@@ -57,6 +57,10 @@ public:
     void raise(const std::string& event);
     void send(const std::string& event, std::chrono::milliseconds delay, const std::string& sendid = {});
     void cancel(const std::string& sendid);
+    void setArray(const std::string& name, const std::vector<Value>& elements);
+    Value arrayAt(const std::string& name, std::size_t index) const;
+    void arraySet(const std::string& name, std::size_t index, const Value& value);
+    std::size_t arrayLength(const std::string& name) const;
     void setValue(const std::string& name, const Value& value);
     Value getValue(const std::string& name) const;
     void copyValue(const std::string& destination, const std::string& source);
@@ -88,6 +92,7 @@ private:
     struct Scheduled { std::string event; std::chrono::steady_clock::time_point due; std::string sendid; };
     std::vector<Scheduled> scheduled_;
     std::map<std::string, Value> values_;
+    std::map<std::string, std::vector<Value>> arrays_;
     std::size_t next_send_id_ = 0;
     std::string final_;
     std::string current_event_;

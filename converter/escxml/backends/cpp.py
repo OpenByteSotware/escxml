@@ -1,5 +1,6 @@
 """Initial native C++17 backend. Deliberately rejects unsupported SCXML features."""
 import json
+import ast
 import re
 from pathlib import Path
 from .base import Backend
@@ -40,6 +41,22 @@ def tagged_literal(expr):
     if re.fullmatch(NUM,expr): return 'escxml::Value::numberValue(%s)' % expr
     try: return 'escxml::Value::stringValue(%s)' % quoted(literal_string_expression(expr))
     except NotImplementedError: raise NotImplementedError('cpp tagged literal: '+expr)
+
+def array_literal(expr):
+    try: node=ast.parse(expr.strip(),mode='eval').body
+    except SyntaxError: raise NotImplementedError('cpp array literal syntax')
+    if not isinstance(node,ast.List) or len(node.elts)>16:
+        raise NotImplementedError('cpp arrays require at most 16 literal elements')
+    values=[]
+    for el in node.elts:
+        if isinstance(el,ast.Name) and el.id in ("true","false"):
+            values.append(tagged_literal(el.id))
+        elif isinstance(el,ast.Constant) and type(el.value) in (bool,int,float):
+            values.append(tagged_literal(str(el.value).lower() if isinstance(el.value,bool) else str(el.value)))
+        elif isinstance(el,ast.UnaryOp) and isinstance(el.op,ast.USub) and isinstance(el.operand,ast.Constant) and type(el.operand.value) in (int,float):
+            values.append(tagged_literal('-'+str(el.operand.value)))
+        else: raise NotImplementedError('cpp array elements must be numeric or boolean literals')
+    return '{'+', '.join(values)+'}'
 
 def actions_cpp(actions):
     parts = []
@@ -82,8 +99,16 @@ def actions_cpp(actions):
             attrs=action.attributes
             location=attrs.get('location','').strip()
             expression=attrs.get('expr','')
-            if not re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*',location):
+            if not re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*',location) and not re.fullmatch(IDENT+r'\s*\[\s*\d+\s*\]',location):
                 raise NotImplementedError('cpp assign requires simple variable location')
+            indexed=re.fullmatch(r'('+IDENT+r')\s*\[\s*(\d+)\s*\]',location)
+            if indexed:
+                name,index=indexed.groups()
+                parts.append('m.arraySet(%s, %s, %s);' % (quoted(name),index,tagged_literal(expression)))
+                continue
+            if expression.strip().startswith('['):
+                parts.append('m.setArray(%s, %s);' % (quoted(location),array_literal(expression)))
+                continue
             if expression.strip() in ('true','false','null','undefined'):
                 parts.append('m.setValue(%s, %s);' % (quoted(location),tagged_literal(expression)))
                 continue
@@ -189,6 +214,16 @@ def _comparison_operand(expr):
     raise NotImplementedError('cpp comparison operand: '+expr)
 
 def _guard_leaf(condition):
+    array_match=re.fullmatch(r'\s*('+IDENT+r')\s*(?:\[\s*(\d+)\s*\]|(\.length))\s*(===|!==|==|!=|<=|>=|<|>)\s*('+NUM+r'|true|false)\s*',condition)
+    if array_match:
+        name,index,length,op,literal=array_match.groups()
+        lhs=('escxml::Value::numberValue(static_cast<double>(m.arrayLength(%s)))' % quoted(name)) if length else ('m.arrayAt(%s, %s)' % (quoted(name),index))
+        rhs=tagged_literal(literal)
+        if op in ('===','!==','==','!='):
+            expression='%s.%s(%s)' % (lhs,'strictEquals' if op in ('===','!==') else 'abstractEquals',rhs)
+            if op in ('!==','!='): expression='!('+expression+')'
+        else: expression='%s.relationalCompare(%s, %s)' % (lhs,rhs,quoted(op))
+        return '[](const escxml::StateMachine& m) { return '+expression+'; }'
     if not condition:
         return '{}'
     operand=r'(?:'+IDENT+r'|'+NUM+r'|true|false|null|undefined|\"[^\"]*\"|\'[^\']*\')'
@@ -252,7 +287,7 @@ class CppBackend(Backend):
             if item.owner_state or not re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*',item.id):
                 raise NotImplementedError('cpp supports only top-level simple string variables')
             if item.expression is not None:
-                tagged_literal(item.expression)
+                array_literal(item.expression) if item.expression.strip().startswith("[") else tagged_literal(item.expression)
         for node in flat:
             if node.initial_transition is not None:
                 raise NotImplementedError('cpp stage 1 does not support initial-transition executable content')
@@ -289,7 +324,7 @@ class CppBackend(Backend):
         output.mkdir(parents=True, exist_ok=True)
         header = '#pragma once\n#include "StateMachine.hpp"\nnamespace generated {\nescxml::StateMachine make_%s();\n}\n' % name
         source = '#include "%s.hpp"\nnamespace generated {\nescxml::StateMachine make_%s() {\n    escxml::StateMachine m(\n      {\n%s\n      },\n      {\n%s\n      },\n      {%s});\n%s    return m;\n}\n}\n' % (
-            name, name, ',\n'.join(state_lines), ',\n'.join(transitions), ', '.join(str(index[x]) for x in initial), ''.join('    m.setValue(%s, %s);\n' % (quoted(item.id),tagged_literal(item.expression) if item.expression else 'escxml::Value::undefinedValue()') for item in machine.data))
+            name, name, ',\n'.join(state_lines), ',\n'.join(transitions), ', '.join(str(index[x]) for x in initial), ''.join(('    m.setArray(%s, %s);\n' % (quoted(item.id),array_literal(item.expression)) if item.expression and item.expression.strip().startswith('[') else '    m.setValue(%s, %s);\n' % (quoted(item.id),tagged_literal(item.expression) if item.expression else 'escxml::Value::undefinedValue()')) for item in machine.data))
         final = getattr(options, 'explicit_final', None)
         if final is not None and final not in index:
             raise ValueError('explicit final state not found')
