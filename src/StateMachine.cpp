@@ -113,6 +113,7 @@ bool StateMachine::transition(const std::string& event) {
     }
     if(selected) {
         const auto& t=*selected;
+        if(t.target<0) { if(t.action) t.action(*this); return true; }
         int domain=t.internal && descendant(t.target,t.source) ? t.source : commonAncestor(states_[t.source].parent,t.target);
         if(domain<0) {
             for(std::size_t i=0;i<states_.size();++i) if(states_[i].parent<0 && active_[i]) exit(static_cast<int>(i));
@@ -131,6 +132,16 @@ bool StateMachine::transition(const std::string& event) {
     return false;
 }
 void StateMachine::checkCompletion() {
+    for(std::size_t i=0;i<states_.size();++i) {
+        if(!active_[i] || states_[i].kind!=Kind::compound) continue;
+        bool completed=false;
+        for(std::size_t c=0;c<states_.size();++c)
+            if(states_[c].parent==static_cast<int>(i) && active_[c] && states_[c].final_state) completed=true;
+        if(completed) {
+            const std::string event="done.state."+states_[i].id;
+            if(std::find(internal_.begin(),internal_.end(),event)==internal_.end()) raise(event);
+        }
+    }
     for(std::size_t i=0;i<states_.size();++i) {
         if(!active_[i] || states_[i].kind!=Kind::parallel) continue;
         bool complete=true;

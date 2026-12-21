@@ -537,7 +537,7 @@ class CppBackend(Backend):
         for node in flat:
             if node.kind not in ('state', 'final', 'parallel', 'history') or node.invokes or node.initial_transition or node.done_data_expression:
                 raise NotImplementedError('cpp stage 1 supports only simple and compound states and final states without executable content')
-            if any(t.transition_type not in ('external', 'internal') or len(t.targets) != 1 for t in node.transitions):
+            if any(t.transition_type not in ('external', 'internal') or len(t.targets) > 1 for t in node.transitions):
                 raise NotImplementedError('cpp stage 1 requires single-target, unconditional transitions without actions')
         for item in machine.data:
             if item.owner_state or not re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*',item.id):
@@ -575,7 +575,7 @@ class CppBackend(Backend):
             if node.kind == 'history': continue
             for t in node.transitions:
                 for event in (t.events or ['']):
-                    transitions.append('        {%d, %d, %s, %s, %s, %s}' % (index[node.id], index[t.targets[0]], quoted(event), '[](escxml::StateMachine& m) {'+actions_cpp(t.executable)+'}' if t.executable else '{}', 'true' if t.transition_type == 'internal' else 'false', guard_cpp(t.condition)))
+                    transitions.append('        {%d, %d, %s, %s, %s, %s}' % (index[node.id], index[t.targets[0]] if t.targets else -1, quoted(event), '[](escxml::StateMachine& m) {'+actions_cpp(t.executable)+'}' if t.executable else '{}', 'true' if t.transition_type == 'internal' else 'false', guard_cpp(t.condition)))
         output = Path(output) / name
         output.mkdir(parents=True, exist_ok=True)
         header = '#pragma once\n#include "StateMachine.hpp"\nnamespace generated {\nescxml::StateMachine make_%s();\n}\n' % name
