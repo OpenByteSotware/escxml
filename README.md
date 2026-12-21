@@ -211,6 +211,7 @@ python converter\escxmlc.py converter\tests\fixtures\structural.scxml --backend 
 
 ## run the converter for c++
 python converter/escxmlc.py machine.scxml --backend cpp --output generatedcpp --name machine
+python converter/escxmlc.py converter/tests/fixtures/cpp_stage1_pass_fail.scxml --backend cpp -o generated_cpp --name cpp_stage1 --explicit-final pass
 
 
 # generate C code from an SCXML file

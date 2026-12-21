@@ -1,0 +1,82 @@
+"""Initial native C++17 backend. Deliberately rejects unsupported SCXML features."""
+import json
+import re
+from pathlib import Path
+from .base import Backend
+from ..analyze import analyze
+
+
+def quoted(value):
+    return json.dumps(value, ensure_ascii=True)
+
+
+class CppBackend(Backend):
+    name = 'cpp'
+
+    def emit(self, machine, output, options):
+        analysis = analyze(machine)
+        states = analysis.states
+        flat = []
+        def walk(nodes):
+            for node in nodes:
+                flat.append(node)
+                walk(node.states)
+        walk(machine.states)
+        for node in flat:
+            if node.kind not in ('state', 'final') or node.onentry or node.onexit or node.invokes or node.initial_transition or node.done_data_expression:
+                raise NotImplementedError('cpp stage 1 supports only simple and compound states and final states without executable content')
+            if any(t.condition or t.executable or t.transition_type != 'external' or len(t.targets) != 1 or len(t.events) > 1 for t in node.transitions):
+                raise NotImplementedError('cpp stage 1 requires single-target, unconditional transitions without actions')
+        if machine.data or any(node.kind == 'parallel' for node in flat):
+            raise NotImplementedError('cpp stage 1 does not support datamodels or parallel states')
+        for node in flat:
+            if node.initial_transition is not None:
+                raise NotImplementedError('cpp stage 1 does not support initial-transition executable content')
+        name = getattr(options, 'name', None) or machine.name or Path(machine.source).stem
+        if not re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*', name):
+            raise ValueError('invalid C++ machine name')
+        index = {node.id: i for i, node in enumerate(flat)}
+        initial = machine.initial or ([machine.states[0].id] if machine.states else [])
+        if not initial:
+            raise ValueError('machine requires initial states')
+        for node in flat:
+            if node.kind == 'state' and node.states and len(node.initial or [node.states[0].id]) != 1:
+                raise NotImplementedError('cpp stage 1 supports one initial child per compound state')
+        state_lines = []
+        for node in flat:
+            children = (node.initial or [node.states[0].id]) if node.states else []
+            state_lines.append('        {%s, %d, %s, {%s}}' % (
+                quoted(node.id), index.get(node.parent, -1),
+                'true' if node.kind == 'final' else 'false',
+                ', '.join(str(index[c]) for c in children)))
+        transitions = []
+        for node in flat:
+            for t in node.transitions:
+                transitions.append('        {%d, %d, %s}' % (index[node.id], index[t.targets[0]], quoted(t.events[0] if t.events else '')))
+        output = Path(output) / name
+        output.mkdir(parents=True, exist_ok=True)
+        header = '#pragma once\n#include "StateMachine.hpp"\nnamespace generated {\nescxml::StateMachine make_%s();\n}\n' % name
+        source = '#include "%s.hpp"\nnamespace generated {\nescxml::StateMachine make_%s() {\n    return escxml::StateMachine(\n      {\n%s\n      },\n      {\n%s\n      },\n      {%s});\n}\n}\n' % (
+            name, name, ',\n'.join(state_lines), ',\n'.join(transitions), ', '.join(str(index[x]) for x in initial))
+        final = getattr(options, 'explicit_final', None)
+        if final is not None and final not in index:
+            raise ValueError('explicit final state not found')
+        main = '#include "%s.hpp"\nint main() {\n auto machine=generated::make_%s();\n if(machine.initialize()!=escxml::Status::processed) return 2;\n' % (name, name)
+        if final is not None:
+            main += ' return machine.isFinished() && machine.finalState()==%s ? 0 : 1;\n' % quoted(final)
+        else:
+            main += ' return 0;\n'
+        main += '}\n'
+        cmake = '''cmake_minimum_required(VERSION 3.16)
+project(%s LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+get_filename_component(ESCXML_ROOT "${CMAKE_CURRENT_LIST_DIR}/../.." ABSOLUTE)
+add_library(escxml_cpp_runtime STATIC "${ESCXML_ROOT}/src/StateMachine.cpp")
+target_include_directories(escxml_cpp_runtime PUBLIC "${ESCXML_ROOT}/include")
+add_executable(%s main.cpp %s.cpp)
+target_link_libraries(%s PRIVATE escxml_cpp_runtime)
+''' % (name, name, name, name)
+        for filename, content in ((name+'.hpp', header), (name+'.cpp', source), ('main.cpp', main), ('CMakeLists.txt', cmake)):
+            (output / filename).write_text(content, encoding='ascii')
