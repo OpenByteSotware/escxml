@@ -124,6 +124,18 @@ def expression_tree_cpp(expression):
             if n.id=='ESCX_NULL': return 'escxml::Value::nullValue()'
             if n.id=='ESCX_UNDEFINED': return 'escxml::Value::undefinedValue()'
             return 'm.getValue(%s)' % quoted(n.id)
+        if isinstance(n,ast.Attribute) and isinstance(n.value,ast.Name) and n.attr=='length':
+            return 'escxml::Value::numberValue(static_cast<double>(m.arrayLength(%s)))' % quoted(n.value.id)
+        if isinstance(n,ast.Subscript) and isinstance(n.value,ast.Name):
+            return 'm.arrayAtExpression(%s, %s)' % (quoted(n.value.id),emit(n.slice))
+        if isinstance(n,ast.Call) and isinstance(n.func,ast.Attribute) and isinstance(n.func.value,ast.Name):
+            name=n.func.value.id; method=n.func.attr
+            if n.keywords: raise NotImplementedError('cpp array keyword arguments')
+            if method in ('includes','indexOf','lastIndexOf') and len(n.args) in (1,2):
+                arg=emit(n.args[0]); offset='m.requireNumber(%s)' % emit(n.args[1]) if len(n.args)==2 else ('LONG_MAX' if method=='lastIndexOf' else '0')
+                call='m.array%s(%s, %s, static_cast<long>(%s))' % (method[0].upper()+method[1:],quoted(name),arg,offset)
+                return ('escxml::Value::booleanValue(%s)' if method=='includes' else 'escxml::Value::numberValue(%s)') % call
+            raise NotImplementedError('cpp array expression call: '+method)
         if isinstance(n,ast.UnaryOp) and isinstance(n.op,(ast.USub,ast.UAdd)):
             return 'escxml::Value::numberValue(%s%s)' % ('-' if isinstance(n.op,ast.USub) else '+',num(n.operand))
         if isinstance(n,ast.BinOp) and isinstance(n.op,(ast.Add,ast.Sub,ast.Mult,ast.Div,ast.Mod)):

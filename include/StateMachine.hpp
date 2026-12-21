@@ -78,6 +78,7 @@ public:
     void arrayReverse(const std::string& name);
     void arraySortNumeric(const std::string& name);
     void arraySplice(const std::string& destination, const std::string& source, long start, long count, const std::vector<Value>& inserted);
+    Value arrayAtExpression(const std::string& name, const Value& index) const;
     Value arrayAtDynamic(const std::string& name, const std::string& indexVariable) const;
     void arraySetDynamic(const std::string& name, const std::string& indexVariable, const Value& value);
     void arrayFill(const std::string& name, const Value& value, long start = 0, long end = LONG_MAX);

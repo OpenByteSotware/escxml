@@ -2,6 +2,10 @@
 REM python converter\escxmlc.py  --backend cpp --output generated --name --explicit-final pass
 
 
+
+python converter\escxmlc.py converter\tests\fixtures\cpp_stage28_array_tree_pass_fail.scxml --backend cpp --output generated --name cpp_stage28_array_tree_pass --explicit-final pass
+
+
 python converter\escxmlc.py converter\tests\fixtures\cpp_stage27_scalar_pass_fail.scxml --backend cpp --output generated --name cpp_stage27_scalar_pass --explicit-final pass
 
 

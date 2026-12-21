@@ -388,6 +388,12 @@ static std::size_t checkedArrayIndex(const Value& v) {
         throw std::out_of_range("invalid array index");
     return static_cast<std::size_t>(v.number);
 }
+Value StateMachine::arrayAtExpression(const std::string& name, const Value& index) const {
+    if(index.type!=Value::Type::number || !std::isfinite(index.number) || index.number<0 ||
+       index.number!=std::floor(index.number) || index.number>=static_cast<double>(arrayLength(name)))
+        return Value::undefinedValue();
+    return arrayAt(name,static_cast<std::size_t>(index.number));
+}
 Value StateMachine::arrayAtDynamic(const std::string& name, const std::string& variable) const {
     return arrayAt(name,checkedArrayIndex(getValue(variable)));
 }
