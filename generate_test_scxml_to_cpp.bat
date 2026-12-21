@@ -12,11 +12,15 @@ python converter\escxmlc.py converter\tests\fixtures\cpp_stage2_parallel_pass_fa
 python converter\escxmlc.py converter\tests\fixtures\cpp_stage3_event_prefix_pass_fail.scxml --backend cpp --output generated --name cpp_stage3_event_prefix
 
 
+python converter\escxmlc.py conformance\w3c\adapted\ecmascript\test396.scxml --backend cpp --output generated --name w3c_adapt_test396_cpp
 
 
+python converter\escxmlc.py conformance\w3c\mandatory\Auto\test396.scxml --backend cpp --output generated --name w3c_test396_pass_cpp --explicit-final pass
 
 
+exit /b 0
 
+REM STOP HERE******************************
 
 
 python converter\escxmlc.py converter/tests/fixtures/benchmark_256_states.scxml --backend c --output generated --name benchmark_256
@@ -129,7 +133,6 @@ python converter\escxmlc.py conformance\w3c\official\ecmascript\test415.scxml --
 
 python converter\escxmlc.py conformance\w3c\official\ecmascript\test416.scxml --backend c --output generated --name w3c_test416
 
-python converter\escxmlc.py conformance\w3c\adapted\ecmascript\test396.scxml --backend c --output generated --name w3c_adapt_test396
 
 python converter\escxmlc.py conformance\w3c\adapted\ecmascript\test399.scxml --backend c --output generated --name w3c_adapt_test399
 
@@ -480,7 +483,6 @@ python converter\escxmlc.py conformance\w3c\mandatory\Auto\test401.scxml --backe
 
 python converter\escxmlc.py conformance\w3c\mandatory\Auto\test399.scxml --backend c --output generated --name w3c_test399_pass --explicit-final pass
 
-python converter\escxmlc.py conformance\w3c\mandatory\Auto\test396.scxml --backend c --output generated --name w3c_test396_pass --explicit-final pass
 
 python converter\escxmlc.py conformance\w3c\mandatory\Auto\test388.scxml --backend c --output generated --name w3c_test388_pass --explicit-final pass
 

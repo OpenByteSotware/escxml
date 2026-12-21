@@ -4,8 +4,7 @@ add_library(escxml_runtime src/AssertHandler.c src/StateMachine.c src/StateMachi
 add_library(ESCXML::Runtime ALIAS escxml_runtime)
 target_include_directories(escxml_runtime PUBLIC
   ${CMAKE_CURRENT_SOURCE_DIR}/include
-  ${CMAKE_CURRENT_SOURCE_DIR}/generated
-  ${CMAKE_CURRENT_SOURCE_DIR}/generated_cpp  
+  ${CMAKE_CURRENT_SOURCE_DIR}/generated  
 )
 set_target_properties(escxml_runtime PROPERTIES C_STANDARD 90 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
 if(MSVC)

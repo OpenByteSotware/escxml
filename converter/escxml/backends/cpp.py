@@ -10,6 +10,33 @@ def quoted(value):
     return json.dumps(value, ensure_ascii=True)
 
 
+def actions_cpp(actions):
+    parts = []
+    for action in actions:
+        if action.kind == '__scxml_block':
+            parts.append(actions_cpp(action.children))
+        elif action.kind == 'raise' and action.attributes.get('event'):
+            parts.append('m.raise(%s);' % quoted(action.attributes['event']))
+        elif action.kind == 'log':
+            # Logging has no state-machine side effect. Preserve it as an explicit no-op
+            # until the C++ host logging callback is exposed.
+            parts.append('(void)m;')
+        else:
+            raise NotImplementedError('cpp executable content: ' + action.kind)
+    return ' '.join(parts)
+
+
+def guard_cpp(condition):
+    if not condition:
+        return '{}'
+    match = re.fullmatch(r"\s*_event\.name\s*(===|==|!==|!=)\s*(['\"])([^'\"]+)\2\s*", condition)
+    if not match:
+        raise NotImplementedError('cpp guard expression: ' + condition)
+    op, _, value = match.groups()
+    return '[](const escxml::StateMachine& m) { return m.currentEventName() %s %s; }' % (
+        '!=' if '!' in op else '==', quoted(value))
+
+
 class CppBackend(Backend):
     name = 'cpp'
 
@@ -23,9 +50,9 @@ class CppBackend(Backend):
                 walk(node.states)
         walk(machine.states)
         for node in flat:
-            if node.kind not in ('state', 'final', 'parallel', 'history') or node.onentry or node.onexit or node.invokes or node.initial_transition or node.done_data_expression:
+            if node.kind not in ('state', 'final', 'parallel', 'history') or node.invokes or node.initial_transition or node.done_data_expression:
                 raise NotImplementedError('cpp stage 1 supports only simple and compound states and final states without executable content')
-            if any(t.condition or t.executable or t.transition_type not in ('external', 'internal') or len(t.targets) != 1 for t in node.transitions):
+            if any(t.transition_type not in ('external', 'internal') or len(t.targets) != 1 for t in node.transitions):
                 raise NotImplementedError('cpp stage 1 requires single-target, unconditional transitions without actions')
         if machine.data:
             raise NotImplementedError('cpp stage 1 does not support datamodels or parallel states')
@@ -47,18 +74,20 @@ class CppBackend(Backend):
             children = (node.initial or [node.states[0].id]) if node.states else []
             if node.kind == 'history':
                 children = node.transitions[0].targets if node.transitions else []
+            entry = actions_cpp(node.onentry)
+            leaving = actions_cpp(node.onexit)
             kind = {'state': 'compound' if node.states else 'atomic', 'final': 'final_state',
                     'parallel': 'parallel', 'history': 'deep_history' if node.history_type == 'deep' else 'shallow_history'}[node.kind]
-            state_lines.append('        {%s, %d, %s, {%s}, escxml::Kind::%s, {}, {}}' % (
+            state_lines.append('        {%s, %d, %s, {%s}, escxml::Kind::%s, %s, %s}' % (
                 quoted(node.id), index.get(node.parent, -1),
                 'true' if node.kind == 'final' else 'false',
-                ', '.join(str(index[c]) for c in children), kind))
+                ', '.join(str(index[c]) for c in children), kind, '[ ](escxml::StateMachine& m) {'+entry+'}' if entry else '{}', '[ ](escxml::StateMachine& m) {'+leaving+'}' if leaving else '{}'))
         transitions = []
         for node in flat:
             if node.kind == 'history': continue
             for t in node.transitions:
                 for event in (t.events or ['']):
-                    transitions.append('        {%d, %d, %s, {}, %s}' % (index[node.id], index[t.targets[0]], quoted(event), 'true' if t.transition_type == 'internal' else 'false'))
+                    transitions.append('        {%d, %d, %s, %s, %s, %s}' % (index[node.id], index[t.targets[0]], quoted(event), '[](escxml::StateMachine& m) {'+actions_cpp(t.executable)+'}' if t.executable else '{}', 'true' if t.transition_type == 'internal' else 'false', guard_cpp(t.condition)))
         output = Path(output) / name
         output.mkdir(parents=True, exist_ok=True)
         header = '#pragma once\n#include "StateMachine.hpp"\nnamespace generated {\nescxml::StateMachine make_%s();\n}\n' % name

@@ -81,7 +81,7 @@ bool StateMachine::transition(const std::string& event) {
     const Transition* selected=nullptr;
     int bestDepth=-1;
     for(const auto& candidate:transitions_) {
-        if(!active_[candidate.source]) continue;
+        if(!active_[candidate.source] || (candidate.guard && !candidate.guard(*this))) continue;
         const std::string& descriptor=candidate.event;
         bool match=(descriptor==event);
         if(!match && !descriptor.empty() && !event.empty()) {
@@ -139,7 +139,7 @@ Status StateMachine::initialize() {
     if(!valid_) return Status::invalid_definition;
     std::fill(active_.begin(),active_.end(),false);
     for(auto& h:history_) h.clear();
-    internal_.clear();external_.clear();final_.clear();finished_=false;exhausted_=false;
+    internal_.clear();external_.clear();final_.clear();current_event_.clear();finished_=false;exhausted_=false;
     for(int i:initial_) if(!enter(i)) return Status::invalid_definition;
     checkCompletion();stabilize();
     if(!internal_.empty()) return process();
@@ -157,9 +157,11 @@ Status StateMachine::process() {
         std::string event;
         if(!internal_.empty()) {event=std::move(internal_.front());internal_.pop_front();}
         else {event=std::move(external_.front());external_.pop_front();}
+        current_event_=event;
         transition(event);stabilize();
         if(exhausted_) return Status::step_limit;
     }
+    current_event_.clear();
     return valid_ ? Status::processed : Status::invalid_definition;
 }
 bool StateMachine::isActive(const std::string& id) const {

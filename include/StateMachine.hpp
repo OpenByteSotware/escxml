@@ -25,6 +25,7 @@ struct Transition {
     std::string event;
     Action action;
     bool internal = false;
+    std::function<bool(const StateMachine&)> guard;
 };
 class StateMachine {
 public:
@@ -34,6 +35,7 @@ public:
     Status dispatch(const std::string& event);
     Status process();
     void raise(const std::string& event);
+    const std::string& currentEventName() const noexcept { return current_event_; }
     bool isActive(const std::string& id) const;
     bool isFinished() const noexcept { return finished_; }
     const std::string& finalState() const noexcept { return final_; }
@@ -54,6 +56,7 @@ private:
     std::deque<std::string> internal_;
     std::deque<std::string> external_;
     std::string final_;
+    std::string current_event_;
     bool finished_ = false;
     bool valid_ = true;
     bool exhausted_ = false;
