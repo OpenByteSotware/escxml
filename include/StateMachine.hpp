@@ -69,6 +69,7 @@ public:
     Value stringCharAt(const std::string& name, long index) const;
     Value stringCharCodeAt(const std::string& name, long index) const;
     static Value stringFromCharCode(long code);
+    Value stringOperation(const std::string& name, const std::string& operation, const Value& argument, long first = 0, long second = LONG_MAX) const;
     void arrayCopy(const std::string& destination, const std::string& source);
     void arraySlice(const std::string& destination, const std::string& source, long start, long end = LONG_MAX);
     void arrayConcat(const std::string& destination, const std::string& left, const std::string& right);

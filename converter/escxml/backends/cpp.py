@@ -296,6 +296,20 @@ def string_expression(expr):
     if m: return 'm.stringAt(%s, %s)' % (quoted(m.group(1)),m.group(2))
     m=re.fullmatch(r'('+IDENT+r')\.length',expr)
     if m: return 'escxml::Value::numberValue(static_cast<double>(m.stringLength(%s)))' % quoted(m.group(1))
+    m=re.fullmatch(r'('+IDENT+r')\.(substring|slice|substr|indexOf|lastIndexOf|includes|startsWith|endsWith)\(([^()]*)\)',expr)
+    if m:
+        name,method,args=m.groups()
+        arguments=[a.strip() for a in args.split(',')] if args.strip() else []
+        if method in ('substring','slice','substr'):
+            if not 1<=len(arguments)<=2 or any(not re.fullmatch(r'-?\d+',a) for a in arguments):
+                raise NotImplementedError('cpp string extraction requires integer bounds')
+            first=arguments[0];second=arguments[1] if len(arguments)>1 else 'LONG_MAX'
+            return 'm.stringOperation(%s, %s, escxml::Value::undefinedValue(), %s, %s)' % (quoted(name),quoted(method),first,second)
+        if not 1<=len(arguments)<=2 or (len(arguments)==2 and not re.fullmatch(r'-?\d+',arguments[1])):
+            raise NotImplementedError('cpp string search requires string literal and optional integer offset')
+        argument=tagged_literal(arguments[0])
+        offset=arguments[1] if len(arguments)>1 else ('LONG_MAX' if method=='lastIndexOf' else '0')
+        return 'm.stringOperation(%s, %s, %s, %s)' % (quoted(name),quoted(method),argument,offset)
     return None
 
 def _guard_leaf(condition):
@@ -320,7 +334,7 @@ def _guard_leaf(condition):
         else: expression='%s.relationalCompare(%s, %s)' % (lhs,rhs,quoted(op))
         return '[](const escxml::StateMachine& m) { return '+expression+'; }'
     callmatch=re.fullmatch(r'\s*('+IDENT+r'\.(?:indexOf|lastIndexOf|includes)\([^()]*\))\s*(===|!==|==|!=|<=|>=|<|>)\s*('+NUM+r'|true|false)\s*',condition)
-    if callmatch:
+    if callmatch and callmatch.group(1).split(".",1)[0] in _array_names:
         call,op,literal=callmatch.groups(); lowered=array_call(call)
         lhs='escxml::Value::booleanValue(%s)' % lowered if '.includes(' in call else 'escxml::Value::numberValue(static_cast<double>(%s))' % lowered
         rhs=tagged_literal(literal)

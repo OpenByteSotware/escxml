@@ -413,6 +413,50 @@ Value StateMachine::stringCharCodeAt(const std::string& name,long index) const {
     return Value::numberValue(static_cast<double>(v.utf16[static_cast<std::size_t>(index)]));
 }
 Value StateMachine::stringFromCharCode(long code) { return Value::codeUnitValue(static_cast<char16_t>(static_cast<unsigned long>(code)&65535UL)); }
+static std::size_t stringClamp(long n, std::size_t length) {
+    if(n<0) return 0;
+    return static_cast<unsigned long>(n)>=length ? length : static_cast<std::size_t>(n);
+}
+static Value fromUtf16(const std::u16string& text) {
+    if(text.size()>64) return Value::undefinedValue();
+    Value result; result.type=Value::Type::string; result.utf16=text;
+    try { std::wstring_convert<std::codecvt_utf8_utf16<char16_t>,char16_t> cv; result.text=cv.to_bytes(text); }
+    catch(const std::range_error&) { result.text=""; }
+    return result;
+}
+Value StateMachine::stringOperation(const std::string& name, const std::string& operation, const Value& argument, long first, long second) const {
+    const Value source=getValue(name);
+    if(source.type!=Value::Type::string) return Value::undefinedValue();
+    const auto& text=source.utf16;
+    const auto n=text.size();
+    if(operation=="substring" || operation=="slice" || operation=="substr") {
+        std::size_t a=0,b=n;
+        if(operation=="substring") {
+            a=stringClamp(first,n); b=second==LONG_MAX?n:stringClamp(second,n);
+            if(a>b) std::swap(a,b);
+        } else {
+            a=first<0 ? static_cast<std::size_t>(std::max(0L,static_cast<long>(n)+first)):stringClamp(first,n);
+            if(operation=="substr") b=second==LONG_MAX?n:std::min(n,a+static_cast<std::size_t>(std::max(0L,second)));
+            else b=second==LONG_MAX?n:(second<0 ? static_cast<std::size_t>(std::max(0L,static_cast<long>(n)+second)):stringClamp(second,n));
+        }
+        return fromUtf16(text.substr(a,b>a?b-a:0));
+    }
+    if(argument.type!=Value::Type::string) return Value::undefinedValue();
+    const auto& pattern=argument.utf16;
+    if(operation=="startsWith" || operation=="endsWith") {
+        const auto pos=operation=="startsWith" ? stringClamp(first,n) : (pattern.size()>n ? n+1 : n-pattern.size());
+        return Value::booleanValue(pos<=n && pattern.size()<=n-pos && text.compare(pos,pattern.size(),pattern)==0);
+    }
+    if(operation=="indexOf" || operation=="includes") {
+        const auto found=text.find(pattern,stringClamp(first,n));
+        return operation=="includes" ? Value::booleanValue(found!=std::u16string::npos) : Value::numberValue(found==std::u16string::npos?-1.0:static_cast<double>(found));
+    }
+    if(operation=="lastIndexOf") {
+        const auto found=text.rfind(pattern,first==LONG_MAX?n:stringClamp(first,n));
+        return Value::numberValue(found==std::u16string::npos?-1.0:static_cast<double>(found));
+    }
+    return Value::undefinedValue();
+}
 void StateMachine::setValue(const std::string& name, const Value& value) {values_[name]=value;}
 Value StateMachine::getValue(const std::string& name) const {
     const auto it=values_.find(name);
