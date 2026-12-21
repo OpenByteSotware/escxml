@@ -35,6 +35,8 @@ public:
     Status initialize();
     Status dispatch(const std::string& event);
     Status process();
+    bool hasPendingTimers() const noexcept { return !scheduled_.empty(); }
+    std::chrono::milliseconds timeUntilNextTimer() const;
     void raise(const std::string& event);
     void send(const std::string& event, std::chrono::milliseconds delay);
     const std::string& currentEventName() const noexcept { return current_event_; }

@@ -111,7 +111,18 @@ class CppBackend(Backend):
         final = getattr(options, 'explicit_final', None)
         if final is not None and final not in index:
             raise ValueError('explicit final state not found')
-        main = '#include "%s.hpp"\nint main() {\n auto machine=generated::make_%s();\n if(machine.initialize()!=escxml::Status::processed) return 2;\n' % (name, name)
+        main = ('#include "%s.hpp"\n#include <chrono>\n#include <thread>\n'
+                'int main() {\n auto machine=generated::make_%s();\n'
+                ' if(machine.initialize()!=escxml::Status::processed) return 2;\n'
+                ' const auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(5);\n'
+                ' while(!machine.isFinished() && machine.hasPendingTimers()) {\n'
+                '  if(std::chrono::steady_clock::now()>=deadline) return 1;\n'
+                '  auto wait=machine.timeUntilNextTimer();\n'
+                '  auto remaining=std::chrono::duration_cast<std::chrono::milliseconds>(deadline-std::chrono::steady_clock::now());\n'
+                '  if(wait>remaining) wait=remaining;\n'
+                '  if(wait.count()>0) std::this_thread::sleep_for(wait);\n'
+                '  if(machine.process()!=escxml::Status::processed) return 2;\n'
+                ' }\n') % (name, name)
         if final is not None:
             main += ' return machine.isFinished() && machine.finalState()==%s ? 0 : 1;\n' % quoted(final)
         else:

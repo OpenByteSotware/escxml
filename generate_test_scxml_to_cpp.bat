@@ -2,6 +2,7 @@
 REM python converter\escxmlc.py  --backend cpp --output generated --name --explicit-final pass
 
 
+python converter\escxmlc.py converter\tests\fixtures\cpp_stage6_delayed_pass_fail.scxml --backend cpp --output generated --name cpp_stage6_delayed_pass --explicit-final pass
 
 
 python converter/escxmlc.py converter/tests/fixtures/cpp_stage1_pass_fail.scxml --backend cpp -o generated --name cpp_stage1 --explicit-final pass

@@ -1,0 +1,8 @@
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" initial="waiting">
+  <state id="waiting">
+    <onentry><send event="timer.complete" delay="20ms"/></onentry>
+    <transition event="timer.complete" target="pass"/>
+    <transition event="unexpected" target="fail"/>
+  </state>
+  <final id="pass"/><final id="fail"/>
+</scxml>

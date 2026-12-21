@@ -145,6 +145,14 @@ Status StateMachine::initialize() {
     if(!internal_.empty()) return process();
     return exhausted_ ? Status::step_limit : Status::processed;
 }
+std::chrono::milliseconds StateMachine::timeUntilNextTimer() const {
+    if(scheduled_.empty()) return std::chrono::milliseconds(0);
+    auto next=scheduled_.front().due;
+    for(const auto& timer:scheduled_) if(timer.due<next) next=timer.due;
+    const auto now=std::chrono::steady_clock::now();
+    if(next<=now) return std::chrono::milliseconds(0);
+    return std::chrono::duration_cast<std::chrono::milliseconds>(next-now)+std::chrono::milliseconds(1);
+}
 void StateMachine::raise(const std::string& event) {internal_.push_back(event);}
 void StateMachine::send(const std::string& event, std::chrono::milliseconds delay) {
     if(delay.count()<=0) external_.push_back(event);
