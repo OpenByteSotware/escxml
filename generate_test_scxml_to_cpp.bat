@@ -3,6 +3,10 @@ REM python converter\escxmlc.py  --backend cpp --output generated --name --expli
 
 
 
+python converter\escxmlc.py converter\tests\fixtures\cpp_stage30_numeric_coercion_pass_fail.scxml --backend cpp --output generated --name cpp_stage30_numeric_coercion_pass --explicit-final pass
+
+
+
 python converter\escxmlc.py converter\tests\fixtures\cpp_stage29_string_tree_pass_fail.scxml --backend cpp --output generated --name cpp_stage29_string_tree_pass --explicit-final pass
 
 

@@ -150,8 +150,7 @@ def expression_tree_cpp(expression):
             return 'escxml::Value::numberValue(%s%s)' % ('-' if isinstance(n.op,ast.USub) else '+',num(n.operand))
         if isinstance(n,ast.BinOp) and isinstance(n.op,(ast.Add,ast.Sub,ast.Mult,ast.Div,ast.Mod)):
             op={ast.Add:'+',ast.Sub:'-',ast.Mult:'*',ast.Div:'/',ast.Mod:'%'}[type(n.op)]
-            if op=='%': return 'escxml::Value::numberValue(std::fmod(%s, %s))' % (num(n.left),num(n.right))
-            return 'escxml::Value::numberValue((%s %s %s))' % (num(n.left),op,num(n.right))
+            return 'm.numericBinary(%s, %s, %s)' % (emit(n.left),emit(n.right),"'"+op+"'")
         if isinstance(n,ast.Compare) and len(n.ops)==1:
             lhs,rhs=emit(n.left),emit(n.comparators[0]);op=n.ops[0]
             if isinstance(op,(ast.Is,ast.IsNot,ast.Eq,ast.NotEq)):
@@ -177,7 +176,7 @@ def expression_tree_cpp(expression):
         raise NotImplementedError('cpp expression tree node: '+type(n).__name__)
     def num(n):
         value=emit(n)
-        return 'm.requireNumber(%s)' % value
+        return 'm.toNumber(%s)' % value
     return emit(node)
 
 def actions_cpp(actions):

@@ -555,6 +555,23 @@ Value StateMachine::stringRegexReplace(const std::string& name,const std::string
     }
     return fromUtf16(result);
 }
+double StateMachine::toNumber(const Value& value) const { return scalarNumber(value); }
+Value StateMachine::numericBinary(const Value& left,const Value& right,char op) const {
+    const double a=scalarNumber(left),b=scalarNumber(right);
+    double result=std::numeric_limits<double>::quiet_NaN();
+    switch(op) {
+    case '+': result=a+b; break;
+    case '-': result=a-b; break;
+    case '*': result=a*b; break;
+    case '/':
+        if(b==0.0) result=(std::isnan(a)||a==0.0)?std::numeric_limits<double>::quiet_NaN():std::copysign(std::numeric_limits<double>::infinity(),a*b);
+        else result=a/b;
+        break;
+    case '%': result=(b==0.0 || std::isinf(a))?std::numeric_limits<double>::quiet_NaN():std::fmod(a,b); break;
+    default: throw std::invalid_argument("unsupported numeric operator");
+    }
+    return Value::numberValue(result);
+}
 double StateMachine::requireNumber(const Value& value) const {
     if(value.type!=Value::Type::number) throw std::invalid_argument("numeric expression requires Number");
     return value.number;
