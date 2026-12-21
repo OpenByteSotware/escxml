@@ -310,6 +310,12 @@ def string_expression(expr):
         argument=tagged_literal(arguments[0])
         offset=arguments[1] if len(arguments)>1 else ('LONG_MAX' if method=='lastIndexOf' else '0')
         return 'm.stringOperation(%s, %s, %s, %s)' % (quoted(name),quoted(method),argument,offset)
+    regex_call=re.fullmatch(r'('+IDENT+r')\.replace\(\s*/((?:\\.|[^/])*)/([gi]*)\s*,\s*(\"(?:[^\"\\]|\\.)*\"|\'(?:[^\'\\]|\\.)*\')\s*\)',expr)
+    if regex_call:
+        name,pattern,flags,replacement=regex_call.groups()
+        if len(set(flags))!=len(flags): raise NotImplementedError('cpp duplicate regex flag')
+        if re.search(r'(?<!\\)[*+?{}()\[\]|]',pattern): raise NotImplementedError('cpp regex unsupported construct')
+        return 'm.stringRegexReplace(%s, %s, %s, %s)' % (quoted(name),quoted(pattern),quoted(flags),tagged_literal(replacement))
     m=re.fullmatch(r'('+IDENT+r')\.(replace|replaceAll|toUpperCase|toLowerCase|trim|trimStart|trimEnd|concat)\((.*)\)',expr)
     if m:
         name,method,args=m.groups()

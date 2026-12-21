@@ -498,6 +498,57 @@ Value StateMachine::stringTransform(const std::string& name, const std::string& 
     } else return Value::undefinedValue();
     return fromUtf16(result);
 }
+static bool regexEq(char16_t a,char16_t b,bool insensitive) {
+    if(insensitive) {
+        if(a>=u'A' && a<=u'Z') a=static_cast<char16_t>(a+32);
+        if(b>=u'A' && b<=u'Z') b=static_cast<char16_t>(b+32);
+    }
+    return a==b;
+}
+static bool regexAt(const std::u16string& text,std::size_t pos,const std::u16string& pattern,bool insensitive,std::size_t& length) {
+    std::size_t j=0,k=pos;
+    if(!pattern.empty() && pattern[0]==u'^') { if(pos!=0) return false; ++j; }
+    while(j<pattern.size()) {
+        char16_t token=pattern[j++];
+        if(token==u'$' && j==pattern.size()) { if(k!=text.size()) return false; length=k-pos; return true; }
+        bool escaped=false;
+        if(token==u'\\' && j<pattern.size()) { token=pattern[j++]; escaped=true; }
+        if(k==text.size() || (!escaped && token==u'.' ? (text[k]==u'\n' || text[k]==u'\r') : !regexEq(text[k],token,insensitive))) return false;
+        ++k;
+    }
+    length=k-pos; return true;
+}
+Value StateMachine::stringRegexReplace(const std::string& name,const std::string& pattern,const std::string& flags,const Value& replacement) const {
+    const Value source=getValue(name);
+    if(source.type!=Value::Type::string || replacement.type!=Value::Type::string) return Value::undefinedValue();
+    const Value compiled=Value::stringValue(pattern);
+    const auto& pat=compiled.utf16;
+    const bool global=flags.find('g')!=std::string::npos;
+    const bool insensitive=flags.find('i')!=std::string::npos;
+    std::u16string result;
+    const auto& text=source.utf16;
+    std::size_t cursor=0;
+    while(cursor<text.size()) {
+        std::size_t matched=0;
+        if(regexAt(text,cursor,pat,insensitive,matched)) {
+            const auto& replacementText=replacement.utf16;
+            for(std::size_t j=0;j<replacementText.size();++j) {
+                if(replacementText[j]==u'$' && j+1<replacementText.size() && replacementText[j+1]==u'&') {
+                    result.append(text,cursor,matched); ++j;
+                } else result.push_back(replacementText[j]);
+            }
+            cursor+=matched;
+            if(!global) { result.append(text,cursor,std::u16string::npos); break; }
+            if(matched==0 && cursor<text.size()) result.push_back(text[cursor++]);
+        } else result.push_back(text[cursor++]);
+        if(result.size()>64) return Value::undefinedValue();
+    }
+    if(cursor==text.size() && pat==u"$") {
+        std::size_t matched=0;
+        if(regexAt(text,cursor,pat,insensitive,matched)) result+=replacement.utf16;
+    }
+    return fromUtf16(result);
+}
 void StateMachine::setValue(const std::string& name, const Value& value) {values_[name]=value;}
 Value StateMachine::getValue(const std::string& name) const {
     const auto it=values_.find(name);

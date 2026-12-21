@@ -4,6 +4,9 @@ REM python converter\escxmlc.py  --backend cpp --output generated --name --expli
 
 
 
+python converter\escxmlc.py converter\tests\fixtures\cpp_stage24_regex_pass_fail.scxml --backend cpp --output generated --name cpp_stage24_regex_pass --explicit-final pass
+
+
 
 python converter\escxmlc.py converter\tests\fixtures\cpp_stage23_transform_pass_fail.scxml --backend cpp --output generated --name cpp_stage23_transform_pass --explicit-final pass
 

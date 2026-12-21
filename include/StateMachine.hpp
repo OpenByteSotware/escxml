@@ -70,6 +70,7 @@ public:
     Value stringCharCodeAt(const std::string& name, long index) const;
     static Value stringFromCharCode(long code);
     Value stringOperation(const std::string& name, const std::string& operation, const Value& argument, long first = 0, long second = LONG_MAX) const;
+    Value stringRegexReplace(const std::string& name, const std::string& pattern, const std::string& flags, const Value& replacement) const;
     Value stringTransform(const std::string& name, const std::string& operation, const Value& search = Value::undefinedValue(), const Value& replacement = Value::undefinedValue()) const;
     void arrayCopy(const std::string& destination, const std::string& source);
     void arraySlice(const std::string& destination, const std::string& source, long start, long end = LONG_MAX);
