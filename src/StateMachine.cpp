@@ -1,5 +1,9 @@
 #include "StateMachine.hpp"
 #include <cmath>
+#include <cstdlib>
+#include <cerrno>
+#include <limits>
+#include <cctype>
 #include <algorithm>
 #include <utility>
 namespace escxml {
@@ -178,13 +182,49 @@ bool Value::truthy() const {
     }
     return false;
 }
+// Bounded scalar conversion: decimal strings, surrounding ASCII whitespace, and empty strings.
+static double scalarNumber(const Value& v) {
+    if(v.type==Value::Type::number) return v.number;
+    if(v.type==Value::Type::boolean) return v.boolean ? 1.0 : 0.0;
+    if(v.type==Value::Type::null_value) return 0.0;
+    if(v.type==Value::Type::undefined) return std::numeric_limits<double>::quiet_NaN();
+    const std::string& t=v.text;
+    std::size_t first=0,last=t.size();
+    while(first<last && (t[first]==' ' || t[first]=='\t' || t[first]=='\n' || t[first]=='\r')) ++first;
+    while(last>first && (t[last-1]==' ' || t[last-1]=='\t' || t[last-1]=='\n' || t[last-1]=='\r')) --last;
+    if(first==last) return 0.0;
+    const std::string token=t.substr(first,last-first);
+    // Reject hex, Infinity, locale-specific and trailing junk until separately validated.
+    std::size_t i=0;
+    if(token[i]=='+' || token[i]=='-') ++i;
+    bool digits=false;
+    while(i<token.size() && std::isdigit(static_cast<unsigned char>(token[i]))) {digits=true;++i;}
+    if(i<token.size() && token[i]=='.') {
+        ++i;
+        while(i<token.size() && std::isdigit(static_cast<unsigned char>(token[i]))) {digits=true;++i;}
+    }
+    if(!digits) return std::numeric_limits<double>::quiet_NaN();
+    if(i<token.size() && (token[i]=='e' || token[i]=='E')) {
+        ++i;
+        if(i<token.size() && (token[i]=='+' || token[i]=='-')) ++i;
+        const std::size_t start=i;
+        while(i<token.size() && std::isdigit(static_cast<unsigned char>(token[i]))) ++i;
+        if(start==i) return std::numeric_limits<double>::quiet_NaN();
+    }
+    if(i!=token.size()) return std::numeric_limits<double>::quiet_NaN();
+    char* end=nullptr;
+    const double result=std::strtod(token.c_str(),&end);
+    return end && *end=='\0' ? result : std::numeric_limits<double>::quiet_NaN();
+}
 bool Value::abstractEquals(const Value& other) const {
     if(type==other.type) return strictEquals(other);
     if((type==Type::null_value && other.type==Type::undefined) ||
        (type==Type::undefined && other.type==Type::null_value)) return true;
     if(type==Type::boolean) return Value::numberValue(boolean ? 1.0 : 0.0).abstractEquals(other);
     if(other.type==Type::boolean) return abstractEquals(Value::numberValue(other.boolean ? 1.0 : 0.0));
-    // Number/string coercion is not supported until a validated parser is available.
+    if((type==Type::number && other.type==Type::string) ||
+       (type==Type::string && other.type==Type::number))
+        return scalarNumber(*this)==scalarNumber(other);
     return false;
 }
 bool Value::relationalCompare(const Value& other, const std::string& op) const {
@@ -199,6 +239,14 @@ bool Value::relationalCompare(const Value& other, const std::string& op) const {
         if(op=="<=") return number<=other.number;
         if(op==">") return number>other.number;
         if(op==">=") return number>=other.number;
+    }
+    if((type==Type::number || type==Type::string || type==Type::boolean || type==Type::null_value || type==Type::undefined) &&
+       (other.type==Type::number || other.type==Type::string || other.type==Type::boolean || other.type==Type::null_value || other.type==Type::undefined)) {
+        const double a=scalarNumber(*this), b=scalarNumber(other);
+        if(op=="<") return a<b;
+        if(op=="<=") return a<=b;
+        if(op==">") return a>b;
+        if(op==">=") return a>=b;
     }
     return false;
 }

@@ -1,0 +1,8 @@
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" initial="start">
+ <datamodel><data id="text" expr="'12'"/><data id="number" expr="12"/><data id="flag" expr="true"/><data id="empty" expr="''"/></datamodel>
+ <state id="start">
+  <transition cond="text == number &amp;&amp; text !== number &amp;&amp; flag == 1 &amp;&amp; empty == 0 &amp;&amp; text &gt; 10" target="pass"/>
+  <transition target="fail"/>
+ </state>
+ <final id="pass"/><final id="fail"/>
+</scxml>
