@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<scxml xmlns="http://www.w3.org/2005/07/scxml"
+       version="1.0"
+       datamodel="ecmascript"
+       initial="start">
+
+    <datamodel>
+        <data id="s" expr="'A😀B'"/>
+        <data id="plain" expr="'ABC'"/>
+    </datamodel>
+
+    <state id="start">
+        <transition
+            cond="s.length === 4 &amp;&amp;
+                  s.charCodeAt(0) === 65 &amp;&amp;
+                  s.charCodeAt(1) === 55357 &amp;&amp;
+                  s.charCodeAt(2) === 56832 &amp;&amp;
+                  s.charAt(3) === 'B' &amp;&amp;
+                  s[4] === undefined &amp;&amp;
+                  plain[1] === 'B' &amp;&amp;
+                  String.fromCharCode(65) === 'A'"
+            target="pass"/>
+
+        <transition target="fail"/>
+    </state>
+
+    <final id="pass"/>
+    <final id="fail"/>
+
+</scxml>

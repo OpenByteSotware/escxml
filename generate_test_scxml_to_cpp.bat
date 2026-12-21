@@ -3,6 +3,9 @@ REM python converter\escxmlc.py  --backend cpp --output generated --name --expli
 
 
 
+python converter\escxmlc.py converter\tests\fixtures\cpp_stage21_utf16_pass_fail.scxml --backend cpp --output generated --name cpp_stage21_utf16_pass --explicit-final pass
+
+
 
 python converter\escxmlc.py converter\tests\fixtures\cpp_stage20_splice_sort_dynamic_pass_fail.scxml --backend cpp --output generated --name cpp_stage20_splice_sort_dynamic_pass --explicit-final pass
 

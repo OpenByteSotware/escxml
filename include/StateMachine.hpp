@@ -18,11 +18,13 @@ struct Value {
     bool boolean = false;
     double number = 0.0;
     std::string text;
+    std::u16string utf16;
     static Value undefinedValue() { return {}; }
     static Value nullValue() { Value v; v.type=Type::null_value; return v; }
     static Value booleanValue(bool x) { Value v; v.type=Type::boolean; v.boolean=x; return v; }
     static Value numberValue(double x) { Value v; v.type=Type::number; v.number=x; return v; }
-    static Value stringValue(const std::string& x) { Value v; v.type=Type::string; v.text=x; return v; }
+    static Value stringValue(const std::string& x);
+    static Value codeUnitValue(char16_t unit);
     bool strictEquals(const Value& other) const;
     bool abstractEquals(const Value& other) const;
     bool relationalCompare(const Value& other, const std::string& op) const;
@@ -62,6 +64,11 @@ public:
     Value arrayAt(const std::string& name, std::size_t index) const;
     void arraySet(const std::string& name, std::size_t index, const Value& value);
     std::size_t arrayLength(const std::string& name) const;
+    std::size_t stringLength(const std::string& name) const;
+    Value stringAt(const std::string& name, long index) const;
+    Value stringCharAt(const std::string& name, long index) const;
+    Value stringCharCodeAt(const std::string& name, long index) const;
+    static Value stringFromCharCode(long code);
     void arrayCopy(const std::string& destination, const std::string& source);
     void arraySlice(const std::string& destination, const std::string& source, long start, long end = LONG_MAX);
     void arrayConcat(const std::string& destination, const std::string& left, const std::string& right);

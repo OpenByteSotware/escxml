@@ -2,11 +2,15 @@
 #include <cmath>
 #include <stdexcept>
 #include <algorithm>
+#include <codecvt>
+#include <locale>
 #include <cstdlib>
 #include <cerrno>
 #include <limits>
 #include <cctype>
 #include <algorithm>
+#include <codecvt>
+#include <locale>
 #include <utility>
 namespace escxml {
 StateMachine::StateMachine(std::vector<State> states, std::vector<Transition> transitions,
@@ -165,13 +169,27 @@ void StateMachine::send(const std::string& event, std::chrono::milliseconds dela
     if(delay.count()<=0) external_.push_back(event);
     else scheduled_.push_back({event,std::chrono::steady_clock::now()+delay,sendid});
 }
+Value Value::stringValue(const std::string& x) {
+    Value v; v.type=Type::string; v.text=x;
+    std::wstring_convert<std::codecvt_utf8_utf16<char16_t>,char16_t> convert;
+    v.utf16=convert.from_bytes(x);
+    if(v.utf16.size()>64) throw std::out_of_range("UTF-16 string capacity exceeded");
+    return v;
+}
+Value Value::codeUnitValue(char16_t unit) {
+    Value v; v.type=Type::string; v.utf16.assign(1,unit);
+    if(unit<0x80) v.text.assign(1,static_cast<char>(unit));
+    else if(unit>=0xD800 && unit<=0xDFFF) v.text="";
+    else { std::wstring_convert<std::codecvt_utf8_utf16<char16_t>,char16_t> cv; v.text=cv.to_bytes(v.utf16); }
+    return v;
+}
 bool Value::strictEquals(const Value& other) const {
     if(type!=other.type) return false;
     switch(type) {
     case Type::undefined: case Type::null_value: return true;
     case Type::boolean: return boolean==other.boolean;
     case Type::number: return number==other.number;
-    case Type::string: return text==other.text;
+    case Type::string: return utf16==other.utf16;
     }
     return false;
 }
@@ -231,10 +249,10 @@ bool Value::abstractEquals(const Value& other) const {
 }
 bool Value::relationalCompare(const Value& other, const std::string& op) const {
     if(type==Type::string && other.type==Type::string) {
-        if(op=="<") return text<other.text;
-        if(op=="<=") return text<=other.text;
-        if(op==">") return text>other.text;
-        if(op==">=") return text>=other.text;
+        if(op=="<") return utf16<other.utf16;
+        if(op=="<=") return utf16<=other.utf16;
+        if(op==">") return utf16>other.utf16;
+        if(op==">=") return utf16>=other.utf16;
     }
     if(type==Type::number && other.type==Type::number) {
         if(op=="<") return number<other.number;
@@ -376,6 +394,25 @@ Value StateMachine::arrayAtDynamic(const std::string& name, const std::string& v
 void StateMachine::arraySetDynamic(const std::string& name, const std::string& variable, const Value& value) {
     arraySet(name,checkedArrayIndex(getValue(variable)),value);
 }
+std::size_t StateMachine::stringLength(const std::string& name) const {
+    const Value v=getValue(name); return v.type==Value::Type::string ? v.utf16.size() : 0;
+}
+Value StateMachine::stringAt(const std::string& name,long index) const {
+    const Value v=getValue(name);
+    if(v.type!=Value::Type::string || index<0 || static_cast<std::size_t>(index)>=v.utf16.size()) return Value::undefinedValue();
+    return Value::codeUnitValue(v.utf16[static_cast<std::size_t>(index)]);
+}
+Value StateMachine::stringCharAt(const std::string& name,long index) const {
+    const Value result=stringAt(name,index);
+    return result.type==Value::Type::undefined ? Value::stringValue("") : result;
+}
+Value StateMachine::stringCharCodeAt(const std::string& name,long index) const {
+    const Value v=getValue(name);
+    if(v.type!=Value::Type::string || index<0 || static_cast<std::size_t>(index)>=v.utf16.size())
+        return Value::numberValue(std::numeric_limits<double>::quiet_NaN());
+    return Value::numberValue(static_cast<double>(v.utf16[static_cast<std::size_t>(index)]));
+}
+Value StateMachine::stringFromCharCode(long code) { return Value::codeUnitValue(static_cast<char16_t>(static_cast<unsigned long>(code)&65535UL)); }
 void StateMachine::setValue(const std::string& name, const Value& value) {values_[name]=value;}
 Value StateMachine::getValue(const std::string& name) const {
     const auto it=values_.find(name);

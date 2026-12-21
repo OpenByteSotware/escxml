@@ -8,7 +8,8 @@ from ..analyze import analyze
 
 
 def quoted(value):
-    return json.dumps(value, ensure_ascii=True)
+    if all(ord(c)<128 for c in value): return json.dumps(value, ensure_ascii=True)
+    return "\"" + "".join(("\\%03o" % b) if b>=128 else ("\\\\" if b==92 else "\\\"" if b==34 else chr(b)) for b in value.encode("utf-8")) + "\""
 
 
 def literal_string_expression(expression):
@@ -283,6 +284,20 @@ def _comparison_operand(expr):
     if re.fullmatch(IDENT,expr): return 'm.getValue(%s)' % quoted(expr)
     raise NotImplementedError('cpp comparison operand: '+expr)
 
+def string_expression(expr):
+    expr=expr.strip()
+    m=re.fullmatch(r'String\.fromCharCode\((-?\d+)\)',expr)
+    if m: return 'escxml::StateMachine::stringFromCharCode(%s)' % m.group(1)
+    m=re.fullmatch(r'('+IDENT+r')\.(charAt|charCodeAt)\((-?\d+)\)',expr)
+    if m:
+        name,method,index=m.groups()
+        return 'm.%s(%s, %s)' % ('stringCharAt' if method=='charAt' else 'stringCharCodeAt',quoted(name),index)
+    m=re.fullmatch(r'('+IDENT+r')\[(-?\d+)\]',expr)
+    if m: return 'm.stringAt(%s, %s)' % (quoted(m.group(1)),m.group(2))
+    m=re.fullmatch(r'('+IDENT+r')\.length',expr)
+    if m: return 'escxml::Value::numberValue(static_cast<double>(m.stringLength(%s)))' % quoted(m.group(1))
+    return None
+
 def _guard_leaf(condition):
     dynamic_match=re.fullmatch(r'\s*('+IDENT+r')\[('+IDENT+r')\]\s*(===|!==|==|!=|<=|>=|<|>)\s*('+NUM+r'|true|false)\s*',condition)
     if dynamic_match:
@@ -295,7 +310,7 @@ def _guard_leaf(condition):
         else: body='%s.relationalCompare(%s, %s)' % (lhs,rhs,quoted(op))
         return '[](const escxml::StateMachine& m) { return '+body+'; }'
     array_match=re.fullmatch(r'\s*('+IDENT+r')\s*(?:\[\s*(\d+)\s*\]|(\.length))\s*(===|!==|==|!=|<=|>=|<|>)\s*('+NUM+r'|true|false)\s*',condition)
-    if array_match:
+    if array_match and (not array_match.group(3) or array_match.group(1) in _array_names):
         name,index,length,op,literal=array_match.groups()
         lhs=('escxml::Value::numberValue(static_cast<double>(m.arrayLength(%s)))' % quoted(name)) if length else ('m.arrayAt(%s, %s)' % (quoted(name),index))
         rhs=tagged_literal(literal)
@@ -314,6 +329,17 @@ def _guard_leaf(condition):
             if op in ('!==','!='): expression='!('+expression+')'
         else: expression='%s.relationalCompare(%s, %s)' % (lhs,rhs,quoted(op))
         return '[](const escxml::StateMachine& m) { return '+expression+'; }'
+    string_comparison=re.fullmatch(r'\s*(.+?)\s*(===|!==|==|!=|<=|>=|<|>)\s*(.+?)\s*',condition)
+    if string_comparison:
+        left,op,right=string_comparison.groups()
+        lhs=string_expression(left); rhs=string_expression(right)
+        if lhs or rhs:
+            lhs=lhs or _comparison_operand(left); rhs=rhs or _comparison_operand(right)
+            if op in ('===','!==','==','!='):
+                body='%s.%s(%s)' % (lhs,'strictEquals' if op in ('===','!==') else 'abstractEquals',rhs)
+                if op in ('!==','!='): body='!('+body+')'
+            else: body='%s.relationalCompare(%s, %s)' % (lhs,rhs,quoted(op))
+            return '[](const escxml::StateMachine& m) { return '+body+'; }'
     if not condition:
         return '{}'
     operand=r'(?:'+IDENT+r'|'+NUM+r'|true|false|null|undefined|\"[^\"]*\"|\'[^\']*\')'
