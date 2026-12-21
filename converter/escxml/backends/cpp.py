@@ -208,6 +208,26 @@ def actions_cpp(actions):
     for action in actions:
         if action.kind in ('__scxml_block', '__script_group'):
             parts.append(actions_cpp(action.children))
+        elif action.kind == 'if':
+            branches=[]; body=[]; condition=action.attributes.get('cond')
+            if not condition: raise NotImplementedError('cpp if requires condition')
+            for child in action.children:
+                if child.kind in ('elseif','else'):
+                    branches.append((condition,body))
+                    condition=child.attributes.get('cond') if child.kind=='elseif' else None
+                    if child.kind=='elseif' and not condition: raise NotImplementedError('cpp elseif requires condition')
+                    body=list(child.children)
+                else: body.append(child)
+            branches.append((condition,body))
+            pieces=[]
+            for index,(condition,body) in enumerate(branches):
+                if condition is None:
+                    if index!=len(branches)-1: raise NotImplementedError('cpp else must be last')
+                    pieces.append('else { %s }' % actions_cpp(body))
+                else:
+                    predicate=guard_cpp(condition)
+                    pieces.append('%s (%s(m)) { %s }' % ('if' if index==0 else 'else if',predicate,actions_cpp(body)))
+            parts.append(' '.join(pieces))
         elif action.kind == 'raise' and action.attributes.get('event'):
             parts.append('m.raise(%s);' % quoted(action.attributes['event']))
         elif action.kind == 'send':
