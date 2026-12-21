@@ -27,7 +27,7 @@ StateMachine::StateMachine(std::vector<State> states, std::vector<Transition> tr
         for (int c: states_[i].initial) if (c<0 || c>=static_cast<int>(states_.size())) valid_=false;
     }
     for (const auto& t: transitions_)
-        if (t.source<0 || t.target<0 || t.source>=static_cast<int>(states_.size()) || t.target>=static_cast<int>(states_.size())) valid_=false;
+        if (t.source<0 || t.target<-1 || t.source>=static_cast<int>(states_.size()) || t.target>=static_cast<int>(states_.size())) valid_=false;
 }
 bool StateMachine::descendant(int child,int ancestor) const {
     for (int i=child, steps=0;i>=0 && steps<=static_cast<int>(states_.size());i=states_[i].parent,++steps)
