@@ -1,0 +1,12 @@
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" initial="start">
+ <datamodel><data id="enabled" expr="true"/><data id="disabled" expr="false"/><data id="count" expr="3"/></datamodel>
+ <state id="start">
+  <transition cond="enabled &amp;&amp; (count &gt;= 3 || disabled) &amp;&amp; !disabled" target="second"/>
+  <transition target="fail"/>
+ </state>
+ <state id="second">
+  <transition cond="disabled &amp;&amp; missing || enabled &amp;&amp; (count &gt; 2)" target="pass"/>
+  <transition target="fail"/>
+ </state>
+ <final id="pass"/><final id="fail"/>
+</scxml>

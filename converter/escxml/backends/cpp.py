@@ -124,7 +124,64 @@ def truth_guard(expression):
         raise NotImplementedError('cpp truthiness expression: '+expression)
     return '[](const escxml::StateMachine& m) { return %s(%s); }' % ('!' if neg else '',body)
 
+def _balanced_outer(expr):
+    if not (expr.startswith('(') and expr.endswith(')')): return False
+    depth=0
+    for i,ch in enumerate(expr):
+        if ch=='(': depth+=1
+        elif ch==')':
+            depth-=1
+            if depth==0 and i!=len(expr)-1: return False
+            if depth<0: raise NotImplementedError('unbalanced C++ guard')
+    return depth==0
+
+
+def _split_boolean(expr, operator):
+    depth=0; quote=None; escaped=False; parts=[]; start=0; i=0
+    while i<len(expr):
+        ch=expr[i]
+        if quote:
+            if escaped: escaped=False
+            elif ch=='\\': escaped=True
+            elif ch==quote: quote=None
+        elif ch in ('\"', "'"): quote=ch
+        elif ch=='(': depth+=1
+        elif ch==')':
+            depth-=1
+            if depth<0: raise NotImplementedError('unbalanced C++ guard')
+        elif depth==0 and expr.startswith(operator,i):
+            parts.append(expr[start:i].strip());i+=len(operator);start=i;continue
+        i+=1
+    if quote or depth: raise NotImplementedError('unbalanced C++ guard')
+    if parts:
+        parts.append(expr[start:].strip())
+        if any(not part for part in parts): raise NotImplementedError('empty logical operand')
+    return parts
+
+
+def _logical_guard(expr):
+    expr=expr.strip()
+    while _balanced_outer(expr): expr=expr[1:-1].strip()
+    for op in ('||','&&'):
+        parts=_split_boolean(expr,op)
+        if parts:
+            return '('+(' '+op+' ').join(_logical_guard(part) for part in parts)+')'
+    if expr.startswith('!') and not expr.startswith('!='):
+        return '(!'+_logical_guard(expr[1:])+')'
+    # Leaf expressions reuse the existing bounded, fail-closed guard lowering.
+    result=_guard_leaf(expr)
+    prefix='[](const escxml::StateMachine& m) { return '
+    suffix='; }'
+    if not result.startswith(prefix) or not result.endswith(suffix):
+        raise NotImplementedError('cpp logical guard leaf: '+expr)
+    return '('+result[len(prefix):-len(suffix)]+')'
+
+
 def guard_cpp(condition):
+    if not condition: return '{}'
+    return '[](const escxml::StateMachine& m) { return '+_logical_guard(condition)+'; }'
+
+def _guard_leaf(condition):
     if not condition:
         return '{}'
     if re.fullmatch(r'\s*!?\s*(?:'+IDENT+r'|true|false|null|undefined|'+NUM+r')\s*',condition):

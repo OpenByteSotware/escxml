@@ -3,6 +3,9 @@ REM python converter\escxmlc.py  --backend cpp --output generated --name --expli
 
 
 
+python converter\escxmlc.py converter\tests\fixtures\cpp_stage14_logical_pass_fail.scxml --backend cpp --output generated --name cpp_stage14_logical_pass --explicit-final pass
+
+
 python converter\escxmlc.py converter\tests\fixtures\cpp_stage13_truthiness_pass_fail.scxml --backend cpp --output generated --name cpp_stage13_truthiness_pass --explicit-final pass
 
 
