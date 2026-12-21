@@ -1,6 +1,7 @@
 #ifndef ESCX_CPP_STATE_MACHINE_HPP
 #define ESCX_CPP_STATE_MACHINE_HPP
 #include <cstddef>
+#include <chrono>
 #include <deque>
 #include <functional>
 #include <string>
@@ -35,6 +36,7 @@ public:
     Status dispatch(const std::string& event);
     Status process();
     void raise(const std::string& event);
+    void send(const std::string& event, std::chrono::milliseconds delay);
     const std::string& currentEventName() const noexcept { return current_event_; }
     bool isActive(const std::string& id) const;
     bool isFinished() const noexcept { return finished_; }
@@ -55,6 +57,8 @@ private:
     std::vector<std::vector<int>> history_;
     std::deque<std::string> internal_;
     std::deque<std::string> external_;
+    struct Scheduled { std::string event; std::chrono::steady_clock::time_point due; };
+    std::vector<Scheduled> scheduled_;
     std::string final_;
     std::string current_event_;
     bool finished_ = false;

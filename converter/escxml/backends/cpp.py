@@ -17,6 +17,21 @@ def actions_cpp(actions):
             parts.append(actions_cpp(action.children))
         elif action.kind == 'raise' and action.attributes.get('event'):
             parts.append('m.raise(%s);' % quoted(action.attributes['event']))
+        elif action.kind == 'send':
+            attrs=action.attributes
+            event=attrs.get('event')
+            delay=attrs.get('delay', '0ms')
+            if not event or any(k in attrs for k in ('eventexpr','delayexpr','targetexpr','typeexpr','namelist','idlocation')) or attrs.get('target','') not in ('','#_internal') or attrs.get('type','') not in ('','http://www.w3.org/TR/scxml/#SCXMLEventProcessor'):
+                raise NotImplementedError('cpp send supports only literal local events')
+            m=re.fullmatch(r'([0-9]+(?:\.[0-9]+)?)(ms|s)',delay)
+            if delay=='0ms': millis=0
+            elif not m: raise NotImplementedError('cpp send delay: '+delay)
+            else: millis=round(float(m.group(1))*(1000 if m.group(2)=='s' else 1))
+            if attrs.get('target')=='#_internal':
+                if millis: raise NotImplementedError('delayed internal send')
+                parts.append('m.raise(%s);' % quoted(event))
+            else:
+                parts.append('m.send(%s, std::chrono::milliseconds(%d));' % (quoted(event),millis))
         elif action.kind == 'log':
             # Logging has no state-machine side effect. Preserve it as an explicit no-op
             # until the C++ host logging callback is exposed.

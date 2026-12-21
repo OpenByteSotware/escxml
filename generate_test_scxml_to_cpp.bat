@@ -18,6 +18,13 @@ python converter\escxmlc.py conformance\w3c\adapted\ecmascript\test396.scxml --b
 python converter\escxmlc.py conformance\w3c\mandatory\Auto\test396.scxml --backend cpp --output generated --name w3c_test396_pass_cpp --explicit-final pass
 
 
+python converter\escxmlc.py conformance\w3c\adapted\ecmascript\test399.scxml --backend cpp --output generated --name w3c_adapt_test399
+
+python converter\escxmlc.py conformance\w3c\mandatory\Auto\test399.scxml --backend cpp --output generated --name w3c_test399_pass --explicit-final pass
+
+
+
+
 exit /b 0
 
 REM STOP HERE******************************
@@ -134,7 +141,6 @@ python converter\escxmlc.py conformance\w3c\official\ecmascript\test415.scxml --
 python converter\escxmlc.py conformance\w3c\official\ecmascript\test416.scxml --backend c --output generated --name w3c_test416
 
 
-python converter\escxmlc.py conformance\w3c\adapted\ecmascript\test399.scxml --backend c --output generated --name w3c_adapt_test399
 
 
 python converter\escxmlc.py conformance\w3c\official\ecmascript\test396.scxml --backend c --output generated --name w3c_test396
@@ -480,8 +486,6 @@ python converter\escxmlc.py conformance\w3c\mandatory\Auto\test403a.scxml --back
 python converter\escxmlc.py conformance\w3c\mandatory\Auto\test402.scxml --backend c --output generated --name w3c_test402_pass --explicit-final pass
 
 python converter\escxmlc.py conformance\w3c\mandatory\Auto\test401.scxml --backend c --output generated --name w3c_test401_pass --explicit-final pass
-
-python converter\escxmlc.py conformance\w3c\mandatory\Auto\test399.scxml --backend c --output generated --name w3c_test399_pass --explicit-final pass
 
 
 python converter\escxmlc.py conformance\w3c\mandatory\Auto\test388.scxml --backend c --output generated --name w3c_test388_pass --explicit-final pass

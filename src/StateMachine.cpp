@@ -139,20 +139,30 @@ Status StateMachine::initialize() {
     if(!valid_) return Status::invalid_definition;
     std::fill(active_.begin(),active_.end(),false);
     for(auto& h:history_) h.clear();
-    internal_.clear();external_.clear();final_.clear();current_event_.clear();finished_=false;exhausted_=false;
+    internal_.clear();external_.clear();scheduled_.clear();final_.clear();current_event_.clear();finished_=false;exhausted_=false;
     for(int i:initial_) if(!enter(i)) return Status::invalid_definition;
     checkCompletion();stabilize();
     if(!internal_.empty()) return process();
     return exhausted_ ? Status::step_limit : Status::processed;
 }
 void StateMachine::raise(const std::string& event) {internal_.push_back(event);}
+void StateMachine::send(const std::string& event, std::chrono::milliseconds delay) {
+    if(delay.count()<=0) external_.push_back(event);
+    else scheduled_.push_back({event,std::chrono::steady_clock::now()+delay});
+}
 Status StateMachine::dispatch(const std::string& event) {
     if(!valid_) return Status::invalid_definition;
     external_.push_back(event);return process();
 }
 Status StateMachine::process() {
     std::size_t steps=0;
-    while((!internal_.empty() || !external_.empty()) && !finished_) {
+    while(!finished_) {
+        const auto now=std::chrono::steady_clock::now();
+        for(auto it=scheduled_.begin();it!=scheduled_.end();) {
+            if(it->due<=now) {external_.push_back(it->event);it=scheduled_.erase(it);}
+            else ++it;
+        }
+        if(internal_.empty() && external_.empty()) break;
         if(++steps>1024) return Status::step_limit;
         std::string event;
         if(!internal_.empty()) {event=std::move(internal_.front());internal_.pop_front();}
