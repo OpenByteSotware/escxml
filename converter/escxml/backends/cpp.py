@@ -2,6 +2,8 @@
 import json
 import ast
 import re
+from types import SimpleNamespace
+from ..parser import parse_file
 from pathlib import Path
 from .base import Backend
 from ..analyze import analyze
@@ -570,7 +572,7 @@ class CppBackend(Backend):
                 walk(node.states)
         walk(machine.states)
         for node in flat:
-            if node.kind not in ('state', 'final', 'parallel', 'history') or node.invokes or node.initial_transition:
+            if node.kind not in ('state', 'final', 'parallel', 'history') or node.initial_transition:
                 raise NotImplementedError('cpp stage 1 supports only simple and compound states and final states without executable content')
             if any(t.transition_type not in ('external', 'internal') or len(t.targets) > 1 for t in node.transitions):
                 raise NotImplementedError('cpp stage 1 requires single-target, unconditional transitions without actions')
@@ -582,6 +584,24 @@ class CppBackend(Backend):
         for node in flat:
             if node.initial_transition is not None:
                 raise NotImplementedError('cpp stage 1 does not support initial-transition executable content')
+        # Bounded local SCXML invoke composition. Reject dynamic/remote forms.
+        invoke_specs=[]
+        chain=tuple(getattr(options,'invoke_stack',()))
+        own_source=str(Path(machine.source).resolve())
+        if own_source in chain: raise ValueError('ESCX2594: cyclic local invoke graph')
+        for owner in flat:
+            for inv in owner.invokes:
+                if not inv.id or not inv.src or inv.inline_xml or inv.idlocation or inv.namelist or inv.params or inv.finalize:
+                    raise NotImplementedError('cpp invoke requires literal id and local src without inline content or parameters')
+                if '://' in inv.src or inv.src.startswith('#'):
+                    raise NotImplementedError('cpp invoke supports local SCXML files only')
+                child_path=(Path(machine.source).parent/inv.src).resolve()
+                if str(child_path) in chain+(own_source,): raise ValueError('ESCX2594: cyclic local invoke graph')
+                child=parse_file(child_path)
+                child_name=re.sub(r'[^A-Za-z_0-9]','_',child.name or child_path.stem)
+                if not re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*',child_name): raise ValueError('invalid child name')
+                self.emit(child,output,SimpleNamespace(name=child_name,invoke_stack=chain+(own_source,),explicit_final=None))
+                invoke_specs.append((owner,inv,child_name))
         name = getattr(options, 'name', None) or machine.name or Path(machine.source).stem
         if not re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*', name):
             raise ValueError('invalid C++ machine name')
@@ -628,8 +648,11 @@ class CppBackend(Backend):
         output = Path(output) / name
         output.mkdir(parents=True, exist_ok=True)
         header = '#pragma once\n#include "StateMachine.hpp"\nnamespace generated {\nescxml::StateMachine make_%s();\n}\n' % name
+        child_headers=''.join('#include "../%s/%s.hpp"\n' % (child,child) for _,_,child in invoke_specs)
+        invoke_register=''.join('    m.addInvocation(%d, %s, []() { return generated::make_%s(); }, %s);\n' % (index[owner.id],quoted(inv.id),child,'true' if inv.autoforward else 'false') for owner,inv,child in invoke_specs)
         source = '#include "%s.hpp"\nnamespace generated {\nescxml::StateMachine make_%s() {\n    escxml::StateMachine m(\n      {\n%s\n      },\n      {\n%s\n      },\n      {%s});\n    m.setMachineName(%s);\n%s    return m;\n}\n}\n' % (
             name, name, ',\n'.join(state_lines), ',\n'.join(transitions), ', '.join(str(index[x]) for x in initial), quoted(machine.name or name), ''.join(('    m.setArray(%s, %s);\n' % (quoted(item.id),array_literal(item.expression)) if item.expression and item.expression.strip().startswith('[') else '    m.setValue(%s, %s);\n' % (quoted(item.id),tagged_literal(item.expression) if item.expression else 'escxml::Value::undefinedValue()')) for item in machine.data if not item.owner_state))
+        source=child_headers+source.replace('    return m;\n',invoke_register+'    return m;\n')
         final = getattr(options, 'explicit_final', None)
         if final is not None and final not in index:
             raise ValueError('explicit final state not found')
@@ -663,6 +686,7 @@ endif()
 add_executable(%s main.cpp %s.cpp)
 target_link_libraries(%s PRIVATE escxml_cpp_runtime)
 ''' % (name, name, name, name)
+        cmake=cmake.replace('add_executable(%s main.cpp %s.cpp)' % (name,name),'add_executable(%s main.cpp %s.cpp%s)' % (name,name,''.join(' ../%s/%s.cpp' % (child,child) for _,_,child in invoke_specs)))
         for filename, content in ((name+'.hpp', header), (name+'.cpp', source), ('main.cpp', main), ('CMakeLists.txt', cmake)):
             (output / filename).write_text(content, encoding='ascii')
         # Recreate generated/CMakeLists.txt even when generated/ was deleted.

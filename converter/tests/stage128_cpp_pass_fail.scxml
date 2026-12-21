@@ -1,0 +1,2 @@
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" name="stage128_parent" initial="invoking"><state id="invoking"><invoke id="worker" type="scxml" src="stage128_child.scxml"/><transition event="done.invoke.worker" target="pass"/>
+</state><final id="pass"/><final id="fail"/></scxml>

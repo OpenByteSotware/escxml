@@ -59,6 +59,7 @@ void StateMachine::exit(int index) {
     if (!active_[index]) return;
     if(states_[index].onexit) states_[index].onexit(*this);
     active_[index]=false;
+    for(auto& inv:invocations_) if(inv.owner==index) { inv.child.reset(); inv.completed=false; }
 }
 bool StateMachine::enter(int index,bool descend) {
     if(index<0 || index>=static_cast<int>(states_.size())) return false;
@@ -79,7 +80,7 @@ bool StateMachine::enter(int index,bool descend) {
     active_[index]=true;
     if(s.data_init && !data_initialized_[index]) { s.data_init(*this); data_initialized_[index]=true; }
     if(s.onentry) s.onentry(*this);
-    if(s.final_state && s.parent<0) {finished_=true;final_=s.id;}
+    if(s.final_state && s.parent<0) {final_data_=s.done_data?s.done_data(*this):Value::undefinedValue();finished_=true;final_=s.id;}
     if(descend) {
         if(s.kind==Kind::parallel) {
             for(std::size_t i=0;i<states_.size();++i)
@@ -169,9 +170,11 @@ Status StateMachine::initialize() {
     for(auto& h:history_) h.clear();
     data_initialized_.assign(states_.size(),false);
     completion_sent_.assign(states_.size(),false); pending_done_data_.clear(); current_event_data_=Value::undefinedValue();
+    for(auto& inv:invocations_) { inv.child.reset(); inv.completed=false; }
+    final_data_=Value::undefinedValue();
     internal_.clear();external_.clear();scheduled_.clear();next_send_id_=0;final_.clear();current_event_.clear();finished_=false;exhausted_=false;
     for(int i:initial_) if(!enter(i)) return Status::invalid_definition;
-    checkCompletion();stabilize();
+    checkCompletion();stabilize();startInvocations();
     if(!internal_.empty() || !external_.empty()) return process();
     return exhausted_ ? Status::step_limit : Status::processed;
 }
@@ -724,7 +727,13 @@ Status StateMachine::process() {
         auto payload=pending_done_data_.find(event);
         current_event_data_=payload==pending_done_data_.end()?Value::undefinedValue():payload->second;
         if(payload!=pending_done_data_.end()) pending_done_data_.erase(payload);
-        transition(event);stabilize();
+        if(current_event_type_=="external") {
+            for(auto& inv:invocations_) if(inv.child && !inv.completed && inv.autoforward && active_[inv.owner]) {
+                if(inv.child->dispatch(event)!=Status::processed) return Status::invalid_definition;
+            }
+            completeInvocations();
+        }
+        transition(event);stabilize();startInvocations();
         if(exhausted_) return Status::step_limit;
     }
     current_event_.clear(); current_event_type_.clear(); current_event_data_=Value::undefinedValue();
@@ -737,3 +746,25 @@ bool StateMachine::isActive(const std::string& id) const {
 }
 }
 
+
+namespace escxml {
+void StateMachine::addInvocation(int owner,const std::string& id,std::function<StateMachine()> factory,bool autoforward) {
+    invocations_.push_back({owner,id,std::move(factory),autoforward,nullptr,false});
+}
+void StateMachine::completeInvocations() {
+    for(auto& inv:invocations_) if(inv.child && !inv.completed && inv.child->isFinished()) {
+        inv.completed=true;
+        const std::string event="done.invoke."+inv.id;
+        pending_done_data_[event]=inv.child->finalData();
+        internal_.push_back(event);
+    }
+}
+void StateMachine::startInvocations() {
+    if(finished_) return;
+    for(auto& inv:invocations_) if(active_[inv.owner] && !inv.child && !inv.completed) {
+        inv.child=std::make_unique<StateMachine>(inv.factory());
+        if(inv.child->initialize()!=Status::processed) { valid_=false; return; }
+    }
+    completeInvocations();
+}
+}

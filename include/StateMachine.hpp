@@ -6,6 +6,7 @@
 #include <deque>
 #include <functional>
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
 namespace escxml {
@@ -57,6 +58,8 @@ public:
     Status initialize();
     Status dispatch(const std::string& event);
     Status process();
+    void addInvocation(int owner, const std::string& id, std::function<StateMachine()> factory, bool autoforward);
+    Value finalData() const { return final_data_; }
     bool hasPendingTimers() const noexcept { return !scheduled_.empty(); }
     std::chrono::milliseconds timeUntilNextTimer() const;
     void raise(const std::string& event);
@@ -124,6 +127,8 @@ private:
     void exit(int index);
     void stabilize();
     void checkCompletion();
+    void startInvocations();
+    void completeInvocations();
     std::vector<State> states_;
     std::vector<Transition> transitions_;
     std::vector<int> initial_;
@@ -137,6 +142,9 @@ private:
     std::map<std::string, std::vector<Value>> arrays_;
     std::size_t next_send_id_ = 0;
     std::string final_;
+    struct Invocation { int owner; std::string id; std::function<StateMachine()> factory; bool autoforward; std::unique_ptr<StateMachine> child; bool completed=false; };
+    std::vector<Invocation> invocations_;
+    Value final_data_;
     std::string current_event_;
     std::string current_event_type_;
     std::string session_id_="1";
