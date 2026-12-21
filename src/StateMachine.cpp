@@ -82,6 +82,7 @@ bool StateMachine::enter(int index,bool descend) {
     if(s.onentry) s.onentry(*this);
     if(s.final_state && s.parent<0) {final_data_=s.done_data?s.done_data(*this):Value::undefinedValue();finished_=true;final_=s.id;}
     if(descend) {
+        if(s.initial_action) s.initial_action(*this);
         if(s.kind==Kind::parallel) {
             for(std::size_t i=0;i<states_.size();++i)
                 if(states_[i].parent==index && states_[i].kind!=Kind::shallow_history && states_[i].kind!=Kind::deep_history)

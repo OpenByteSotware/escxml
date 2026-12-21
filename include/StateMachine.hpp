@@ -42,6 +42,7 @@ struct State {
     Action onexit;
     std::function<Value(const StateMachine&)> done_data;
     Action data_init;
+    Action initial_action;
 };
 struct Transition {
     int source = -1;

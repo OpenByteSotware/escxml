@@ -572,7 +572,7 @@ class CppBackend(Backend):
                 walk(node.states)
         walk(machine.states)
         for node in flat:
-            if node.kind not in ('state', 'final', 'parallel', 'history') or node.initial_transition:
+            if node.kind not in ('state', 'final', 'parallel', 'history') :
                 raise NotImplementedError('cpp stage 1 supports only simple and compound states and final states without executable content')
             if any(t.transition_type not in ('external', 'internal') or len(t.targets) > 1 for t in node.transitions):
                 raise NotImplementedError('cpp stage 1 requires single-target, unconditional transitions without actions')
@@ -583,7 +583,9 @@ class CppBackend(Backend):
                 array_literal(item.expression) if item.expression.strip().startswith("[") else tagged_literal(item.expression)
         for node in flat:
             if node.initial_transition is not None:
-                raise NotImplementedError('cpp stage 1 does not support initial-transition executable content')
+                t=node.initial_transition.transition
+                if t.events or t.condition or len(t.targets)!=1 or t.targets[0] not in [c.id for c in node.states]:
+                    raise NotImplementedError('cpp initial transition requires one direct child target without event or condition')
         # Bounded local SCXML invoke composition. Reject dynamic/remote forms.
         invoke_specs=[]
         chain=tuple(getattr(options,'invoke_stack',()))
@@ -625,20 +627,21 @@ class CppBackend(Backend):
         binding = machine.binding or 'early'
         if binding not in ('early','late'): raise NotImplementedError('cpp datamodel binding: '+binding)
         for node in flat:
-            children = (node.initial or [node.states[0].id]) if node.states else []
+            children = (node.initial_transition.transition.targets if node.initial_transition else (node.initial or [node.states[0].id])) if node.states else []
             if node.kind == 'history':
                 children = node.transitions[0].targets if node.transitions else []
             entry = actions_cpp(node.onentry)
             leaving = actions_cpp(node.onexit)
+            initial_actions = actions_cpp(node.initial_transition.transition.executable) if node.initial_transition else ''
             kind = {'state': 'compound' if node.states else 'atomic', 'final': 'final_state',
                     'parallel': 'parallel', 'history': 'deep_history' if node.history_type == 'deep' else 'shallow_history'}[node.kind]
             done = node.done_data_expression
             done_callback = '[](const escxml::StateMachine& m) { return %s; }' % (('m.getValue(%s)' % quoted(done)) if re.fullmatch(IDENT,done or '') else tagged_literal(done)) if done else '{}'
             local_init = ''.join('m.initializeData(%s, %s);' % (quoted(item.id), data_expression(item.expression)) for item in local_data.get(node.id, []))
-            state_lines.append('        {%s, %d, %s, {%s}, escxml::Kind::%s, %s, %s, %s, %s}' % (
+            state_lines.append('        {%s, %d, %s, {%s}, escxml::Kind::%s, %s, %s, %s, %s, %s}' % (
                 quoted(node.id), index.get(node.parent, -1),
                 'true' if node.kind == 'final' else 'false',
-                ', '.join(str(index[c]) for c in children), kind, '[ ](escxml::StateMachine& m) {'+entry+'}' if entry else '{}', '[ ](escxml::StateMachine& m) {'+leaving+'}' if leaving else '{}', done_callback, '[](escxml::StateMachine& m) {'+local_init+'}' if local_init else '{}'))
+                ', '.join(str(index[c]) for c in children), kind, '[ ](escxml::StateMachine& m) {'+entry+'}' if entry else '{}', '[ ](escxml::StateMachine& m) {'+leaving+'}' if leaving else '{}', done_callback, '[](escxml::StateMachine& m) {'+local_init+'}' if local_init else '{}', '[](escxml::StateMachine& m) {'+initial_actions+'}' if initial_actions else '{}'))
         transitions = []
         for node in flat:
             if node.kind == 'history': continue
