@@ -1,0 +1,9 @@
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" initial="regions">
+  <parallel id="regions">
+    <state id="left" initial="leftDone"><final id="leftDone"/></state>
+    <state id="right" initial="rightDone"><final id="rightDone"/></state>
+    <transition event="done.state.regions" target="pass"/>
+  </parallel>
+  <final id="pass"/>
+  <final id="fail"/>
+</scxml>

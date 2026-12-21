@@ -2,12 +2,30 @@
 #define ESCX_CPP_STATE_MACHINE_HPP
 #include <cstddef>
 #include <deque>
+#include <functional>
 #include <string>
 #include <vector>
 namespace escxml {
 enum class Status { processed, invalid_definition, step_limit };
-struct State { std::string id; int parent; bool final_state; std::vector<int> initial; };
-struct Transition { int source; int target; std::string event; };
+enum class Kind { atomic, compound, parallel, final_state, shallow_history, deep_history };
+class StateMachine;
+using Action = std::function<void(StateMachine&)>;
+struct State {
+    std::string id;
+    int parent = -1;
+    bool final_state = false;
+    std::vector<int> initial;
+    Kind kind = Kind::atomic;
+    Action onentry;
+    Action onexit;
+};
+struct Transition {
+    int source = -1;
+    int target = -1;
+    std::string event;
+    Action action;
+    bool internal = false;
+};
 class StateMachine {
 public:
     StateMachine(std::vector<State> states, std::vector<Transition> transitions,
@@ -15,19 +33,26 @@ public:
     Status initialize();
     Status dispatch(const std::string& event);
     Status process();
+    void raise(const std::string& event);
     bool isActive(const std::string& id) const;
     bool isFinished() const noexcept { return finished_; }
     const std::string& finalState() const noexcept { return final_; }
 private:
-    bool enter(int index);
+    bool enter(int index, bool descend = true);
     bool transition(const std::string& event);
     bool activeAncestor(int index) const;
+    bool descendant(int child, int ancestor) const;
+    int commonAncestor(int a, int b) const;
+    void exit(int index);
     void stabilize();
+    void checkCompletion();
     std::vector<State> states_;
     std::vector<Transition> transitions_;
     std::vector<int> initial_;
     std::vector<bool> active_;
-    std::deque<std::string> events_;
+    std::vector<std::vector<int>> history_;
+    std::deque<std::string> internal_;
+    std::deque<std::string> external_;
     std::string final_;
     bool finished_ = false;
     bool valid_ = true;

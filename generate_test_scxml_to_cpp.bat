@@ -1,4 +1,14 @@
+
+REM python converter\escxmlc.py  --backend cpp --output generated --name --explicit-final pass
+
+
+
+
 python converter/escxmlc.py converter/tests/fixtures/cpp_stage1_pass_fail.scxml --backend cpp -o generated --name cpp_stage1 --explicit-final pass
+
+python converter\escxmlc.py converter\tests\fixtures\cpp_stage2_parallel_pass_fail.scxml --backend cpp --output generated --name cpp_stage2_parallel_pass --explicit-final pass
+
+
 
 
 

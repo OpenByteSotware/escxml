@@ -1,73 +1,149 @@
 #include "StateMachine.hpp"
-#include <utility>
 #include <algorithm>
+#include <utility>
 namespace escxml {
 StateMachine::StateMachine(std::vector<State> states, std::vector<Transition> transitions,
                          std::vector<int> initial)
     : states_(std::move(states)), transitions_(std::move(transitions)),
-      initial_(std::move(initial)), active_(states_.size(), false) {
-    for (const auto& t : transitions_)
-        if (t.source < 0 || static_cast<std::size_t>(t.source) >= states_.size() ||
-            t.target < 0 || static_cast<std::size_t>(t.target) >= states_.size()) valid_ = false;
-}
-bool StateMachine::enter(int index) {
-    if (index < 0 || static_cast<std::size_t>(index) >= states_.size()) return false;
-    if (active_[static_cast<std::size_t>(index)]) return true;
-    active_[static_cast<std::size_t>(index)] = true;
-    const auto& s = states_[static_cast<std::size_t>(index)];
-    if (s.final_state && s.parent < 0) { finished_ = true; final_ = s.id; }
-    for (int child : s.initial) if (!enter(child)) return false;
-    return true;
-}
-bool StateMachine::activeAncestor(int index) const {
-    while (index >= 0 && static_cast<std::size_t>(index) < states_.size()) {
-        if (active_[static_cast<std::size_t>(index)]) return true;
-        index = states_[static_cast<std::size_t>(index)].parent;
+      initial_(std::move(initial)), active_(states_.size(), false), history_(states_.size()) {
+    for (std::size_t i=0;i<states_.size();++i) {
+        int p=states_[i].parent;
+        if (p>=static_cast<int>(states_.size()) || p==static_cast<int>(i)) valid_=false;
+        for (int c: states_[i].initial) if (c<0 || c>=static_cast<int>(states_.size())) valid_=false;
     }
+    for (const auto& t: transitions_)
+        if (t.source<0 || t.target<0 || t.source>=static_cast<int>(states_.size()) || t.target>=static_cast<int>(states_.size())) valid_=false;
+}
+bool StateMachine::descendant(int child,int ancestor) const {
+    for (int i=child, steps=0;i>=0 && steps<=static_cast<int>(states_.size());i=states_[i].parent,++steps)
+        if (i==ancestor) return true;
     return false;
 }
-bool StateMachine::transition(const std::string& event) {
-    for (const auto& t : transitions_) {
-        if (!activeAncestor(t.source) || t.event != event) continue;
-        std::fill(active_.begin(), active_.end(), false);
-        std::vector<int> path;
-        for (int i=t.target; i>=0; i=states_[static_cast<std::size_t>(i)].parent) path.push_back(i);
-        for (auto it=path.rbegin();it!=path.rend();++it) {
-            if (!enter(*it)) { valid_=false; return false; }
+int StateMachine::commonAncestor(int a,int b) const {
+    for(int i=a;i>=0;i=states_[i].parent) if(descendant(b,i)) return i;
+    return -1;
+}
+bool StateMachine::activeAncestor(int index) const {
+    for(int i=index;i>=0;i=states_[i].parent) if(active_[i]) return true;
+    return false;
+}
+void StateMachine::exit(int index) {
+    if (!active_[index]) return;
+    for(std::size_t h=0;h<states_.size();++h) {
+        if(states_[h].parent!=index || (states_[h].kind!=Kind::shallow_history && states_[h].kind!=Kind::deep_history)) continue;
+        history_[h].clear();
+        for(std::size_t i=0;i<states_.size();++i)
+            if(active_[i] && i!=static_cast<std::size_t>(index) &&
+               (states_[h].kind==Kind::deep_history ? descendant(static_cast<int>(i),index) : states_[i].parent==index))
+                history_[h].push_back(static_cast<int>(i));
+    }
+    for(std::size_t i=0;i<states_.size();++i) {
+        if (states_[i].parent!=index || !active_[i]) continue;
+        exit(static_cast<int>(i));
+    }
+    if (!active_[index]) return;
+    if(states_[index].onexit) states_[index].onexit(*this);
+    active_[index]=false;
+}
+bool StateMachine::enter(int index,bool descend) {
+    if(index<0 || index>=static_cast<int>(states_.size())) return false;
+    const auto& s=states_[index];
+    if(s.kind==Kind::shallow_history || s.kind==Kind::deep_history) {
+        if(!history_[index].empty()) {
+            for(int child: history_[index]) {
+                std::vector<int> path;
+                for(int i=child;i>=0 && i!=s.parent;i=states_[i].parent) path.push_back(i);
+                for(auto it=path.rbegin();it!=path.rend();++it) if(!enter(*it,false)) return false;
+            }
+            return true;
         }
+        for(int child:s.initial) if(!enter(child)) return false;
+        return true;
+    }
+    if(active_[index]) return true;
+    active_[index]=true;
+    if(s.onentry) s.onentry(*this);
+    if(s.final_state && s.parent<0) {finished_=true;final_=s.id;}
+    if(descend) {
+        if(s.kind==Kind::parallel) {
+            for(std::size_t i=0;i<states_.size();++i)
+                if(states_[i].parent==index && states_[i].kind!=Kind::shallow_history && states_[i].kind!=Kind::deep_history)
+                    if(!enter(static_cast<int>(i))) return false;
+        } else {
+            for(int child:s.initial) if(!enter(child)) return false;
+        }
+    }
+    return true;
+}
+bool StateMachine::transition(const std::string& event) {
+    for(const auto& t:transitions_) {
+        if(!active_[t.source] || t.event!=event) continue;
+        int domain=t.internal && descendant(t.target,t.source) ? t.source : commonAncestor(states_[t.source].parent,t.target);
+        if(domain<0) {
+            for(std::size_t i=0;i<states_.size();++i) if(states_[i].parent<0 && active_[i]) exit(static_cast<int>(i));
+        } else {
+            for(std::size_t i=0;i<states_.size();++i)
+                if(states_[i].parent==domain && active_[i] && descendant(t.source,static_cast<int>(i))) exit(static_cast<int>(i));
+        }
+        if(t.action) t.action(*this);
+        std::vector<int> path;
+        for(int i=t.target;i>=0 && i!=domain;i=states_[i].parent) path.push_back(i);
+        for(auto it=path.rbegin();it!=path.rend();++it)
+            if(!enter(*it,it+1==path.rend())) {valid_=false;return false;}
+        checkCompletion();
         return true;
     }
     return false;
 }
+void StateMachine::checkCompletion() {
+    for(std::size_t i=0;i<states_.size();++i) {
+        if(!active_[i] || states_[i].kind!=Kind::parallel) continue;
+        bool complete=true;
+        for(std::size_t c=0;c<states_.size();++c) {
+            if(states_[c].parent!=static_cast<int>(i)) continue;
+            bool finalChild=false;
+            for(std::size_t f=0;f<states_.size();++f)
+                if(active_[f] && states_[f].final_state && descendant(static_cast<int>(f),static_cast<int>(c))) finalChild=true;
+            if(!finalChild) complete=false;
+        }
+        if(complete) raise("done.state."+states_[i].id);
+    }
+}
 void StateMachine::stabilize() {
-    for (std::size_t n=0;n<1024 && !finished_;++n) {
-        if (!transition("")) return;
-        if (n==1023) exhausted_=true;
+    for(std::size_t n=0;n<1024 && !finished_;++n) {
+        if(!transition("")) return;
+        if(n==1023) exhausted_=true;
     }
 }
 Status StateMachine::initialize() {
-    if (!valid_) return Status::invalid_definition;
+    if(!valid_) return Status::invalid_definition;
     std::fill(active_.begin(),active_.end(),false);
-    events_.clear(); final_.clear(); finished_=false; exhausted_=false;
-    for (int index : initial_) if (!enter(index)) return Status::invalid_definition;
-    stabilize();
+    for(auto& h:history_) h.clear();
+    internal_.clear();external_.clear();final_.clear();finished_=false;exhausted_=false;
+    for(int i:initial_) if(!enter(i)) return Status::invalid_definition;
+    checkCompletion();stabilize();
+    if(!internal_.empty()) return process();
     return exhausted_ ? Status::step_limit : Status::processed;
 }
+void StateMachine::raise(const std::string& event) {internal_.push_back(event);}
 Status StateMachine::dispatch(const std::string& event) {
-    if (!valid_) return Status::invalid_definition;
-    events_.push_back(event); return process();
+    if(!valid_) return Status::invalid_definition;
+    external_.push_back(event);return process();
 }
 Status StateMachine::process() {
-    while (!events_.empty() && !finished_) {
-        std::string event=std::move(events_.front()); events_.pop_front();
-        transition(event); stabilize();
-        if (exhausted_) return Status::step_limit;
+    std::size_t steps=0;
+    while((!internal_.empty() || !external_.empty()) && !finished_) {
+        if(++steps>1024) return Status::step_limit;
+        std::string event;
+        if(!internal_.empty()) {event=std::move(internal_.front());internal_.pop_front();}
+        else {event=std::move(external_.front());external_.pop_front();}
+        transition(event);stabilize();
+        if(exhausted_) return Status::step_limit;
     }
     return valid_ ? Status::processed : Status::invalid_definition;
 }
 bool StateMachine::isActive(const std::string& id) const {
-    for (std::size_t i=0;i<states_.size();++i)
-        if (states_[i].id==id) return active_[i];
+    for(std::size_t i=0;i<states_.size();++i) if(states_[i].id==id) return active_[i];
     return false;
 }
 }
