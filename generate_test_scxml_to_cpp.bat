@@ -2,6 +2,9 @@
 REM python converter\escxmlc.py  --backend cpp --output generated --name --explicit-final pass
 
 
+python converter\escxmlc.py converter\tests\fixtures\cpp_stage8_cancel_expr_pass_fail.scxml --backend cpp --output generated --name cpp_stage8_cancel_expr_pass --explicit-final pass
+
+
 python converter\escxmlc.py converter\tests\fixtures\cpp_stage7_cancel_pass_fail.scxml --backend cpp --output generated --name cpp_stage7_cancel_pass --explicit-final pass
 
 

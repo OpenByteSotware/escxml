@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<scxml xmlns="http://www.w3.org/2005/07/scxml"
+       version="1.0"
+       datamodel="ecmascript"
+       initial="waiting">
+
+  <state id="waiting">
+    <onentry>
+      <send id="abort-one" event="timeout.one" delay="20ms"/>
+      <send id="abort-two" event="timeout.two" delay="30ms"/>
+
+      <cancel sendidexpr="'abort-one'"/>
+      <cancel sendid="abort-two"/>
+
+      <send event="complete" delay="40ms"/>
+    </onentry>
+
+    <transition event="timeout" target="fail"/>
+    <transition event="complete" target="pass"/>
+  </state>
+
+  <final id="pass"/>
+  <final id="fail"/>
+
+</scxml>

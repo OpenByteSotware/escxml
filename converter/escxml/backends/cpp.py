@@ -10,6 +10,14 @@ def quoted(value):
     return json.dumps(value, ensure_ascii=True)
 
 
+def literal_string_expression(expression):
+    """Only quoted string literals are safely supported without a datamodel."""
+    match = re.fullmatch(r"\s*(['\"])([^'\"]*)\1\s*", expression or '')
+    if not match:
+        raise NotImplementedError('cpp sendidexpr requires a string literal until datamodel lowering exists')
+    return match.group(2)
+
+
 def actions_cpp(actions):
     parts = []
     for action in actions:
@@ -34,9 +42,10 @@ def actions_cpp(actions):
                 parts.append('m.send(%s, std::chrono::milliseconds(%d), %s);' % (quoted(event),millis,quoted(attrs.get('id',''))))
         elif action.kind == 'cancel':
             attrs=action.attributes
-            if not attrs.get('sendid') or attrs.get('sendidexpr'):
-                raise NotImplementedError('cpp cancel requires literal sendid')
-            parts.append('m.cancel(%s);' % quoted(attrs['sendid']))
+            if bool(attrs.get('sendid')) == bool(attrs.get('sendidexpr')):
+                raise NotImplementedError('cpp cancel requires exactly one sendid or sendidexpr')
+            sendid = attrs.get('sendid') or literal_string_expression(attrs.get('sendidexpr'))
+            parts.append('m.cancel(%s);' % quoted(sendid))
         elif action.kind == 'log':
             # Logging has no state-machine side effect. Preserve it as an explicit no-op
             # until the C++ host logging callback is exposed.
