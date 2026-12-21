@@ -349,6 +349,33 @@ void StateMachine::arrayCopyWithin(const std::string& name, long target, long st
     const auto snapshot=a;
     for(std::size_t i=0;i<count;++i) a[t+i]=snapshot[first+i];
 }
+void StateMachine::arraySortNumeric(const std::string& name) {
+    auto& a=arrays_.at(name);
+    for(const auto& v:a) if(v.type!=Value::Type::number) throw std::invalid_argument("numeric sort requires numbers");
+    std::stable_sort(a.begin(),a.end(),[](const Value& x,const Value& y){return x.number<y.number;});
+}
+void StateMachine::arraySplice(const std::string& destination, const std::string& source, long start, long count, const std::vector<Value>& inserted) {
+    const auto original=arrays_.at(source);
+    const auto first=arrayBound(start,original.size());
+    const auto removed=std::min(static_cast<std::size_t>(count<0?0:count),original.size()-first);
+    if(original.size()-removed+inserted.size()>16) throw std::out_of_range("array capacity 16 exceeded");
+    std::vector<Value> result(original.begin(),original.begin()+first);
+    result.insert(result.end(),inserted.begin(),inserted.end());
+    result.insert(result.end(),original.begin()+first+removed,original.end());
+    arrays_[source]=result;
+    if(destination!=source) arrays_[destination]=std::vector<Value>(original.begin()+first,original.begin()+first+removed);
+}
+static std::size_t checkedArrayIndex(const Value& v) {
+    if(v.type!=Value::Type::number || !std::isfinite(v.number) || v.number<0 || v.number!=std::floor(v.number) || v.number>=16)
+        throw std::out_of_range("invalid array index");
+    return static_cast<std::size_t>(v.number);
+}
+Value StateMachine::arrayAtDynamic(const std::string& name, const std::string& variable) const {
+    return arrayAt(name,checkedArrayIndex(getValue(variable)));
+}
+void StateMachine::arraySetDynamic(const std::string& name, const std::string& variable, const Value& value) {
+    arraySet(name,checkedArrayIndex(getValue(variable)),value);
+}
 void StateMachine::setValue(const std::string& name, const Value& value) {values_[name]=value;}
 Value StateMachine::getValue(const std::string& name) const {
     const auto it=values_.find(name);

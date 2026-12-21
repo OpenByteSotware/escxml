@@ -81,10 +81,18 @@ _array_names = set()
 def array_transform(expr, destination):
     expr=expr.strip()
     if re.fullmatch(IDENT,expr) and destination in _array_names and expr in _array_names: return 'm.arrayCopy(%s, %s);' % (quoted(destination),quoted(expr))
-    match=re.fullmatch(r'('+IDENT+r')\.(slice|concat|reverse|fill|copyWithin)\(([^()]*)\)',expr)
+    match=re.fullmatch(r'('+IDENT+r')\.(slice|concat|reverse|fill|copyWithin|sort|splice)\(([^()]*)\)',expr)
     if not match: return None
     source,method,args=match.groups()
     arguments=[x.strip() for x in args.split(',')] if args.strip() else []
+    if method=='sort':
+        if arguments or destination!=source: raise NotImplementedError('cpp numeric sort requires same destination and no comparator')
+        return 'm.arraySortNumeric(%s);' % quoted(source)
+    if method=='splice':
+        if not 2<=len(arguments)<=18 or not all(re.fullmatch(r'-?\d+',x) for x in arguments[:2]):
+            raise NotImplementedError('cpp splice requires integer start/deleteCount and up to 16 scalar literals')
+        values=', '.join(tagged_literal(x) for x in arguments[2:])
+        return 'm.arraySplice(%s, %s, %s, %s, {%s});' % (quoted(destination),quoted(source),arguments[0],arguments[1],values)
     if method=='concat':
         if len(arguments)!=1 or not re.fullmatch(IDENT,arguments[0]): raise NotImplementedError('cpp concat requires array variable')
         return 'm.arrayConcat(%s, %s, %s);' % (quoted(destination),quoted(source),quoted(arguments[0]))
@@ -145,12 +153,17 @@ def actions_cpp(actions):
             attrs=action.attributes
             location=attrs.get('location','').strip()
             expression=attrs.get('expr','')
-            if not re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*',location) and not re.fullmatch(IDENT+r'\s*\[\s*\d+\s*\]',location):
+            if not re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*',location) and not re.fullmatch(IDENT+r'\s*\[\s*(?:\d+|'+IDENT+r')\s*\]',location):
                 raise NotImplementedError('cpp assign requires simple variable location')
             indexed=re.fullmatch(r'('+IDENT+r')\s*\[\s*(\d+)\s*\]',location)
             if indexed:
                 name,index=indexed.groups()
                 parts.append('m.arraySet(%s, %s, %s);' % (quoted(name),index,tagged_literal(expression)))
+                continue
+            dynamic=re.fullmatch(r'('+IDENT+r')\s*\[\s*('+IDENT+r')\s*\]',location)
+            if dynamic:
+                name,index=dynamic.groups()
+                parts.append('m.arraySetDynamic(%s, %s, %s);' % (quoted(name),quoted(index),tagged_literal(expression)))
                 continue
             if expression.strip().startswith('['):
                 parts.append('m.setArray(%s, %s);' % (quoted(location),array_literal(expression)))
@@ -271,6 +284,16 @@ def _comparison_operand(expr):
     raise NotImplementedError('cpp comparison operand: '+expr)
 
 def _guard_leaf(condition):
+    dynamic_match=re.fullmatch(r'\s*('+IDENT+r')\[('+IDENT+r')\]\s*(===|!==|==|!=|<=|>=|<|>)\s*('+NUM+r'|true|false)\s*',condition)
+    if dynamic_match:
+        name,index,op,literal=dynamic_match.groups()
+        lhs='m.arrayAtDynamic(%s, %s)' % (quoted(name),quoted(index))
+        rhs=tagged_literal(literal)
+        if op in ('===','!==','==','!='):
+            body='%s.%s(%s)' % (lhs,'strictEquals' if op in ('===','!==') else 'abstractEquals',rhs)
+            if op in ('!==','!='): body='!('+body+')'
+        else: body='%s.relationalCompare(%s, %s)' % (lhs,rhs,quoted(op))
+        return '[](const escxml::StateMachine& m) { return '+body+'; }'
     array_match=re.fullmatch(r'\s*('+IDENT+r')\s*(?:\[\s*(\d+)\s*\]|(\.length))\s*(===|!==|==|!=|<=|>=|<|>)\s*('+NUM+r'|true|false)\s*',condition)
     if array_match:
         name,index,length,op,literal=array_match.groups()
