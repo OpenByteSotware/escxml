@@ -9,6 +9,7 @@ python converter/escxmlc.py converter/tests/fixtures/cpp_stage1_pass_fail.scxml 
 python converter\escxmlc.py converter\tests\fixtures\cpp_stage2_parallel_pass_fail.scxml --backend cpp --output generated --name cpp_stage2_parallel_pass --explicit-final pass
 
 
+python converter\escxmlc.py converter\tests\fixtures\cpp_stage3_event_prefix_pass_fail.scxml --backend cpp --output generated --name cpp_stage3_event_prefix
 
 
 

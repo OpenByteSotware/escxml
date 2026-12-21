@@ -76,8 +76,28 @@ bool StateMachine::enter(int index,bool descend) {
     return true;
 }
 bool StateMachine::transition(const std::string& event) {
-    for(const auto& t:transitions_) {
-        if(!active_[t.source] || t.event!=event) continue;
+    // SCXML event descriptors match the complete event or a dot-delimited prefix.
+    // A transition from the deepest active source has priority over its ancestors.
+    const Transition* selected=nullptr;
+    int bestDepth=-1;
+    for(const auto& candidate:transitions_) {
+        if(!active_[candidate.source]) continue;
+        const std::string& descriptor=candidate.event;
+        bool match=(descriptor==event);
+        if(!match && !descriptor.empty() && !event.empty()) {
+            if(descriptor=="*") match=true;
+            else if(descriptor.size()>2 && descriptor.compare(descriptor.size()-2,2,".*")==0) {
+                const std::string prefix=descriptor.substr(0,descriptor.size()-2);
+                match=event==prefix || (event.size()>prefix.size() && event.compare(0,prefix.size(),prefix)==0 && event[prefix.size()]=='.');
+            } else match=event.size()>descriptor.size() && event.compare(0,descriptor.size(),descriptor)==0 && event[descriptor.size()]=='.';
+        }
+        if(!match) continue;
+        int depth=0;
+        for(int i=candidate.source;i>=0;i=states_[i].parent) ++depth;
+        if(depth>bestDepth) {selected=&candidate;bestDepth=depth;}
+    }
+    if(selected) {
+        const auto& t=*selected;
         int domain=t.internal && descendant(t.target,t.source) ? t.source : commonAncestor(states_[t.source].parent,t.target);
         if(domain<0) {
             for(std::size_t i=0;i<states_.size();++i) if(states_[i].parent<0 && active_[i]) exit(static_cast<int>(i));

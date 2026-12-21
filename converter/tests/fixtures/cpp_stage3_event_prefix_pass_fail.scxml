@@ -1,0 +1,7 @@
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" initial="outer">
+  <state id="outer" initial="inner">
+    <transition event="device" target="fail"/>
+    <state id="inner"><transition event="device.ready device.done" target="pass"/></state>
+  </state>
+  <final id="pass"/><final id="fail"/>
+</scxml>
