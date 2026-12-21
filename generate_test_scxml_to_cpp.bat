@@ -2,6 +2,10 @@
 REM python converter\escxmlc.py  --backend cpp --output generated --name --explicit-final pass
 
 
+
+python converter\escxmlc.py converter\tests\fixtures\cpp_stage34_external_delivery_pass_fail.scxml --backend cpp --output generated --name cpp_stage34_external_delivery_pass --explicit-final pass
+
+
 python converter\escxmlc.py converter\tests\fixtures\cpp_stage32_parity_pass_fail.scxml --backend cpp --output generated --name cpp_stage32_parity_pass --explicit-final pass
 
 

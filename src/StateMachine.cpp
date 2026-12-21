@@ -157,7 +157,7 @@ Status StateMachine::initialize() {
     internal_.clear();external_.clear();scheduled_.clear();next_send_id_=0;final_.clear();current_event_.clear();finished_=false;exhausted_=false;
     for(int i:initial_) if(!enter(i)) return Status::invalid_definition;
     checkCompletion();stabilize();
-    if(!internal_.empty()) return process();
+    if(!internal_.empty() || !external_.empty()) return process();
     return exhausted_ ? Status::step_limit : Status::processed;
 }
 std::chrono::milliseconds StateMachine::timeUntilNextTimer() const {

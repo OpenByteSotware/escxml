@@ -190,7 +190,7 @@ def actions_cpp(actions):
             attrs=action.attributes
             event=attrs.get('event')
             delay=attrs.get('delay', '0ms')
-            if not event or any(k in attrs for k in ('eventexpr','delayexpr','targetexpr','typeexpr','namelist')) or attrs.get('target','') not in ('','#_internal') or attrs.get('type','') not in ('','http://www.w3.org/TR/scxml/#SCXMLEventProcessor'):
+            if not event or any(k in attrs for k in ('eventexpr','delayexpr','targetexpr','typeexpr','namelist')) or attrs.get('target','') not in ('','#_internal','#_scxml_session') or attrs.get('type','') not in ('','http://www.w3.org/TR/scxml/#SCXMLEventProcessor','http://www.w3.org/TR/scxml'):
                 raise NotImplementedError('cpp send supports only literal local events')
             m=re.fullmatch(r'([0-9]+(?:\.[0-9]+)?)(ms|s)',delay)
             if delay=='0ms': millis=0
