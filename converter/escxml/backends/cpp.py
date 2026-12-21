@@ -310,6 +310,19 @@ def string_expression(expr):
         argument=tagged_literal(arguments[0])
         offset=arguments[1] if len(arguments)>1 else ('LONG_MAX' if method=='lastIndexOf' else '0')
         return 'm.stringOperation(%s, %s, %s, %s)' % (quoted(name),quoted(method),argument,offset)
+    m=re.fullmatch(r'('+IDENT+r')\.(replace|replaceAll|toUpperCase|toLowerCase|trim|trimStart|trimEnd|concat)\((.*)\)',expr)
+    if m:
+        name,method,args=m.groups()
+        if method in ('replace','replaceAll'):
+            tokens=re.fullmatch(r"\s*('(?:[^'\\]|\\.)*'|\"(?:[^\"\\]|\\.)*\")\s*,\s*('(?:[^'\\]|\\.)*'|\"(?:[^\"\\]|\\.)*\")\s*",args)
+            if not tokens: raise NotImplementedError('cpp replacement requires two literal strings')
+            search=tagged_literal(tokens.group(1))
+            replacement=tagged_literal(tokens.group(2))
+            return 'm.stringTransform(%s, %s, %s, %s)' % (quoted(name),quoted(method),search,replacement)
+        if method=='concat':
+            return 'm.stringTransform(%s, %s, %s)' % (quoted(name),quoted(method),tagged_literal(args.strip()))
+        if args.strip(): raise NotImplementedError('cpp string transform takes no arguments')
+        return 'm.stringTransform(%s, %s)' % (quoted(name),quoted(method))
     return None
 
 def _guard_leaf(condition):

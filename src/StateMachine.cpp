@@ -457,6 +457,47 @@ Value StateMachine::stringOperation(const std::string& name, const std::string& 
     }
     return Value::undefinedValue();
 }
+Value StateMachine::stringTransform(const std::string& name, const std::string& operation, const Value& search, const Value& replacement) const {
+    const Value source=getValue(name);
+    if(source.type!=Value::Type::string) return Value::undefinedValue();
+    std::u16string result=source.utf16;
+    if(operation=="replace" || operation=="replaceAll") {
+        if(search.type!=Value::Type::string || replacement.type!=Value::Type::string) return Value::undefinedValue();
+        const auto& needle=search.utf16;
+        const auto& insert=replacement.utf16;
+        if(needle.empty()) {
+            if(operation=="replace") result=insert+result;
+            else {
+                std::u16string expanded=insert;
+                for(char16_t unit:result) { expanded.push_back(unit); expanded+=insert; if(expanded.size()>64) return Value::undefinedValue(); }
+                result=std::move(expanded);
+            }
+        } else {
+            std::size_t pos=0;
+            while((pos=result.find(needle,pos))!=std::u16string::npos) {
+                if(result.size()-needle.size()+insert.size()>64) return Value::undefinedValue();
+                result.replace(pos,needle.size(),insert);
+                pos+=insert.size();
+                if(operation=="replace") break;
+            }
+        }
+    } else if(operation=="toUpperCase" || operation=="toLowerCase") {
+        for(auto& ch:result) {
+            if(operation=="toUpperCase" && ch>=u'a' && ch<=u'z') ch=static_cast<char16_t>(ch-32);
+            else if(operation=="toLowerCase" && ch>=u'A' && ch<=u'Z') ch=static_cast<char16_t>(ch+32);
+        }
+    } else if(operation=="trim" || operation=="trimStart" || operation=="trimEnd") {
+        const auto whitespace=[](char16_t ch){return ch==u' ' || ch==u'\t' || ch==u'\r' || ch==u'\n' || ch==0xFEFF || ch==0x00A0;};
+        std::size_t begin=0,end=result.size();
+        if(operation!="trimEnd") while(begin<end && whitespace(result[begin])) ++begin;
+        if(operation!="trimStart") while(end>begin && whitespace(result[end-1])) --end;
+        result=result.substr(begin,end-begin);
+    } else if(operation=="concat") {
+        if(search.type!=Value::Type::string) return Value::undefinedValue();
+        result+=search.utf16;
+    } else return Value::undefinedValue();
+    return fromUtf16(result);
+}
 void StateMachine::setValue(const std::string& name, const Value& value) {values_[name]=value;}
 Value StateMachine::getValue(const std::string& name) const {
     const auto it=values_.find(name);
