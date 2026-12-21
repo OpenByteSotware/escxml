@@ -183,8 +183,10 @@ def guard_cpp(condition):
 
 def _comparison_operand(expr):
     expr=expr.strip()
+    if expr in ('true','false','null','undefined') or re.fullmatch(NUM,expr) or (len(expr)>=2 and expr[0] in ("'",'"') and expr[-1]==expr[0]):
+        return tagged_literal(expr)
     if re.fullmatch(IDENT,expr): return 'm.getValue(%s)' % quoted(expr)
-    return tagged_literal(expr)
+    raise NotImplementedError('cpp comparison operand: '+expr)
 
 def _guard_leaf(condition):
     if not condition:
