@@ -117,3 +117,36 @@ target_link_libraries(%s PRIVATE escxml_cpp_runtime)
 ''' % (name, name, name, name)
         for filename, content in ((name+'.hpp', header), (name+'.cpp', source), ('main.cpp', main), ('CMakeLists.txt', cmake)):
             (output / filename).write_text(content, encoding='ascii')
+        # Recreate generated/CMakeLists.txt even when generated/ was deleted.
+        # Use the same aggregation logic as the C backend for mixed builds.
+        generated_root = output.parent
+        generated_cmake = """cmake_minimum_required(VERSION 3.15)
+
+# Auto-generated ESCXML machine aggregation project.
+# Each immediate child directory containing CMakeLists.txt is added to the build.
+file(GLOB ESCXML_GENERATED_CHILDREN
+    RELATIVE "${CMAKE_CURRENT_LIST_DIR}"
+    LIST_DIRECTORIES true
+    "${CMAKE_CURRENT_LIST_DIR}/*")
+list(SORT ESCXML_GENERATED_CHILDREN)
+
+foreach(ESCXML_GENERATED_CHILD IN LISTS ESCXML_GENERATED_CHILDREN)
+    if(IS_DIRECTORY "${CMAKE_CURRENT_LIST_DIR}/${ESCXML_GENERATED_CHILD}" AND
+       EXISTS "${CMAKE_CURRENT_LIST_DIR}/${ESCXML_GENERATED_CHILD}/CMakeLists.txt")
+        # Inline children are dependencies of their parent, not standalone projects.
+        if(ESCXML_GENERATED_CHILD MATCHES "^ix_[0-9a-f]+$")
+            continue()
+        endif()
+        # A parent invoke may already have added this directory as a dependency.
+        get_property(ESCXML_REGISTERED GLOBAL PROPERTY ESCXML_GENERATED_REGISTERED_DIRS)
+        get_filename_component(ESCXML_CHILD_SOURCE_DIR
+            "${CMAKE_CURRENT_LIST_DIR}/${ESCXML_GENERATED_CHILD}" REALPATH)
+        list(FIND ESCXML_REGISTERED "${ESCXML_CHILD_SOURCE_DIR}" ESCXML_ALREADY_ADDED)
+        if(ESCXML_ALREADY_ADDED EQUAL -1)
+            message(STATUS "Adding generated ESCXML machine: ${ESCXML_GENERATED_CHILD}")
+            add_subdirectory("${ESCXML_GENERATED_CHILD}")
+        endif()
+    endif()
+endforeach()
+"""
+        (generated_root/'CMakeLists.txt').write_text(generated_cmake,encoding='ascii')

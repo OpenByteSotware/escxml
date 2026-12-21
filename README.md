@@ -192,6 +192,8 @@ But it does not provide a thread loop on a queue for receiving events.  But that
 ## builds
 
 cmake -S . -B build-vs -G "Visual Studio 18 2026"
+cmake -S . -B build-vs -G "Visual Studio 18 2026" -DESCX_BUILD_GENERATED=ON -DESCX_GENERATED_LANGUAGE=CPP | BOTH
+
 run_executables.bat build-vs\generated
 
 # build with history trace on
