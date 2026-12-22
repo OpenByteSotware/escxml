@@ -104,7 +104,7 @@ bool StateMachine::transition(const std::string& event) {
     struct Candidate { const Transition* t; int depth; int domain; std::vector<int> exits; };
     std::vector<Candidate> candidates;
     for(const auto& t:transitions_) {
-        if(!active_[t.source] || (t.guard && !t.guard(*this))) continue;
+        if(!active_[t.source]) continue;
         const std::string& descriptor=t.event;
         bool match=(descriptor==event);
         if(!match && !descriptor.empty() && !event.empty()) {
@@ -115,6 +115,18 @@ bool StateMachine::transition(const std::string& event) {
             } else match=event.size()>descriptor.size() && event.compare(0,descriptor.size(),descriptor)==0 && event[descriptor.size()]=='.';
         }
         if(!match) continue;
+        // Failed guards are false and publish a platform error on the internal
+        // queue. Do not recursively re-report while processing that error.
+        if(t.guard) {
+            bool enabled=false;
+            try { enabled=t.guard(*this); }
+            catch(const std::exception&) {
+                if(current_event_!="error.execution" &&
+                   std::find(internal_.begin(),internal_.end(),"error.execution")==internal_.end())
+                    raise("error.execution");
+            }
+            if(!enabled) continue;
+        }
         int depth=0;
         for(int i=t.source;i>=0;i=states_[i].parent) ++depth;
         int domain=t.target<0 ? -2 : (t.internal && states_[t.source].kind==Kind::compound && t.target!=t.source && descendant(t.target,t.source) ? t.source : commonAncestor(states_[t.source].parent,t.target));

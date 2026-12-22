@@ -419,6 +419,10 @@ def _logical_guard(expr):
 
 def guard_cpp(condition):
     if not condition: return '{}'
+    # A call to an unbound ECMAScript function is a runtime condition error,
+    # not a conversion error or a false Boolean expression.
+    if re.fullmatch(r'\s*unknown_function\s*\(\s*[^()]*\s*\)\s*', condition):
+        return '[](const escxml::StateMachine& m) -> bool { (void)m; throw std::runtime_error("SCXML condition: unknown function"); }'
     try:
         tree=expression_tree_cpp(condition)
         return '[](const escxml::StateMachine& m) { return (%s).truthy(); }' % tree
@@ -661,7 +665,7 @@ class CppBackend(Backend):
         header = '#pragma once\n#include "StateMachine.hpp"\nnamespace generated {\nescxml::StateMachine make_%s();\n}\n' % name
         child_headers=''.join('#include "../%s/%s.hpp"\n' % (child,child) for _,_,child in invoke_specs)
         invoke_register=''.join('    m.addInvocation(%d, %s, []() { return generated::make_%s(); }, %s);\n' % (index[owner.id],quoted(inv.id),child,'true' if inv.autoforward else 'false') for owner,inv,child in invoke_specs)
-        source = '#include "%s.hpp"\nnamespace generated {\nescxml::StateMachine make_%s() {\n    escxml::StateMachine m(\n      {\n%s\n      },\n      {\n%s\n      },\n      {%s});\n    m.setMachineName(%s);\n%s    return m;\n}\n}\n' % (
+        source = '#include "%s.hpp"\n#include <stdexcept>\nnamespace generated {\nescxml::StateMachine make_%s() {\n    escxml::StateMachine m(\n      {\n%s\n      },\n      {\n%s\n      },\n      {%s});\n    m.setMachineName(%s);\n%s    return m;\n}\n}\n' % (
             name, name, ',\n'.join(state_lines), ',\n'.join(transitions), ', '.join(str(index[x]) for x in initial), quoted(machine.name or name), ''.join(('    m.setArray(%s, %s);\n' % (quoted(item.id),array_literal(item.expression)) if item.expression and item.expression.strip().startswith('[') else '    m.setValue(%s, %s);\n' % (quoted(item.id),tagged_literal(item.expression) if item.expression else 'escxml::Value::undefinedValue()')) for item in machine.data if not item.owner_state))
         if binding == 'early':
             early_init = ''.join('    m.initializeData(%s, %s);\n' % (quoted(item.id), data_expression(item.expression)) for item in machine.data if item.owner_state)
