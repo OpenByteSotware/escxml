@@ -334,6 +334,47 @@ python converter\escxmlc.py conformance\w3c\official\ecmascript\check279_early.s
 python converter\escxmlc.py conformance\w3c\official\ecmascript\check158_order.scxml --backend cpp --output generated --name w3c_test158 --explicit-final pass
 
 
+
+python converter\escxmlc.py conformance\w3c\official\ecmascript\b159_abandon_invalid_delay.scxml --backend cpp --output generated --name w3c_test159 --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\official\ecmascript\b159_no_following_raise.scxml --backend cpp --output generated --name w3c_test159no --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\official\ecmascript\b309_bad_condition.scxml --backend cpp --output generated --name w3c_test309 --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\official\ecmascript\b344_error_condition.scxml --backend cpp --output generated --name w3c_test344 --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\official\ecmascript\b401_platform_error.scxml --backend cpp --output generated --name w3c_test401 --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\official\ecmascript\b402_recovery.scxml --backend cpp --output generated --name w3c_test402_rec --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\official\ecmascript\c422_parent.scxml --backend cpp --output generated --name w3c_test422_parent --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\official\ecmascript\c423_parent.scxml --backend cpp --output generated --name w3c_test423_parent --explicit-final pass
+
+python converter\escxmlc.py converter\tests\fixtures\stage148_test423_parent.scxml --backend cpp --output generated --name w3c_fix_test_adapt_423_parent --explicit-final pass
+
+python converter\escxmlc.py converter\tests\fixtures\stage149_test422_parent.scxml --backend cpp --output generated --name w3c_fix_test422 --explicit-final pass
+
+python converter\escxmlc.py converter\tests\fixtures\stage_ecma_numeric_math_time.scxml --backend cpp --output generated --name ecma_math_time --explicit-final pass
+
+python converter\escxmlc.py converter\tests\fixtures\numeric_round_edges.scxml --backend cpp --output generated --name numeric_round_edges --explicit-final pass
+
+python converter\escxmlc.py converter\tests\fixtures\stage_numeric_sign_pass_fail.scxml --backend cpp --output generated --name numeric_sign_pass --explicit-final pass
+
+python converter\escxmlc.py converter\tests\fixtures\stage_numeric_cbrt_pass_fail.scxml --backend cpp --output generated --name numeric_cbrt_pass --explicit-final pass
+
+python converter\escxmlc.py converter\tests\fixtures\math_constants_pass_fail.scxml --backend cpp --output generated --name math_constants_pass --explicit-final pass
+
+python converter\escxmlc.py converter\tests\fixtures\stage3_math_functions_pass_fail.scxml --backend cpp --output generated --name math_function_pass --explicit-final pass
+
+python converter\escxmlc.py converter\tests\fixtures\stage4_numeric_extensions.scxml --backend cpp --output generated --name numeric_extensions_pass --explicit-final pass
+
+python converter\escxmlc.py converter\tests\fixtures\stage5_hyperbolic_pass_fail.scxml --backend cpp --output generated --name math_hyperbolic_pass --explicit-final pass
+
+python converter\escxmlc.py converter\tests\fixtures\stage6_inverse_hyperbolic_pass_fail.scxml --backend cpp --output generated --name math_inverse_hyper_pass --explicit-final pass
+
+python converter\escxmlc.py converter\tests\fixtures\math_loge_pass_fail.scxml --backend cpp --output generated --name math_loge_pass --explicit-final pass
+
 exit /b 0
 
 REM STOP HERE******************************
@@ -354,45 +395,6 @@ REM python converter\escxmlc.py converter/tests/fixtures/benchmark_256_states.sc
 
 
 
-python converter\escxmlc.py conformance\w3c\official\ecmascript\b159_abandon_invalid_delay.scxml --backend c --output generated --name w3c_test159 --explicit-final pass
-
-python converter\escxmlc.py conformance\w3c\official\ecmascript\b159_no_following_raise.scxml --backend c --output generated --name w3c_test159no --explicit-final pass
-
-python converter\escxmlc.py conformance\w3c\official\ecmascript\b309_bad_condition.scxml --backend c --output generated --name w3c_test309 --explicit-final pass
-
-python converter\escxmlc.py conformance\w3c\official\ecmascript\b344_error_condition.scxml --backend c --output generated --name w3c_test344 --explicit-final pass
-
-python converter\escxmlc.py conformance\w3c\official\ecmascript\b401_platform_error.scxml --backend c --output generated --name w3c_test401 --explicit-final pass
-
-python converter\escxmlc.py conformance\w3c\official\ecmascript\b402_recovery.scxml --backend c --output generated --name w3c_test402_rec --explicit-final pass
-
-python converter\escxmlc.py conformance\w3c\official\ecmascript\c422_parent.scxml --backend c --output generated --name w3c_test422_parent --explicit-final pass
-
-python converter\escxmlc.py conformance\w3c\official\ecmascript\c423_parent.scxml --backend c --output generated --name w3c_test423_parent --explicit-final pass
-
-python converter\escxmlc.py converter\tests\fixtures\stage148_test423_parent.scxml --backend c --output generated --name w3c_fix_test_adapt_423_parent --explicit-final pass
-
-python converter\escxmlc.py converter\tests\fixtures\stage149_test422_parent.scxml --backend c --output generated --name w3c_fix_test422 --explicit-final pass
-
-python converter\escxmlc.py converter\tests\fixtures\stage_ecma_numeric_math_time.scxml --backend c --output generated --name ecma_math_time --explicit-final pass
-
-python converter\escxmlc.py converter\tests\fixtures\numeric_round_edges.scxml --backend c --output generated --name numeric_round_edges --explicit-final pass
-
-python converter\escxmlc.py converter\tests\fixtures\stage_numeric_sign_pass_fail.scxml --backend c --output generated --name numeric_sign_pass --explicit-final pass
-
-python converter\escxmlc.py converter\tests\fixtures\stage_numeric_cbrt_pass_fail.scxml --backend c --output generated --name numeric_cbrt_pass --explicit-final pass
-
-python converter\escxmlc.py converter\tests\fixtures\math_constants_pass_fail.scxml --backend c --output generated --name math_constants_pass --explicit-final pass
-
-python converter\escxmlc.py converter\tests\fixtures\stage3_math_functions_pass_fail.scxml --backend c --output generated --name math_function_pass --explicit-final pass
-
-python converter\escxmlc.py converter\tests\fixtures\stage4_numeric_extensions.scxml --backend c --output generated --name numeric_extensions_pass --explicit-final pass
-
-python converter\escxmlc.py converter\tests\fixtures\stage5_hyperbolic_pass_fail.scxml --backend c --output generated --name math_hyperbolic_pass --explicit-final pass
-
-python converter\escxmlc.py converter\tests\fixtures\stage6_inverse_hyperbolic_pass_fail.scxml --backend c --output generated --name math_inverse_hyper_pass --explicit-final pass
-
-python converter\escxmlc.py converter\tests\fixtures\math_loge_pass_fail.scxml --backend c --output generated --name math_loge_pass --explicit-final pass
 
 
 python converter\escxmlc.py converter\tests\fixtures\remainder_special_value_test.scxml --backend c --output generated --name remainder_special_value_test_pass --explicit-final pass

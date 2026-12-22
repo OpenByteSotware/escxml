@@ -643,7 +643,7 @@ class CppBackend(Backend):
                     'parallel': 'parallel', 'history': 'deep_history' if node.history_type == 'deep' else 'shallow_history'}[node.kind]
             done = node.done_data_expression
             done_callback = '[](const escxml::StateMachine& m) { return %s; }' % (('m.getValue(%s)' % quoted(done)) if re.fullmatch(IDENT,done or '') else tagged_literal(done)) if done else '{}'
-            local_init = ''.join('m.initializeData(%s, %s);' % (quoted(item.id), data_expression(item.expression)) for item in local_data.get(node.id, []))
+            local_init = ''.join('m.initializeData(%s, %s);' % (quoted(item.id), data_expression(item.expression)) for item in local_data.get(node.id, [])) if binding == 'late' else ''
             state_lines.append('        {%s, %d, %s, {%s}, escxml::Kind::%s, %s, %s, %s, %s, %s}' % (
                 quoted(node.id), index.get(node.parent, -1),
                 'true' if node.kind == 'final' else 'false',
@@ -661,6 +661,9 @@ class CppBackend(Backend):
         invoke_register=''.join('    m.addInvocation(%d, %s, []() { return generated::make_%s(); }, %s);\n' % (index[owner.id],quoted(inv.id),child,'true' if inv.autoforward else 'false') for owner,inv,child in invoke_specs)
         source = '#include "%s.hpp"\nnamespace generated {\nescxml::StateMachine make_%s() {\n    escxml::StateMachine m(\n      {\n%s\n      },\n      {\n%s\n      },\n      {%s});\n    m.setMachineName(%s);\n%s    return m;\n}\n}\n' % (
             name, name, ',\n'.join(state_lines), ',\n'.join(transitions), ', '.join(str(index[x]) for x in initial), quoted(machine.name or name), ''.join(('    m.setArray(%s, %s);\n' % (quoted(item.id),array_literal(item.expression)) if item.expression and item.expression.strip().startswith('[') else '    m.setValue(%s, %s);\n' % (quoted(item.id),tagged_literal(item.expression) if item.expression else 'escxml::Value::undefinedValue()')) for item in machine.data if not item.owner_state))
+        if binding == 'early':
+            early_init = ''.join('    m.initializeData(%s, %s);\n' % (quoted(item.id), data_expression(item.expression)) for item in machine.data if item.owner_state)
+            source = source.replace('    return m;\n', early_init + '    return m;\n')
         source=child_headers+source.replace('    return m;\n',invoke_register+'    return m;\n')
         final = getattr(options, 'explicit_final', None)
         if final is not None and final not in index:
