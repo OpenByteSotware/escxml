@@ -139,6 +139,10 @@ def expression_tree_cpp(expression):
             if n.attr in ('sendid','origin','invokeid'): return 'escxml::Value::undefinedValue()'
         if isinstance(n,ast.UnaryOp) and isinstance(n.op,ast.Not) and isinstance(n.operand,ast.Name) and n.operand.id in ('_sessionid','_name'):
             return 'escxml::Value::stringValue("string")'
+        if isinstance(n,ast.Call) and isinstance(n.func,ast.Name) and (n.func.id.startswith('ESCX_EXTV_') or n.func.id.startswith('ESCX_EXT_')):
+            if n.keywords or len(n.args)>8 or not n.func.id.split('_',2)[-1]:
+                raise NotImplementedError('cpp external function invalid arity or name')
+            return 'm.callExternal(%s, {%s})' % (quoted(n.func.id), ', '.join(emit(arg) for arg in n.args))
         if isinstance(n,ast.Name):
             if n.id=='ESCX_NULL': return 'escxml::Value::nullValue()'
             if n.id=='ESCX_UNDEFINED': return 'escxml::Value::undefinedValue()'

@@ -17,6 +17,11 @@
 #include <iomanip>
 #include <utility>
 namespace escxml {
+void StateMachine::setExternalFunction(ExternalFunction callback) { external_function_=std::move(callback); }
+Value StateMachine::callExternal(const std::string& name, const std::vector<Value>& args) const {
+    if(!external_function_) throw std::runtime_error("ESCXML C++ external callback missing: " + name);
+    return external_function_(name,args);
+}
 StateMachine::StateMachine(std::vector<State> states, std::vector<Transition> transitions,
                          std::vector<int> initial)
     : states_(std::move(states)), transitions_(std::move(transitions)),

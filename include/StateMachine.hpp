@@ -54,6 +54,9 @@ struct Transition {
 };
 class StateMachine {
 public:
+    using ExternalFunction = std::function<Value(const std::string&, const std::vector<Value>&)>;
+    void setExternalFunction(ExternalFunction callback);
+    Value callExternal(const std::string& name, const std::vector<Value>& args) const;
     StateMachine(std::vector<State> states, std::vector<Transition> transitions,
                  std::vector<int> initial);
     Status initialize();
@@ -120,6 +123,7 @@ public:
     bool isFinished() const noexcept { return finished_; }
     const std::string& finalState() const noexcept { return final_; }
 private:
+    ExternalFunction external_function_;
     bool enter(int index, bool descend = true);
     bool transition(const std::string& event);
     bool activeAncestor(int index) const;

@@ -210,6 +210,9 @@ python converter\escxmlc.py converter\tests\fixtures\structural.scxml --backend 
 
 python converter\escxmlc.py converter\tests\fixtures\structural.scxml --backend analysis-json --output structural.analysis.json
 
+## include host call back
+ --cpp-external-host
+
 ## run the converter for c++
 python converter/escxmlc.py machine.scxml --backend cpp --output generatedcpp --name machine
 python converter/escxmlc.py converter/tests/fixtures/cpp_stage1_pass_fail.scxml --backend cpp -o generated_cpp --name cpp_stage1 --explicit-final pass
