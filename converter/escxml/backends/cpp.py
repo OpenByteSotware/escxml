@@ -248,6 +248,18 @@ def actions_cpp(actions):
                     predicate=guard_cpp(condition)
                     pieces.append('%s (%s(m)) { %s }' % ('if' if index==0 else 'else if',predicate,actions_cpp(body)))
             parts.append(' '.join(pieces))
+        elif action.kind == 'foreach':
+            attrs=action.attributes
+            array=attrs.get('array','').strip()
+            item=attrs.get('item','').strip()
+            index=attrs.get('index','').strip()
+            if not re.fullmatch(IDENT,array) or not re.fullmatch(IDENT,item) or (index and not re.fullmatch(IDENT,index)) or len({x for x in (array,item,index) if x}) != (3 if index else 2):
+                raise NotImplementedError('cpp foreach requires distinct simple array/item/index identifiers')
+            # Each C++ for initializer owns its own variables, so nested loops are independent.
+            body=('m.setValue(%s, m.arrayAt(%s, escx_i)); ' % (quoted(item),quoted(array)))
+            if index: body+='m.setNumber(%s, static_cast<double>(escx_i)); ' % quoted(index)
+            body+=actions_cpp(action.children)
+            parts.append('{ const std::size_t escx_count=m.arrayLength(%s); for(std::size_t escx_i=0; escx_i<escx_count; ++escx_i) { %s } }' % (quoted(array),body))
         elif action.kind == 'raise' and action.attributes.get('event'):
             parts.append('m.raise(%s);' % quoted(action.attributes['event']))
         elif action.kind == 'send':
