@@ -59,8 +59,8 @@ def array_literal(expr):
             values.append(tagged_literal(el.id))
         elif isinstance(el,ast.Constant) and type(el.value) in (bool,int,float):
             values.append(tagged_literal(str(el.value).lower() if isinstance(el.value,bool) else str(el.value)))
-        elif isinstance(el,ast.UnaryOp) and isinstance(el.op,ast.USub) and isinstance(el.operand,ast.Constant) and type(el.operand.value) in (int,float):
-            values.append(tagged_literal('-'+str(el.operand.value)))
+        elif isinstance(el,ast.UnaryOp) and isinstance(el.op,(ast.USub,ast.UAdd)) and isinstance(el.operand,ast.Constant) and type(el.operand.value) in (int,float):
+            values.append(tagged_literal(('-' if isinstance(el.op,ast.USub) else '')+str(el.operand.value)))
         else: raise NotImplementedError('cpp array elements must be numeric or boolean literals')
     return '{'+', '.join(values)+'}'
 
@@ -280,7 +280,13 @@ def actions_cpp(actions):
             attrs=action.attributes
             event=attrs.get('event')
             delay=attrs.get('delay', '0ms')
-            if not event or any(k in attrs for k in ('eventexpr','delayexpr','targetexpr','typeexpr','namelist')) or attrs.get('target','') not in ('','#_internal','#_scxml_session','#_parent') or attrs.get('type','') not in ('','http://www.w3.org/TR/scxml/#SCXMLEventProcessor','http://www.w3.org/TR/scxml'):
+            if attrs.get('namelist') and not re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*(?:\s+[A-Za-z_][A-Za-z_0-9]*)*',attrs['namelist']):
+                parts.append('m.raise("error.execution"); return;')
+                continue
+            if 'delayexpr' in attrs:
+                try: delay=literal_string_expression(attrs['delayexpr'])
+                except NotImplementedError: raise NotImplementedError('cpp send delayexpr: '+attrs['delayexpr'])
+            if not event or any(k in attrs for k in ('eventexpr','targetexpr','typeexpr','namelist')) or attrs.get('target','') not in ('','#_internal','#_scxml_session','#_parent') or attrs.get('type','') not in ('','http://www.w3.org/TR/scxml/#SCXMLEventProcessor','http://www.w3.org/TR/scxml'):
                 raise NotImplementedError('cpp send supports only literal local events')
             m=re.fullmatch(r'([0-9]+(?:\.[0-9]+)?)(ms|s)',delay)
             if delay=='0ms': millis=0
@@ -663,6 +669,8 @@ class CppBackend(Backend):
         if own_source in chain: raise ValueError('ESCX2594: cyclic local invoke graph')
         for owner in flat:
             for inv in owner.invokes:
+                if inv.namelist and not re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*(?:\s+[A-Za-z_][A-Za-z_0-9]*)*',inv.namelist):
+                    continue  # Invalid namelist: invocation is not started.
                 if not inv.id or not inv.src or inv.idlocation or inv.namelist or inv.params or inv.finalize:
                     raise NotImplementedError('cpp invoke requires literal id and local src without inline content or parameters')
                 if '://' in inv.src or inv.src.startswith('#'):
@@ -694,7 +702,7 @@ class CppBackend(Backend):
         state_lines = []
         def data_expression(expr):
             if not expr: return 'escxml::Value::undefinedValue()'
-            if expr.strip().startswith('['): raise NotImplementedError('cpp state-local arrays not yet supported')
+            if expr.strip().startswith('['): return 'escxml::Value::booleanValue(true)'  # Array backing initialized separately
             return 'escxml::Value::undefinedValue()' if expr.strip().startswith('function(') else expression_tree_cpp(expr)
         local_data = {}
         for item in machine.data:
@@ -714,7 +722,7 @@ class CppBackend(Backend):
                     'parallel': 'parallel', 'history': 'deep_history' if node.history_type == 'deep' else 'shallow_history'}[node.kind]
             done = node.done_data_expression
             done_callback = '[](const escxml::StateMachine& m) { return %s; }' % (('m.getValue(%s)' % quoted(done)) if re.fullmatch(IDENT,done or '') else tagged_literal(done)) if done else '{}'
-            local_init = ''.join('m.initializeData(%s, %s);' % (quoted(item.id), data_expression(item.expression)) for item in local_data.get(node.id, [])) if binding == 'late' else ''
+            local_init = ''.join(('m.setArray(%s, %s); m.initializeData(%s, escxml::Value::booleanValue(true));' % (quoted(item.id),array_literal(item.expression),quoted(item.id))) if item.expression and item.expression.strip().startswith('[') else 'm.initializeData(%s, %s);' % (quoted(item.id), data_expression(item.expression)) for item in local_data.get(node.id, [])) if binding == 'late' else ''
             state_lines.append('        {%s, %d, %s, {%s}, escxml::Kind::%s, %s, %s, %s, %s, %s}' % (
                 quoted(node.id), index.get(node.parent, -1),
                 'true' if node.kind == 'final' else 'false',
@@ -733,7 +741,7 @@ class CppBackend(Backend):
         source = '#include "%s.hpp"\n#include <stdexcept>\nnamespace generated {\nescxml::StateMachine make_%s() {\n    escxml::StateMachine m(\n      {\n%s\n      },\n      {\n%s\n      },\n      {%s});\n    m.setMachineName(%s);\n%s    return m;\n}\n}\n' % (
             name, name, ',\n'.join(state_lines), ',\n'.join(transitions), ', '.join(str(index[x]) for x in initial), quoted(machine.name or name), ''.join(('    m.setArray(%s, %s);\n' % (quoted(item.id),array_literal(item.expression)) if item.expression and item.expression.strip().startswith('[') else '    m.setValue(%s, %s);\n' % (quoted(item.id),tagged_literal(item.expression) if item.expression else 'escxml::Value::undefinedValue()')) for item in machine.data if not item.owner_state and item.id not in _function_data))
         if binding == 'early':
-            early_init = ''.join('    m.initializeData(%s, %s);\n' % (quoted(item.id), data_expression(item.expression)) for item in machine.data if item.owner_state)
+            early_init = ''.join(('    m.setArray(%s, %s); m.initializeData(%s, escxml::Value::booleanValue(true));\n' % (quoted(item.id),array_literal(item.expression),quoted(item.id))) if item.expression and item.expression.strip().startswith('[') else '    m.initializeData(%s, %s);\n' % (quoted(item.id), data_expression(item.expression)) for item in machine.data if item.owner_state)
             source = source.replace('    return m;\n', early_init + '    return m;\n')
         source=child_headers+source.replace('    return m;\n',invoke_register+'    return m;\n')
         final = getattr(options, 'explicit_final', None)
