@@ -286,6 +286,9 @@ def actions_cpp(actions):
             if 'delayexpr' in attrs:
                 try: delay=literal_string_expression(attrs['delayexpr'])
                 except NotImplementedError: raise NotImplementedError('cpp send delayexpr: '+attrs['delayexpr'])
+            if event and re.fullmatch(r'#_scxml_[A-Za-z_0-9]+', attrs.get('target','')):
+                parts.append('m.raise("error.communication");')
+                continue
             if not event or any(k in attrs for k in ('eventexpr','targetexpr','typeexpr','namelist')) or attrs.get('target','') not in ('','#_internal','#_scxml_session','#_parent') or attrs.get('type','') not in ('','http://www.w3.org/TR/scxml/#SCXMLEventProcessor','http://www.w3.org/TR/scxml'):
                 raise NotImplementedError('cpp send supports only literal local events')
             m=re.fullmatch(r'([0-9]+(?:\.[0-9]+)?)(ms|s)',delay)
