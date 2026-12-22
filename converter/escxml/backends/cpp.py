@@ -85,6 +85,7 @@ def array_call(expr):
     return 'm.%s(%s)' % (methods[method],', '.join(params))
 
 _array_names = set()
+_declared_data_names = set()
 
 def array_transform(expr, destination):
     expr=expr.strip()
@@ -346,6 +347,13 @@ def actions_cpp(actions):
             location=attrs.get('location','').strip()
             expression=attrs.get('expr','')
             if not re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*',location) and not re.fullmatch(IDENT+r'\s*\[\s*(?:\d+|'+IDENT+r')\s*\]',location):
+                # An assignment through an undeclared root cannot resolve a
+                # reference. Report the failure at execution time, after earlier
+                # actions have run, so error.execution enters the internal queue.
+                dotted = re.fullmatch(r'([A-Za-z_][A-Za-z_0-9]*)(?:\.[A-Za-z_][A-Za-z_0-9]*)+', location)
+                if dotted and dotted.group(1) not in _declared_data_names:
+                    parts.append('m.raise(\"error.execution\"); return;')
+                    continue
                 raise NotImplementedError('cpp assign requires simple variable location')
             indexed=re.fullmatch(r'('+IDENT+r')\s*\[\s*(\d+)\s*\]',location)
             if indexed:
@@ -654,12 +662,13 @@ class CppBackend(Backend):
     name = 'cpp'
 
     def emit(self, machine, output, options):
-        global _array_names, _function_data
+        global _array_names, _function_data, _declared_data_names
         _function_data={}
         for item in machine.data:
             if item.expression and item.expression.strip().startswith("function("):
                 _function_data[item.id]=parse_event_serializer(item.id,item.expression)
         _array_names = {item.id for item in machine.data if item.expression and item.expression.strip().startswith("[")}
+        _declared_data_names = {item.id for item in machine.data}
         analysis = analyze(machine)
         states = analysis.states
         flat = []
