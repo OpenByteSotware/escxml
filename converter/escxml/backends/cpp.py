@@ -244,7 +244,9 @@ def actions_cpp(actions):
                 raise NotImplementedError('cpp send supports only literal local events')
             m=re.fullmatch(r'([0-9]+(?:\.[0-9]+)?)(ms|s)',delay)
             if delay=='0ms': millis=0
-            elif not m: raise NotImplementedError('cpp send delay: '+delay)
+            elif not m:
+                parts.append('m.raise("error.execution"); return;')
+                continue
             else: millis=round(float(m.group(1))*(1000 if m.group(2)=='s' else 1))
             if attrs.get('idlocation') and (attrs.get('id') or not re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*',attrs['idlocation'])):
                 raise NotImplementedError('cpp send idlocation must name a simple variable without id')
