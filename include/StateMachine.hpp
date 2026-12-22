@@ -108,6 +108,7 @@ public:
     bool arrayIncludes(const std::string& name, const Value& value, long from = 0) const;
     double requireNumber(const Value& value) const;
     double toNumber(const Value& value) const;
+    Value ecmaMath(const std::string& function, const std::vector<Value>& arguments) const;
     Value numericBinary(const Value& left, const Value& right, char op) const;
     void setValue(const std::string& name, const Value& value);
     void initializeData(const std::string& name, const Value& value);

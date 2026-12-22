@@ -637,6 +637,52 @@ Value StateMachine::stringRegexReplace(const std::string& name,const std::string
     return fromUtf16(result);
 }
 double StateMachine::toNumber(const Value& value) const { return scalarNumber(value); }
+
+Value StateMachine::ecmaMath(const std::string& f, const std::vector<Value>& a) const {
+    using namespace std;
+    if(f=="Date.now") {
+        const auto now=chrono::system_clock::now().time_since_epoch();
+        return Value::numberValue(static_cast<double>(chrono::duration_cast<chrono::milliseconds>(now).count()));
+    }
+    if(a.empty() || a.size()>2) throw invalid_argument("ECMAScript Math arity");
+    const double x=toNumber(a[0]);
+    const double y=a.size()==2?toNumber(a[1]):0.0;
+    double r=numeric_limits<double>::quiet_NaN();
+    if(f=="abs") r=fabs(x);
+    else if(f=="floor") r=floor(x);
+    else if(f=="ceil") r=ceil(x);
+    else if(f=="sqrt") r=sqrt(x);
+    else if(f=="pow") r=pow(x,y);
+    else if(f=="trunc") r=trunc(x);
+    else if(f=="min") r=(isnan(x)||isnan(y))?r:(x==y && x==0.0 ? (signbit(x)||signbit(y)?-0.0:0.0) : min(x,y));
+    else if(f=="max") r=(isnan(x)||isnan(y))?r:(x==y && x==0.0 ? (signbit(x)&&signbit(y)?-0.0:0.0) : max(x,y));
+    else if(f=="round") r=(isnan(x)||x==0.0||isinf(x))?x:(x>=-0.5 && x<0.0?-0.0:floor(x+0.5));
+    else if(f=="sign") r=(isnan(x)||x==0.0)?x:(x<0.0?-1.0:1.0);
+    else if(f=="cbrt") r=(isnan(x)||x==0.0)?x:(x<0.0?-pow(-x,1.0/3.0):pow(x,1.0/3.0));
+    else if(f=="exp") r=exp(x);
+    else if(f=="log") r=log(x);
+    else if(f=="sin") r=sin(x);
+    else if(f=="cos") r=cos(x);
+    else if(f=="tan") r=tan(x);
+    else if(f=="asin") r=asin(x);
+    else if(f=="acos") r=acos(x);
+    else if(f=="atan") r=atan(x);
+    else if(f=="atan2") r=atan2(x,y);
+    else if(f=="log2") r=log2(x);
+    else if(f=="log10") r=log10(x);
+    else if(f=="hypot") r=hypot(x,y);
+    else if(f=="sinh") r=sinh(x);
+    else if(f=="cosh") r=cosh(x);
+    else if(f=="tanh") r=tanh(x);
+    else if(f=="asinh") r=asinh(x);
+    else if(f=="acosh") r=acosh(x);
+    else if(f=="atanh") r=atanh(x);
+    else if(f=="expm1") r=expm1(x);
+    else if(f=="log1p") r=log1p(x);
+    else throw invalid_argument("unsupported ECMAScript Math function: "+f);
+    return Value::numberValue(r);
+}
+
 Value StateMachine::numericBinary(const Value& left,const Value& right,char op) const {
     const double a=scalarNumber(left),b=scalarNumber(right);
     double result=std::numeric_limits<double>::quiet_NaN();

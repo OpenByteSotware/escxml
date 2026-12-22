@@ -125,6 +125,20 @@ def expression_tree_cpp(expression):
             if type(n.value) is bool: return 'escxml::Value::booleanValue(%s)' % str(n.value).lower()
             if type(n.value) in (int,float): return 'escxml::Value::numberValue(%s)' % repr(n.value)
             if isinstance(n.value,str): return 'escxml::Value::stringValue(%s)' % quoted(n.value)
+        if isinstance(n,ast.Attribute) and isinstance(n.value,ast.Name) and n.value.id=='Math':
+            constants={'E':'2.7182818284590452354','LN2':'0.69314718055994530942','LN10':'2.30258509299404568402','LOG2E':'1.44269504088896340736','LOG10E':'0.43429448190325182765','PI':'3.14159265358979323846','SQRT1_2':'0.70710678118654752440','SQRT2':'1.41421356237309504880'}
+            if n.attr in constants: return 'escxml::Value::numberValue(%s)' % constants[n.attr]
+            raise NotImplementedError('cpp unsupported Math constant: '+n.attr)
+        if isinstance(n,ast.Call) and isinstance(n.func,ast.Attribute) and isinstance(n.func.value,ast.Name):
+            owner,method=n.func.value.id,n.func.attr
+            functions={'abs','floor','ceil','sqrt','pow','trunc','min','max','round','sign','cbrt','exp','log','sin','cos','tan','asin','acos','atan','atan2','log2','log10','hypot','sinh','cosh','tanh','asinh','acosh','atanh','expm1','log1p'}
+            if owner=='Math' and method in functions:
+                arity=2 if method in ('pow','min','max','atan2','hypot') else 1
+                if len(n.args)!=arity or n.keywords: raise NotImplementedError('cpp Math.%s requires %d arguments'%(method,arity))
+                return 'm.ecmaMath(%s, std::vector<escxml::Value>{%s})' % (quoted(method),', '.join(emit(arg) for arg in n.args))
+            if owner=='Date' and method=='now':
+                if n.args or n.keywords: raise NotImplementedError('cpp Date.now arity')
+                return 'm.ecmaMath("Date.now", {})'
         if isinstance(n,ast.Attribute) and isinstance(n.value,ast.Name) and n.value.id=='_event' and n.attr=='data': return 'm.currentEventData()'
         if isinstance(n,ast.Name) and n.id in ('_sessionid','_name'):
             return 'escxml::Value::stringValue(m.%s())' % ('sessionId' if n.id=='_sessionid' else 'machineName')
