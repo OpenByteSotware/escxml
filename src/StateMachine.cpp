@@ -206,7 +206,10 @@ void StateMachine::checkCompletion() {
             if(states_[c].parent==static_cast<int>(i) && active_[c] && states_[c].final_state) completed=true;
         if(completed) {
             const std::string event="done.state."+states_[i].id;
-            for(std::size_t c=0;c<states_.size();++c) if(states_[c].parent==static_cast<int>(i) && active_[c] && states_[c].final_state && states_[c].done_data) pending_done_data_[event]=states_[c].done_data(*this);
+            for(std::size_t c=0;c<states_.size();++c) if(states_[c].parent==static_cast<int>(i) && active_[c] && states_[c].final_state && states_[c].done_data) {
+                try { pending_done_data_[event]=states_[c].done_data(*this); }
+                catch(const std::exception&) { pending_done_data_[event]=Value::undefinedValue(); raise("error.execution"); }
+            }
             completion_sent_[i]=true; raise(event);
         }
     }

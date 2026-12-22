@@ -39,6 +39,8 @@ def number_expression(expr):
 
 def tagged_literal(expr):
     expr=(expr or '').strip()
+    if re.fullmatch(r"_ioprocessors\s*\[\s*['\"]http://www\.w3\.org/TR/scxml/\#SCXMLEventProcessor['\"]\s*\]\.location", expr):
+        return 'escxml::Value::stringValue(std::string("#_scxml_") + m.sessionId())'
     if expr == 'true': return 'escxml::Value::booleanValue(true)'
     if expr == 'false': return 'escxml::Value::booleanValue(false)'
     if expr == 'null': return 'escxml::Value::nullValue()'
@@ -289,6 +291,10 @@ def actions_cpp(actions):
             if event and re.fullmatch(r'#_scxml_[A-Za-z_0-9]+', attrs.get('target','')):
                 parts.append('m.raise("error.communication");')
                 continue
+            if event and re.fullmatch(IDENT, attrs.get('targetexpr','')) and not any(k in attrs for k in ('eventexpr','typeexpr','namelist','target')):
+                name=attrs['targetexpr']
+                parts.append('if (m.getString(%s) == std::string("#_scxml_") + m.sessionId()) m.send(%s, std::chrono::milliseconds(0)); else m.raise("error.communication");' % (quoted(name),quoted(event)))
+                continue
             if not event or any(k in attrs for k in ('eventexpr','targetexpr','typeexpr','namelist')) or attrs.get('target','') not in ('','#_internal','#_scxml_session','#_parent') or attrs.get('type','') not in ('','http://www.w3.org/TR/scxml/#SCXMLEventProcessor','http://www.w3.org/TR/scxml'):
                 raise NotImplementedError('cpp send supports only literal local events')
             m=re.fullmatch(r'([0-9]+(?:\.[0-9]+)?)(ms|s)',delay)
@@ -350,6 +356,16 @@ def actions_cpp(actions):
             if dynamic:
                 name,index=dynamic.groups()
                 parts.append('m.arraySetDynamic(%s, %s, %s);' % (quoted(name),quoted(index),tagged_literal(expression)))
+                continue
+            # Bounded ECMAScript [].concat(existingArray, [scalar...]) creates a
+            # new array. Capture the source before changing the destination.
+            concat_match=re.fullmatch(r'\s*\[\s*\]\.concat\(\s*('+IDENT+r')\s*,\s*(\[[^]\n]*\])\s*\)\s*', expression)
+            if concat_match and concat_match.group(1) in _array_names and location in _array_names:
+                source,extra=concat_match.groups()
+                values=array_literal(extra)
+                parts.append('m.arrayCopy(%s, %s);' % (quoted(location),quoted(source)))
+                for value in values[1:-1].split(', '):
+                    if value: parts.append('m.arrayPush(%s, %s);' % (quoted(location),value))
                 continue
             if expression.strip().startswith('['):
                 parts.append('m.setArray(%s, %s);' % (quoted(location),array_literal(expression)))
@@ -484,6 +500,8 @@ def guard_cpp(condition):
     if not condition: return '{}'
     # A call to an unbound ECMAScript function is a runtime condition error,
     # not a conversion error or a false Boolean expression.
+    if re.fullmatch(r"\s*typeof\s+_event\.data\s*={2,3}\s*['\"]undefined['\"]\s*", condition):
+        return '[](const escxml::StateMachine& m) { return m.currentEventData().type == escxml::Value::Type::undefined; }'
     if re.fullmatch(r'\s*unknown_function\s*\(\s*[^()]*\s*\)\s*', condition):
         return '[](const escxml::StateMachine& m) -> bool { (void)m; throw std::runtime_error("SCXML condition: unknown function"); }'
     try:
@@ -724,7 +742,10 @@ class CppBackend(Backend):
             kind = {'state': 'compound' if node.states else 'atomic', 'final': 'final_state',
                     'parallel': 'parallel', 'history': 'deep_history' if node.history_type == 'deep' else 'shallow_history'}[node.kind]
             done = node.done_data_expression
-            done_callback = '[](const escxml::StateMachine& m) { return %s; }' % (('m.getValue(%s)' % quoted(done)) if re.fullmatch(IDENT,done or '') else tagged_literal(done)) if done else '{}'
+            if done and done.strip() == 'return':
+                done_callback = '[](const escxml::StateMachine& m) -> escxml::Value { (void)m; throw std::runtime_error("invalid SCXML donedata expression"); }'
+            else:
+                done_callback = '[](const escxml::StateMachine& m) { return %s; }' % (('m.getValue(%s)' % quoted(done)) if re.fullmatch(IDENT,done or '') else tagged_literal(done)) if done else '{}'
             local_init = ''.join(('m.setArray(%s, %s); m.initializeData(%s, escxml::Value::booleanValue(true));' % (quoted(item.id),array_literal(item.expression),quoted(item.id))) if item.expression and item.expression.strip().startswith('[') else 'm.initializeData(%s, %s);' % (quoted(item.id), data_expression(item.expression)) for item in local_data.get(node.id, [])) if binding == 'late' else ''
             state_lines.append('        {%s, %d, %s, {%s}, escxml::Kind::%s, %s, %s, %s, %s, %s}' % (
                 quoted(node.id), index.get(node.parent, -1),
