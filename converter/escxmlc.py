@@ -11,7 +11,10 @@ def main(argv=None):
     parser.add_argument("--backend", choices=names(), default="ir-json")
     parser.add_argument("--name", help="target-safe generated machine name")
     parser.add_argument("--explicit-final", metavar="STATE_ID", help="require generated main.c to finish in this top-level final state (C and C++ backends)")
+    parser.add_argument("--cpp-external-host", type=Path, help="C++ source defining registerEscxmlExternalFunctions(StateMachine&); copied into generated target")
     args = parser.parse_args(argv)
+    if args.cpp_external_host and args.backend != "cpp":
+        parser.error("--cpp-external-host requires --backend cpp")
     if args.explicit_final is not None and args.backend not in ("c", "cpp"):
         parser.error("--explicit-final is supported only with --backend c or cpp")
     try:

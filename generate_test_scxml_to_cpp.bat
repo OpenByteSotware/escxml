@@ -303,19 +303,36 @@ python converter\escxmlc.py conformance\w3c\official\ecmascript\test319.scxml --
 
 python converter\escxmlc.py conformance\w3c\official\ecmascript\test421.scxml --backend cpp --output generated --name w3c_test421 --explicit-final pass
 
-python converter\escxmlc.py converter\tests\fixtures\stage144_external.scxml --backend cpp --output generated --name w3c_test144_external --explicit-final pass
+python converter\escxmlc.py converter\tests\fixtures\stage144_external.scxml --cpp-external-host converter/tests/fixtures/cpp_external_test_host.cpp --backend cpp --output generated --name w3c_test144_external --explicit-final pass
 
-python converter\escxmlc.py converter\tests\fixtures\01_number.scxml --backend cpp --output generated --name number_test --explicit-final pass
+python converter\escxmlc.py converter\tests\fixtures\01_number.scxml --cpp-external-host converter/tests/fixtures/cpp_external_test_host.cpp --backend cpp --output generated --name number_test --explicit-final pass
 
-python converter\escxmlc.py converter\tests\fixtures\02_boolean.scxml --backend cpp --output generated --name boolean_test --explicit-final pass
+python converter\escxmlc.py converter\tests\fixtures\02_boolean.scxml --cpp-external-host converter/tests/fixtures/cpp_external_test_host.cpp --backend cpp --output generated --name boolean_test --explicit-final pass
 
-python converter\escxmlc.py converter\tests\fixtures\03_string.scxml --backend cpp --output generated --name string_test --explicit-final pass
+python converter\escxmlc.py converter\tests\fixtures\03_string.scxml --cpp-external-host converter/tests/fixtures/cpp_external_test_host.cpp --backend cpp --output generated --name string_test --explicit-final pass
 
-python converter\escxmlc.py converter\tests\fixtures\04_mixed.scxml --backend cpp --output generated --name mixed_test --explicit-final pass
+python converter\escxmlc.py converter\tests\fixtures\04_mixed.scxml --cpp-external-host converter/tests/fixtures/cpp_external_test_host.cpp --backend cpp --output generated --name mixed_test --explicit-final pass
 
-python converter\escxmlc.py converter\tests\fixtures\05_nested.scxml --backend cpp --output generated --name nested_test --explicit-final pass
+python converter\escxmlc.py converter\tests\fixtures\05_nested.scxml --cpp-external-host converter/tests/fixtures/cpp_external_test_host.cpp --backend cpp --output generated --name nested_test --explicit-final pass
 
-python converter\escxmlc.py converter\tests\fixtures\06_context.scxml --backend cpp --output generated --name context_test --explicit-final pass
+python converter\escxmlc.py converter\tests\fixtures\06_context.scxml --cpp-external-host converter/tests/fixtures/cpp_external_test_host.cpp --backend cpp --output generated --name context_test --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\official\ecmascript\check401_402_error_event.scxml --backend cpp --output generated --name w3c_test402 --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\official\ecmascript\check330_event_fields.scxml --backend cpp --output generated --name w3c_test330 --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\official\ecmascript\check325_ioprocessors.scxml --backend cpp --output generated --name w3c_test325 --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\official\ecmascript\check321_323_system.scxml --backend cpp --output generated --name w3c_test321 --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\official\ecmascript\check294_donedata.scxml --backend cpp --output generated --name w3c_test294 --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\official\ecmascript\check280_late.scxml --backend cpp --output generated --name w3c_test280 --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\official\ecmascript\check279_early.scxml --backend cpp --output generated --name w3c_test279 --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\official\ecmascript\check158_order.scxml --backend cpp --output generated --name w3c_test158 --explicit-final pass
+
 
 exit /b 0
 
@@ -335,22 +352,6 @@ REM python converter\escxmlc.py converter/tests/fixtures/benchmark_256_states.sc
 
 
 
-
-python converter\escxmlc.py conformance\w3c\official\ecmascript\check401_402_error_event.scxml --backend c --output generated --name w3c_test402 --explicit-final pass
-
-python converter\escxmlc.py conformance\w3c\official\ecmascript\check330_event_fields.scxml --backend c --output generated --name w3c_test330 --explicit-final pass
-
-python converter\escxmlc.py conformance\w3c\official\ecmascript\check325_ioprocessors.scxml --backend c --output generated --name w3c_test325 --explicit-final pass
-
-python converter\escxmlc.py conformance\w3c\official\ecmascript\check321_323_system.scxml --backend c --output generated --name w3c_test321 --explicit-final pass
-
-python converter\escxmlc.py conformance\w3c\official\ecmascript\check294_donedata.scxml --backend c --output generated --name w3c_test294 --explicit-final pass
-
-python converter\escxmlc.py conformance\w3c\official\ecmascript\check280_late.scxml --backend c --output generated --name w3c_test280 --explicit-final pass
-
-python converter\escxmlc.py conformance\w3c\official\ecmascript\check279_early.scxml --backend c --output generated --name w3c_test279 --explicit-final pass
-
-python converter\escxmlc.py conformance\w3c\official\ecmascript\check158_order.scxml --backend c --output generated --name w3c_test158 --explicit-final pass
 
 
 python converter\escxmlc.py conformance\w3c\official\ecmascript\b159_abandon_invalid_delay.scxml --backend c --output generated --name w3c_test159 --explicit-final pass

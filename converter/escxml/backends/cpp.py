@@ -675,6 +675,18 @@ class CppBackend(Backend):
                 '  if(wait.count()>0) std::this_thread::sleep_for(wait);\n'
                 '  if(machine.process()!=escxml::Status::processed) return 2;\n'
                 ' }\n') % (name, name)
+        host_path = getattr(options, 'cpp_external_host', None)
+        if host_path is not None:
+            host_path = Path(host_path).resolve()
+            if not host_path.is_file() or host_path.suffix.lower() not in ('.cpp', '.cc', '.cxx'):
+                raise ValueError('cpp external host must be an existing C++ source file')
+            if host_path.name == name + '.cpp' or host_path.name == 'main.cpp':
+                raise ValueError('cpp external host filename conflicts with generated source')
+            import shutil
+            shutil.copyfile(host_path, output / host_path.name)
+            main = main.replace('int main() {', 'void registerEscxmlExternalFunctions(escxml::StateMachine&);\nint main() {', 1)
+            main = main.replace(' auto machine=generated::make_%s();\n' % name,
+                                ' auto machine=generated::make_%s();\n registerEscxmlExternalFunctions(machine);\n' % name, 1)
         if final is not None:
             main += ' return machine.isFinished() && machine.finalState()==%s ? 0 : 1;\n' % quoted(final)
         else:
@@ -693,6 +705,8 @@ endif()
 add_executable(%s main.cpp %s.cpp)
 target_link_libraries(%s PRIVATE escxml_cpp_runtime)
 ''' % (name, name, name, name)
+        if host_path is not None:
+            cmake=cmake.replace('add_executable(%s main.cpp %s.cpp)' % (name,name), 'add_executable(%s main.cpp %s.cpp %s)' % (name,name,host_path.name))
         cmake=cmake.replace('add_executable(%s main.cpp %s.cpp)' % (name,name),'add_executable(%s main.cpp %s.cpp%s)' % (name,name,''.join(' ../%s/%s.cpp' % (child,child) for _,_,child in invoke_specs)))
         for filename, content in ((name+'.hpp', header), (name+'.cpp', source), ('main.cpp', main), ('CMakeLists.txt', cmake)):
             (output / filename).write_text(content, encoding='ascii')
