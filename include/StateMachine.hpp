@@ -64,7 +64,7 @@ public:
     Status process();
     void addInvocation(int owner, const std::string& id, std::function<StateMachine()> factory, bool autoforward);
     Value finalData() const { return final_data_; }
-    bool hasPendingTimers() const noexcept { return !scheduled_.empty(); }
+    bool hasPendingTimers() const noexcept;
     std::chrono::milliseconds timeUntilNextTimer() const;
     void raise(const std::string& event);
     Value currentEventData() const;
@@ -74,6 +74,7 @@ public:
     void setMachineName(const std::string& name) { machine_name_=name; }
     const std::string& currentEventType() const noexcept { return current_event_type_; }
     void send(const std::string& event, std::chrono::milliseconds delay, const std::string& sendid = {});
+    void sendToParent(const std::string& event, std::chrono::milliseconds delay);
     void sendArray(const std::string& event, const std::vector<Value>& data);
     void cancel(const std::string& sendid);
     void setArray(const std::string& name, const std::vector<Value>& elements);
@@ -154,6 +155,8 @@ private:
     std::string final_;
     struct Invocation { int owner; std::string id; std::function<StateMachine()> factory; bool autoforward; std::unique_ptr<StateMachine> child; bool completed=false; };
     std::vector<Invocation> invocations_;
+    std::function<void(const std::string&)> parent_event_callback_;
+    std::vector<Scheduled> parent_scheduled_;
     Value final_data_;
     std::string current_event_;
     std::string current_event_type_;

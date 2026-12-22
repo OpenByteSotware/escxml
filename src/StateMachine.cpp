@@ -218,16 +218,31 @@ Status StateMachine::initialize() {
     completion_sent_.assign(states_.size(),false); pending_done_data_.clear(); current_event_data_=Value::undefinedValue();
     for(auto& inv:invocations_) { inv.child.reset(); inv.completed=false; }
     final_data_=Value::undefinedValue();
-    internal_.clear();external_.clear();external_payloads_.clear();current_event_payload_.clear();scheduled_.clear();next_send_id_=0;final_.clear();current_event_.clear();finished_=false;exhausted_=false;
+    internal_.clear();external_.clear();external_payloads_.clear();current_event_payload_.clear();scheduled_.clear();parent_scheduled_.clear();next_send_id_=0;final_.clear();current_event_.clear();finished_=false;exhausted_=false;
     for(int i:initial_) if(!enter(i)) return Status::invalid_definition;
     checkCompletion();stabilize();startInvocations();
     if(!internal_.empty() || !external_.empty()) return process();
     return exhausted_ ? Status::step_limit : Status::processed;
 }
+bool StateMachine::hasPendingTimers() const noexcept {
+    if(!scheduled_.empty() || !parent_scheduled_.empty()) return true;
+    for(const auto& inv:invocations_) if(inv.child && !inv.completed && inv.child->hasPendingTimers()) return true;
+    return false;
+}
+void StateMachine::sendToParent(const std::string& event,std::chrono::milliseconds delay) {
+    if(!parent_event_callback_) throw std::runtime_error("#_parent requires invoked child");
+    if(delay.count()<=0) parent_event_callback_(event);
+    else parent_scheduled_.push_back({event,std::chrono::steady_clock::now()+delay,{}});
+}
 std::chrono::milliseconds StateMachine::timeUntilNextTimer() const {
-    if(scheduled_.empty()) return std::chrono::milliseconds(0);
-    auto next=scheduled_.front().due;
+    auto next=std::chrono::steady_clock::time_point::max();
     for(const auto& timer:scheduled_) if(timer.due<next) next=timer.due;
+    for(const auto& timer:parent_scheduled_) if(timer.due<next) next=timer.due;
+    for(const auto& inv:invocations_) if(inv.child && !inv.completed && inv.child->hasPendingTimers()) {
+        const auto candidate=std::chrono::steady_clock::now()+inv.child->timeUntilNextTimer();
+        if(candidate<next) next=candidate;
+    }
+    if(next==std::chrono::steady_clock::time_point::max()) return std::chrono::milliseconds(0);
     const auto now=std::chrono::steady_clock::now();
     if(next<=now) return std::chrono::milliseconds(0);
     return std::chrono::duration_cast<std::chrono::milliseconds>(next-now)+std::chrono::milliseconds(1);
@@ -811,6 +826,14 @@ Status StateMachine::process() {
     std::size_t steps=0;
     while(!finished_) {
         const auto now=std::chrono::steady_clock::now();
+        for(auto it=parent_scheduled_.begin();it!=parent_scheduled_.end();) {
+            if(it->due<=now) { parent_event_callback_(it->event); it=parent_scheduled_.erase(it); }
+            else ++it;
+        }
+        for(auto& inv:invocations_) if(inv.child && !inv.completed && inv.child->hasPendingTimers()) {
+            if(inv.child->process()!=Status::processed) return Status::invalid_definition;
+        }
+        completeInvocations();
         for(auto it=scheduled_.begin();it!=scheduled_.end();) {
             if(it->due<=now) {external_.push_back(it->event);external_payloads_.emplace_back();it=scheduled_.erase(it);}
             else ++it;
@@ -865,6 +888,7 @@ void StateMachine::startInvocations() {
     if(finished_) return;
     for(auto& inv:invocations_) if(active_[inv.owner] && !inv.child && !inv.completed) {
         inv.child=std::make_unique<StateMachine>(inv.factory());
+        inv.child->parent_event_callback_=[this](const std::string& event) { internal_.push_back(event); };
         if(inv.child->initialize()!=Status::processed) { valid_=false; return; }
     }
     completeInvocations();

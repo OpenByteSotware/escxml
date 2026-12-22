@@ -1,5 +1,6 @@
 """Initial native C++17 backend. Deliberately rejects unsupported SCXML features."""
 import json
+import hashlib
 import ast
 import re
 from types import SimpleNamespace
@@ -269,7 +270,7 @@ def actions_cpp(actions):
             attrs=action.attributes
             event=attrs.get('event')
             delay=attrs.get('delay', '0ms')
-            if not event or any(k in attrs for k in ('eventexpr','delayexpr','targetexpr','typeexpr','namelist')) or attrs.get('target','') not in ('','#_internal','#_scxml_session') or attrs.get('type','') not in ('','http://www.w3.org/TR/scxml/#SCXMLEventProcessor','http://www.w3.org/TR/scxml'):
+            if not event or any(k in attrs for k in ('eventexpr','delayexpr','targetexpr','typeexpr','namelist')) or attrs.get('target','') not in ('','#_internal','#_scxml_session','#_parent') or attrs.get('type','') not in ('','http://www.w3.org/TR/scxml/#SCXMLEventProcessor','http://www.w3.org/TR/scxml'):
                 raise NotImplementedError('cpp send supports only literal local events')
             m=re.fullmatch(r'([0-9]+(?:\.[0-9]+)?)(ms|s)',delay)
             if delay=='0ms': millis=0
@@ -287,6 +288,9 @@ def actions_cpp(actions):
                 continue
             if attrs.get('idlocation') and (attrs.get('id') or not re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*',attrs['idlocation'])):
                 raise NotImplementedError('cpp send idlocation must name a simple variable without id')
+            if attrs.get('target')=='#_parent':
+                parts.append('m.sendToParent(%s, std::chrono::milliseconds(%d));' % (quoted(event),millis))
+                continue
             if attrs.get('target')=='#_internal':
                 if millis:
                     parts.append('m.raise("error.execution"); return;')
@@ -642,14 +646,21 @@ class CppBackend(Backend):
         if own_source in chain: raise ValueError('ESCX2594: cyclic local invoke graph')
         for owner in flat:
             for inv in owner.invokes:
-                if not inv.id or not inv.src or inv.inline_xml or inv.idlocation or inv.namelist or inv.params or inv.finalize:
+                if not inv.id or not inv.src or inv.idlocation or inv.namelist or inv.params or inv.finalize:
                     raise NotImplementedError('cpp invoke requires literal id and local src without inline content or parameters')
                 if '://' in inv.src or inv.src.startswith('#'):
                     raise NotImplementedError('cpp invoke supports local SCXML files only')
-                child_path=(Path(machine.source).parent/inv.src).resolve()
+                if inv.inline_xml:
+                    digest=hashlib.sha256((own_source+'|'+owner.id+'|'+inv.src+'|'+inv.inline_xml).encode('utf-8')).hexdigest()[:12]
+                    child_name='ix_'+digest
+                    child_path=(Path(output)/('_'+child_name+'.scxml')).resolve()
+                    child_path.parent.mkdir(parents=True,exist_ok=True)
+                    child_path.write_text(inv.inline_xml,encoding='utf-8')
+                else:
+                    child_path=(Path(machine.source).parent/inv.src).resolve()
                 if str(child_path) in chain+(own_source,): raise ValueError('ESCX2594: cyclic local invoke graph')
                 child=parse_file(child_path)
-                child_name=re.sub(r'[^A-Za-z_0-9]','_',child.name or child_path.stem)
+                child_name=child_name if inv.inline_xml else re.sub(r'[^A-Za-z_0-9]','_',child.name or child_path.stem)
                 if not re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*',child_name): raise ValueError('invalid child name')
                 self.emit(child,output,SimpleNamespace(name=child_name,invoke_stack=chain+(own_source,),explicit_final=None))
                 invoke_specs.append((owner,inv,child_name))
