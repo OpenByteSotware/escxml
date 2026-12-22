@@ -362,7 +362,10 @@ Value StateMachine::arrayAt(const std::string& name, std::size_t index) const {
 }
 void StateMachine::arraySet(const std::string& name, std::size_t index, const Value& value) {
     auto it=arrays_.find(name);
-    if(it==arrays_.end() || index>=it->second.size()) throw std::out_of_range("array assignment outside length");
+    if(it==arrays_.end()) throw std::out_of_range("array assignment to unknown array");
+    if(index>=16U) throw std::out_of_range("array capacity 16 exceeded");
+    // ECMAScript indexed writes extend length; skipped slots are Undefined.
+    if(index>=it->second.size()) it->second.resize(index+1U, Value::undefinedValue());
     it->second[index]=value;
 }
 std::size_t StateMachine::arrayLength(const std::string& name) const {
