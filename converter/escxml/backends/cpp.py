@@ -717,7 +717,7 @@ class CppBackend(Backend):
                 children = node.transitions[0].targets if node.transitions else []
             entry = actions_cpp(node.onentry)
             leaving = actions_cpp(node.onexit)
-            initial_actions = actions_cpp(node.initial_transition.transition.executable) if node.initial_transition else ''
+            initial_actions = actions_cpp(node.initial_transition.transition.executable) if node.initial_transition else (actions_cpp(node.transitions[0].executable) if node.kind == 'history' and node.transitions else '')
             kind = {'state': 'compound' if node.states else 'atomic', 'final': 'final_state',
                     'parallel': 'parallel', 'history': 'deep_history' if node.history_type == 'deep' else 'shallow_history'}[node.kind]
             done = node.done_data_expression

@@ -79,6 +79,7 @@ bool StateMachine::enter(int index,bool descend) {
             }
             return true;
         }
+        if(s.initial_action) s.initial_action(*this);
         for(int child:s.initial) if(!enter(child)) return false;
         return true;
     }
@@ -130,7 +131,7 @@ bool StateMachine::transition(const std::string& event) {
         }
         int depth=0;
         for(int i=t.source;i>=0;i=states_[i].parent) ++depth;
-        int domain=t.target<0 ? -2 : (t.internal && states_[t.source].kind==Kind::compound && t.target!=t.source && descendant(t.target,t.source) ? t.source : commonAncestor(states_[t.source].parent,t.target));
+        int domain=t.target<0 ? -2 : (t.internal && states_[t.source].kind==Kind::compound && t.target!=t.source && descendant(t.target,t.source) ? t.source : commonAncestor(states_[t.source].parent,states_[t.target].parent));
         Candidate c{&t,depth,domain,{}};
         if(t.target>=0) {
             for(std::size_t i=0;i<states_.size();++i) {
@@ -163,7 +164,12 @@ bool StateMachine::transition(const std::string& event) {
         if(depthOf(a)!=depthOf(b)) return depthOf(a)>depthOf(b);
         return a>b;
     });
-    for(int i:exits) if(active_[i]) exit(i);
+    for(int i:exits) {
+        bool parentExiting=false;
+        for(int a=states_[i].parent;a>=0;a=states_[a].parent)
+            if(std::find(exits.begin(),exits.end(),a)!=exits.end()) {parentExiting=true;break;}
+        if(!parentExiting && active_[i]) exit(i);
+    }
     // Transition content is in document order, not priority order.
     std::sort(chosen.begin(),chosen.end(),[this](const Candidate& a,const Candidate& b){
         return a.t-&transitions_[0] < b.t-&transitions_[0];
@@ -176,6 +182,17 @@ bool StateMachine::transition(const std::string& event) {
         for(int i=c.t->target;i>=0 && i!=c.domain;i=states_[i].parent) path.push_back(i);
         for(auto it=path.rbegin();it!=path.rend();++it)
             if(!enter(*it,it+1==path.rend())) {valid_=false;return false;}
+    }
+    // A transition targeting one region of a newly entered parallel must
+    // also enter the other regions' initial configurations.
+    for(std::size_t p=0;p<states_.size();++p) {
+        if(!active_[p] || states_[p].kind!=Kind::parallel) continue;
+        for(std::size_t child=0;child<states_.size();++child) {
+            if(states_[child].parent!=static_cast<int>(p) ||
+               states_[child].kind==Kind::shallow_history ||
+               states_[child].kind==Kind::deep_history || active_[child]) continue;
+            if(!enter(static_cast<int>(child))) {valid_=false;return false;}
+        }
     }
     checkCompletion();
     return true;
