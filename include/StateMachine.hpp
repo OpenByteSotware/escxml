@@ -52,6 +52,12 @@ struct Transition {
     bool internal = false;
     std::function<bool(const StateMachine&)> guard;
 };
+struct EventMetadata {
+    std::string sendid;
+    std::string origin;
+    std::string origintype;
+    std::string invokeid;
+};
 class StateMachine {
 public:
     using ExternalFunction = std::function<Value(const std::string&, const std::vector<Value>&)>;
@@ -75,6 +81,9 @@ public:
     const std::string& currentEventType() const noexcept { return current_event_type_; }
     void send(const std::string& event, std::chrono::milliseconds delay, const std::string& sendid = {});
     void sendToParent(const std::string& event, std::chrono::milliseconds delay);
+    void sendValueToParent(const std::string& event, const Value& payload);
+    Value serializeCurrentEvent(const std::string& fields, const std::string& separator) const;
+    Status dispatchWithMetadata(const std::string& event, const Value& payload, const EventMetadata& meta);
     void sendArray(const std::string& event, const std::vector<Value>& data);
     void cancel(const std::string& sendid);
     void setArray(const std::string& name, const std::vector<Value>& elements);
@@ -146,6 +155,8 @@ private:
     std::deque<std::string> internal_;
     std::deque<std::string> external_;
     std::deque<std::vector<Value>> external_payloads_;
+    std::deque<EventMetadata> external_metadata_;
+    EventMetadata current_event_metadata_;
     std::vector<Value> current_event_payload_;
     struct Scheduled { std::string event; std::chrono::steady_clock::time_point due; std::string sendid; };
     std::vector<Scheduled> scheduled_;
@@ -155,7 +166,7 @@ private:
     std::string final_;
     struct Invocation { int owner; std::string id; std::function<StateMachine()> factory; bool autoforward; std::unique_ptr<StateMachine> child; bool completed=false; };
     std::vector<Invocation> invocations_;
-    std::function<void(const std::string&)> parent_event_callback_;
+    std::function<void(const std::string&, const Value&, const EventMetadata&)> parent_event_callback_;
     std::vector<Scheduled> parent_scheduled_;
     Value final_data_;
     std::string current_event_;

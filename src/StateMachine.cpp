@@ -1,6 +1,7 @@
 #include "StateMachine.hpp"
 #include <cmath>
 #include <stdexcept>
+#include <sstream>
 #include <algorithm>
 #include <codecvt>
 #include <locale>
@@ -218,7 +219,7 @@ Status StateMachine::initialize() {
     completion_sent_.assign(states_.size(),false); pending_done_data_.clear(); current_event_data_=Value::undefinedValue();
     for(auto& inv:invocations_) { inv.child.reset(); inv.completed=false; }
     final_data_=Value::undefinedValue();
-    internal_.clear();external_.clear();external_payloads_.clear();current_event_payload_.clear();scheduled_.clear();parent_scheduled_.clear();next_send_id_=0;final_.clear();current_event_.clear();finished_=false;exhausted_=false;
+    internal_.clear();external_.clear();external_payloads_.clear();external_metadata_.clear();current_event_payload_.clear();scheduled_.clear();parent_scheduled_.clear();next_send_id_=0;final_.clear();current_event_.clear();finished_=false;exhausted_=false;
     for(int i:initial_) if(!enter(i)) return Status::invalid_definition;
     checkCompletion();stabilize();startInvocations();
     if(!internal_.empty() || !external_.empty()) return process();
@@ -229,9 +230,48 @@ bool StateMachine::hasPendingTimers() const noexcept {
     for(const auto& inv:invocations_) if(inv.child && !inv.completed && inv.child->hasPendingTimers()) return true;
     return false;
 }
+
+void StateMachine::sendValueToParent(const std::string& event,const Value& payload) {
+    if(!parent_event_callback_) throw std::runtime_error("#_parent requires invoked child");
+    parent_event_callback_(event,payload,{});
+}
+Status StateMachine::dispatchWithMetadata(const std::string& event,const Value& payload,const EventMetadata& meta) {
+    if(!valid_) return Status::invalid_definition;
+    external_.push_back(event);external_payloads_.push_back({payload});external_metadata_.push_back(meta);
+    return process();
+}
+static std::string ecmaEventString(const Value& value) {
+    switch(value.type) {
+    case Value::Type::undefined: return "undefined";
+    case Value::Type::null_value: return "null";
+    case Value::Type::boolean: return value.boolean?"true":"false";
+    case Value::Type::string: return value.text;
+    case Value::Type::number: {std::ostringstream out;out.precision(15);out<<value.number;return out.str();}
+    }
+    return "undefined";
+}
+Value StateMachine::serializeCurrentEvent(const std::string& fields,const std::string& separator) const {
+    std::string result;
+    std::istringstream input(fields);
+    std::string field;
+    while(std::getline(input,field,',')) {
+        if(!result.empty()) result+=separator;
+        result+=field+"=";
+        if(field=="name") result+=current_event_.empty()?"undefined":current_event_;
+        else if(field=="type") result+=current_event_type_.empty()?"undefined":current_event_type_;
+        else if(field=="sendid") result+=current_event_metadata_.sendid.empty()?"undefined":current_event_metadata_.sendid;
+        else if(field=="origin") result+=current_event_metadata_.origin.empty()?"undefined":current_event_metadata_.origin;
+        else if(field=="origintype") result+=current_event_metadata_.origintype.empty()?"undefined":current_event_metadata_.origintype;
+        else if(field=="invokeid") result+=current_event_metadata_.invokeid.empty()?"undefined":current_event_metadata_.invokeid;
+        else if(field=="data") result+=ecmaEventString(current_event_data_);
+        else throw std::runtime_error("unsupported event field");
+    }
+    return Value::stringValue(result);
+}
+
 void StateMachine::sendToParent(const std::string& event,std::chrono::milliseconds delay) {
     if(!parent_event_callback_) throw std::runtime_error("#_parent requires invoked child");
-    if(delay.count()<=0) parent_event_callback_(event);
+    if(delay.count()<=0) parent_event_callback_(event,Value::undefinedValue(),{});
     else parent_scheduled_.push_back({event,std::chrono::steady_clock::now()+delay,{}});
 }
 std::chrono::milliseconds StateMachine::timeUntilNextTimer() const {
@@ -249,17 +289,17 @@ std::chrono::milliseconds StateMachine::timeUntilNextTimer() const {
 }
 void StateMachine::raise(const std::string& event) {internal_.push_back(event);}
 void StateMachine::send(const std::string& event, std::chrono::milliseconds delay, const std::string& sendid) {
-    if(delay.count()<=0) { external_.push_back(event); external_payloads_.emplace_back(); }
+    if(delay.count()<=0) { external_.push_back(event); external_payloads_.emplace_back(); external_metadata_.emplace_back(); }
     else scheduled_.push_back({event,std::chrono::steady_clock::now()+delay,sendid});
 }
 void StateMachine::sendArray(const std::string& event, const std::vector<Value>& data) {
-    external_.push_back(event); external_payloads_.push_back(data);
+    external_.push_back(event); external_payloads_.push_back(data); external_metadata_.emplace_back();
 }
 Value Value::stringValue(const std::string& x) {
     Value v; v.type=Type::string; v.text=x;
     std::wstring_convert<std::codecvt_utf8_utf16<char16_t>,char16_t> convert;
     v.utf16=convert.from_bytes(x);
-    if(v.utf16.size()>64) throw std::out_of_range("UTF-16 string capacity exceeded");
+    if(v.utf16.size()>512) throw std::out_of_range("UTF-16 string capacity exceeded");
     return v;
 }
 Value Value::codeUnitValue(char16_t unit) {
@@ -820,14 +860,14 @@ void StateMachine::cancel(const std::string& sendid) {
 }
 Status StateMachine::dispatch(const std::string& event) {
     if(!valid_) return Status::invalid_definition;
-    external_.push_back(event);external_payloads_.emplace_back();return process();
+    external_.push_back(event);external_payloads_.emplace_back();external_metadata_.emplace_back();return process();
 }
 Status StateMachine::process() {
     std::size_t steps=0;
     while(!finished_) {
         const auto now=std::chrono::steady_clock::now();
         for(auto it=parent_scheduled_.begin();it!=parent_scheduled_.end();) {
-            if(it->due<=now) { parent_event_callback_(it->event); it=parent_scheduled_.erase(it); }
+            if(it->due<=now) { parent_event_callback_(it->event,Value::undefinedValue(),{}); it=parent_scheduled_.erase(it); }
             else ++it;
         }
         for(auto& inv:invocations_) if(inv.child && !inv.completed && inv.child->hasPendingTimers()) {
@@ -835,23 +875,24 @@ Status StateMachine::process() {
         }
         completeInvocations();
         for(auto it=scheduled_.begin();it!=scheduled_.end();) {
-            if(it->due<=now) {external_.push_back(it->event);external_payloads_.emplace_back();it=scheduled_.erase(it);}
+            if(it->due<=now) {external_.push_back(it->event);external_payloads_.emplace_back();external_metadata_.emplace_back();it=scheduled_.erase(it);}
             else ++it;
         }
         if(internal_.empty() && external_.empty()) break;
         if(++steps>1024) return Status::step_limit;
         std::string event;
         current_event_payload_.clear();
-        if(!internal_.empty()) {current_event_type_="internal";event=std::move(internal_.front());internal_.pop_front();}
-        else {current_event_type_="external";event=std::move(external_.front());external_.pop_front();current_event_payload_=std::move(external_payloads_.front());external_payloads_.pop_front();}
+        if(!internal_.empty()) {current_event_metadata_={};current_event_type_="internal";event=std::move(internal_.front());internal_.pop_front();}
+        else {current_event_type_="external";event=std::move(external_.front());external_.pop_front();current_event_payload_=std::move(external_payloads_.front());external_payloads_.pop_front();current_event_metadata_=std::move(external_metadata_.front());external_metadata_.pop_front();}
         if(event=="error.execution" || event=="error.communication") current_event_type_="platform";
         current_event_=event;
         auto payload=pending_done_data_.find(event);
         current_event_data_=payload==pending_done_data_.end()?Value::undefinedValue():payload->second;
+        if(payload==pending_done_data_.end() && current_event_payload_.size()==1) current_event_data_=current_event_payload_[0];
         if(payload!=pending_done_data_.end()) pending_done_data_.erase(payload);
         if(current_event_type_=="external") {
             for(auto& inv:invocations_) if(inv.child && !inv.completed && inv.autoforward && active_[inv.owner]) {
-                if(inv.child->dispatch(event)!=Status::processed) return Status::invalid_definition;
+                if(inv.child->dispatchWithMetadata(event,current_event_data_,current_event_metadata_)!=Status::processed) return Status::invalid_definition;
             }
             completeInvocations();
         }
@@ -877,6 +918,7 @@ void StateMachine::addInvocation(int owner,const std::string& id,std::function<S
     invocations_.push_back({owner,id,std::move(factory),autoforward,nullptr,false});
 }
 void StateMachine::completeInvocations() {
+    if(!external_.empty()) return;
     for(auto& inv:invocations_) if(inv.child && !inv.completed && inv.child->isFinished()) {
         inv.completed=true;
         const std::string event="done.invoke."+inv.id;
@@ -888,7 +930,13 @@ void StateMachine::startInvocations() {
     if(finished_) return;
     for(auto& inv:invocations_) if(active_[inv.owner] && !inv.child && !inv.completed) {
         inv.child=std::make_unique<StateMachine>(inv.factory());
-        inv.child->parent_event_callback_=[this](const std::string& event) { internal_.push_back(event); };
+        inv.child->parent_event_callback_=[this,&inv](const std::string& event,const Value& data,const EventMetadata& supplied) {
+            EventMetadata meta=supplied;
+            if(meta.origin.empty()) meta.origin=inv.child->sessionId();
+            if(meta.origintype.empty()) meta.origintype="http://www.w3.org/TR/scxml/#SCXMLEventProcessor";
+            if(meta.invokeid.empty()) meta.invokeid=inv.id;
+            external_.push_back(event); external_payloads_.push_back({data}); external_metadata_.push_back(std::move(meta));
+        };
         if(inv.child->initialize()!=Status::processed) { valid_=false; return; }
     }
     completeInvocations();

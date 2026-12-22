@@ -4,6 +4,7 @@ import hashlib
 import ast
 import re
 from types import SimpleNamespace
+from ..function_lowering import parse_event_serializer
 from ..parser import parse_file
 from pathlib import Path
 from .base import Backend
@@ -116,8 +117,17 @@ def array_transform(expr, destination):
     if not 2<=len(arguments)<=3 or any(not re.fullmatch(r'-?\d+',x) for x in arguments): raise NotImplementedError('cpp copyWithin integer bounds')
     return 'm.arrayCopyWithin(%s, %s);' % (quoted(source),', '.join(arguments))
 
+_function_data = {}
+def serializer_expression(expr):
+    match = re.fullmatch(r'\s*([A-Za-z_][A-Za-z_0-9]*)\s*\(\s*_event\s*\)\s*',expr or '')
+    if not match or match.group(1) not in _function_data: return None
+    spec=_function_data[match.group(1)]
+    return 'm.serializeCurrentEvent(%s, %s)' % (quoted(','.join(spec.fields)),quoted(spec.separator))
+
 def expression_tree_cpp(expression):
     """Compile the existing validated expression AST; never execute Python expressions."""
+    serializer=serializer_expression(expression)
+    if serializer: return serializer
     expression=re.sub(r'\btypeof\s+(_sessionid|_name)\b', r"'string'", expression)
     from escxml.expressions import parse_expression
     node=parse_expression(expression).tree
@@ -282,9 +292,12 @@ def actions_cpp(actions):
                 if len(action.children)!=1 or action.children[0].kind!='content':
                     raise NotImplementedError('cpp send content requires one array expression')
                 content=action.children[0].attributes.get('expr','').strip()
-                if not content.startswith('[') or millis or attrs.get('target')=='#_internal':
-                    raise NotImplementedError('cpp send array content requires immediate external event')
-                parts.append('m.sendArray(%s, %s);' % (quoted(event),array_literal(content)))
+                if content.startswith('[') and millis==0 and attrs.get('target')!='#_internal':
+                    parts.append('m.sendArray(%s, %s);' % (quoted(event),array_literal(content)))
+                elif attrs.get('target')=='#_parent' and millis==0 and serializer_expression(content):
+                    parts.append('m.sendValueToParent(%s, %s);' % (quoted(event),serializer_expression(content)))
+                else:
+                    raise NotImplementedError('cpp send content: '+content)
                 continue
             if attrs.get('idlocation') and (attrs.get('id') or not re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*',attrs['idlocation'])):
                 raise NotImplementedError('cpp send idlocation must name a simple variable without id')
@@ -614,7 +627,11 @@ class CppBackend(Backend):
     name = 'cpp'
 
     def emit(self, machine, output, options):
-        global _array_names
+        global _array_names, _function_data
+        _function_data={}
+        for item in machine.data:
+            if item.expression and item.expression.strip().startswith("function("):
+                _function_data[item.id]=parse_event_serializer(item.id,item.expression)
         _array_names = {item.id for item in machine.data if item.expression and item.expression.strip().startswith("[")}
         analysis = analyze(machine)
         states = analysis.states
@@ -633,7 +650,7 @@ class CppBackend(Backend):
             if not re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*',item.id):
                 raise NotImplementedError('cpp supports only top-level simple string variables')
             if item.expression is not None and not item.owner_state:
-                array_literal(item.expression) if item.expression.strip().startswith("[") else tagged_literal(item.expression)
+                array_literal(item.expression) if item.expression.strip().startswith("[") else (None if item.id in _function_data else tagged_literal(item.expression))
         for node in flat:
             if node.initial_transition is not None:
                 t=node.initial_transition.transition
@@ -678,7 +695,7 @@ class CppBackend(Backend):
         def data_expression(expr):
             if not expr: return 'escxml::Value::undefinedValue()'
             if expr.strip().startswith('['): raise NotImplementedError('cpp state-local arrays not yet supported')
-            return expression_tree_cpp(expr)
+            return 'escxml::Value::undefinedValue()' if expr.strip().startswith('function(') else expression_tree_cpp(expr)
         local_data = {}
         for item in machine.data:
             if item.owner_state: local_data.setdefault(item.owner_state, []).append(item)
@@ -714,7 +731,7 @@ class CppBackend(Backend):
         child_headers=''.join('#include "../%s/%s.hpp"\n' % (child,child) for _,_,child in invoke_specs)
         invoke_register=''.join('    m.addInvocation(%d, %s, []() { return generated::make_%s(); }, %s);\n' % (index[owner.id],quoted(inv.id),child,'true' if inv.autoforward else 'false') for owner,inv,child in invoke_specs)
         source = '#include "%s.hpp"\n#include <stdexcept>\nnamespace generated {\nescxml::StateMachine make_%s() {\n    escxml::StateMachine m(\n      {\n%s\n      },\n      {\n%s\n      },\n      {%s});\n    m.setMachineName(%s);\n%s    return m;\n}\n}\n' % (
-            name, name, ',\n'.join(state_lines), ',\n'.join(transitions), ', '.join(str(index[x]) for x in initial), quoted(machine.name or name), ''.join(('    m.setArray(%s, %s);\n' % (quoted(item.id),array_literal(item.expression)) if item.expression and item.expression.strip().startswith('[') else '    m.setValue(%s, %s);\n' % (quoted(item.id),tagged_literal(item.expression) if item.expression else 'escxml::Value::undefinedValue()')) for item in machine.data if not item.owner_state))
+            name, name, ',\n'.join(state_lines), ',\n'.join(transitions), ', '.join(str(index[x]) for x in initial), quoted(machine.name or name), ''.join(('    m.setArray(%s, %s);\n' % (quoted(item.id),array_literal(item.expression)) if item.expression and item.expression.strip().startswith('[') else '    m.setValue(%s, %s);\n' % (quoted(item.id),tagged_literal(item.expression) if item.expression else 'escxml::Value::undefinedValue()')) for item in machine.data if not item.owner_state and item.id not in _function_data))
         if binding == 'early':
             early_init = ''.join('    m.initializeData(%s, %s);\n' % (quoted(item.id), data_expression(item.expression)) for item in machine.data if item.owner_state)
             source = source.replace('    return m;\n', early_init + '    return m;\n')
