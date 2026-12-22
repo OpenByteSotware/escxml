@@ -68,11 +68,13 @@ public:
     std::chrono::milliseconds timeUntilNextTimer() const;
     void raise(const std::string& event);
     Value currentEventData() const;
+    Value currentEventDataAt(std::size_t index) const;
     const std::string& sessionId() const noexcept { return session_id_; }
     const std::string& machineName() const noexcept { return machine_name_; }
     void setMachineName(const std::string& name) { machine_name_=name; }
     const std::string& currentEventType() const noexcept { return current_event_type_; }
     void send(const std::string& event, std::chrono::milliseconds delay, const std::string& sendid = {});
+    void sendArray(const std::string& event, const std::vector<Value>& data);
     void cancel(const std::string& sendid);
     void setArray(const std::string& name, const std::vector<Value>& elements);
     Value arrayAt(const std::string& name, std::size_t index) const;
@@ -142,6 +144,8 @@ private:
     std::vector<std::vector<int>> history_;
     std::deque<std::string> internal_;
     std::deque<std::string> external_;
+    std::deque<std::vector<Value>> external_payloads_;
+    std::vector<Value> current_event_payload_;
     struct Scheduled { std::string event; std::chrono::steady_clock::time_point due; std::string sendid; };
     std::vector<Scheduled> scheduled_;
     std::map<std::string, Value> values_;

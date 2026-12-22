@@ -139,6 +139,9 @@ def expression_tree_cpp(expression):
             if owner=='Date' and method=='now':
                 if n.args or n.keywords: raise NotImplementedError('cpp Date.now arity')
                 return 'm.ecmaMath("Date.now", {})'
+        if isinstance(n,ast.Subscript) and isinstance(n.value,ast.Attribute) and isinstance(n.value.value,ast.Name) and n.value.value.id=='_event' and n.value.attr=='data':
+            if not isinstance(n.slice,ast.Constant) or type(n.slice.value) is not int or n.slice.value<0: raise NotImplementedError('cpp event data index')
+            return 'm.currentEventDataAt(%d)' % n.slice.value
         if isinstance(n,ast.Attribute) and isinstance(n.value,ast.Name) and n.value.id=='_event' and n.attr=='data': return 'm.currentEventData()'
         if isinstance(n,ast.Name) and n.id in ('_sessionid','_name'):
             return 'escxml::Value::stringValue(m.%s())' % ('sessionId' if n.id=='_sessionid' else 'machineName')
@@ -274,6 +277,14 @@ def actions_cpp(actions):
                 parts.append('m.raise("error.execution"); return;')
                 continue
             else: millis=round(float(m.group(1))*(1000 if m.group(2)=='s' else 1))
+            if action.children:
+                if len(action.children)!=1 or action.children[0].kind!='content':
+                    raise NotImplementedError('cpp send content requires one array expression')
+                content=action.children[0].attributes.get('expr','').strip()
+                if not content.startswith('[') or millis or attrs.get('target')=='#_internal':
+                    raise NotImplementedError('cpp send array content requires immediate external event')
+                parts.append('m.sendArray(%s, %s);' % (quoted(event),array_literal(content)))
+                continue
             if attrs.get('idlocation') and (attrs.get('id') or not re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*',attrs['idlocation'])):
                 raise NotImplementedError('cpp send idlocation must name a simple variable without id')
             if attrs.get('target')=='#_internal':

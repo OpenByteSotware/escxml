@@ -218,7 +218,7 @@ Status StateMachine::initialize() {
     completion_sent_.assign(states_.size(),false); pending_done_data_.clear(); current_event_data_=Value::undefinedValue();
     for(auto& inv:invocations_) { inv.child.reset(); inv.completed=false; }
     final_data_=Value::undefinedValue();
-    internal_.clear();external_.clear();scheduled_.clear();next_send_id_=0;final_.clear();current_event_.clear();finished_=false;exhausted_=false;
+    internal_.clear();external_.clear();external_payloads_.clear();current_event_payload_.clear();scheduled_.clear();next_send_id_=0;final_.clear();current_event_.clear();finished_=false;exhausted_=false;
     for(int i:initial_) if(!enter(i)) return Status::invalid_definition;
     checkCompletion();stabilize();startInvocations();
     if(!internal_.empty() || !external_.empty()) return process();
@@ -234,8 +234,11 @@ std::chrono::milliseconds StateMachine::timeUntilNextTimer() const {
 }
 void StateMachine::raise(const std::string& event) {internal_.push_back(event);}
 void StateMachine::send(const std::string& event, std::chrono::milliseconds delay, const std::string& sendid) {
-    if(delay.count()<=0) external_.push_back(event);
+    if(delay.count()<=0) { external_.push_back(event); external_payloads_.emplace_back(); }
     else scheduled_.push_back({event,std::chrono::steady_clock::now()+delay,sendid});
+}
+void StateMachine::sendArray(const std::string& event, const std::vector<Value>& data) {
+    external_.push_back(event); external_payloads_.push_back(data);
 }
 Value Value::stringValue(const std::string& x) {
     Value v; v.type=Type::string; v.text=x;
@@ -802,21 +805,22 @@ void StateMachine::cancel(const std::string& sendid) {
 }
 Status StateMachine::dispatch(const std::string& event) {
     if(!valid_) return Status::invalid_definition;
-    external_.push_back(event);return process();
+    external_.push_back(event);external_payloads_.emplace_back();return process();
 }
 Status StateMachine::process() {
     std::size_t steps=0;
     while(!finished_) {
         const auto now=std::chrono::steady_clock::now();
         for(auto it=scheduled_.begin();it!=scheduled_.end();) {
-            if(it->due<=now) {external_.push_back(it->event);it=scheduled_.erase(it);}
+            if(it->due<=now) {external_.push_back(it->event);external_payloads_.emplace_back();it=scheduled_.erase(it);}
             else ++it;
         }
         if(internal_.empty() && external_.empty()) break;
         if(++steps>1024) return Status::step_limit;
         std::string event;
+        current_event_payload_.clear();
         if(!internal_.empty()) {current_event_type_="internal";event=std::move(internal_.front());internal_.pop_front();}
-        else {current_event_type_="external";event=std::move(external_.front());external_.pop_front();}
+        else {current_event_type_="external";event=std::move(external_.front());external_.pop_front();current_event_payload_=std::move(external_payloads_.front());external_payloads_.pop_front();}
         if(event=="error.execution" || event=="error.communication") current_event_type_="platform";
         current_event_=event;
         auto payload=pending_done_data_.find(event);
@@ -835,6 +839,9 @@ Status StateMachine::process() {
     return valid_ ? Status::processed : Status::invalid_definition;
 }
 Value StateMachine::currentEventData() const { return current_event_data_; }
+Value StateMachine::currentEventDataAt(std::size_t index) const {
+    return index<current_event_payload_.size()?current_event_payload_[index]:Value::undefinedValue();
+}
 bool StateMachine::isActive(const std::string& id) const {
     for(std::size_t i=0;i<states_.size();++i) if(states_[i].id==id) return active_[i];
     return false;

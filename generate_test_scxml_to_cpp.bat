@@ -447,6 +447,37 @@ python converter\escxmlc.py converter\tests\fixtures\stage22_splice_insert_pass_
 python converter\escxmlc.py converter\tests\fixtures\stage23_splice_insert_pass_fail.scxml --backend cpp --output generated --name array_splice_insert_2_pass --explicit-final pass
 
 
+python converter\escxmlc.py conformance\w3c\mandatory\ManualAsAuto\test415a.scxml --backend cpp --output generated --name w3c_mand_test415a --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\mandatory\ManualAsAuto\test314a.scxml --backend cpp --output generated --name w3c_mand_test314a --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\mandatory\ManualAsAuto\test313a.scxml --backend cpp --output generated --name w3c_mand_test313a --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\mandatory\ManualAsAuto\test307a.scxml --backend cpp --output generated --name w3c_mand_test307a --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\mandatory\ManualAsAuto\test230a.scxml --backend cpp --output generated --name w3c_mand_test230a --explicit-final pass
+
+python converter\escxmlc.py converter\tests\fixtures\tagged_condition_pass_fail.scxml --backend cpp --output generated --name tagged_condition_pass --explicit-final pass
+
+python converter\escxmlc.py converter\tests\fixtures\event_payload_tagged.scxml --backend cpp --output generated --name event_payload_tagged_pass --explicit-final pass
+
+python converter\escxmlc.py converter\tests\fixtures\coercion_pass_fail.scxml --backend cpp --output generated --name paylaod_coercion_pass --explicit-final pass
+
+python converter\escxmlc.py converter\tests\fixtures\explicit_final_cpp17_timer.scxml --backend cpp --output generated --name explicit_final_timer_test_pass --explicit-final pass
+
+python converter\escxmlc.py converter\tests\fixtures\test230a-child-timer-pass-fail.scxml --backend cpp --output generated --name test_child_timer_pass --explicit-final pass
+
+python converter\escxmlc.py converter\tests\fixtures\tagged_event_assignment_pass_fail.scxml --backend cpp --output generated --name tagged_event_assignment_pass --explicit-final pass
+
+python converter\escxmlc.py converter\tests\fixtures\invoke_external_autoforward_pass_fail.scxml --backend cpp --output generated --name invoke_external_autoforward_pass --explicit-final pass
+
+python converter\escxmlc.py converter\tests\fixtures\worker_harness_pass_fail.scxml --backend cpp --output generated --name worker_harness_pass --explicit-final pass
+
+python converter\escxmlc.py converter\tests\fixtures\log_pass_fail.scxml --backend cpp --output generated --name log_tag_pass --explicit-final pass
+
+
+
+
 exit /b 0
 
 REM STOP HERE******************************
@@ -468,35 +499,6 @@ REM python converter\escxmlc.py converter/tests/fixtures/benchmark_256_states.sc
 
 
 
-
-
-python converter\escxmlc.py conformance\w3c\mandatory\ManualAsAuto\test415a.scxml --backend c --output generated --name w3c_mand_test415a --explicit-final pass
-
-python converter\escxmlc.py conformance\w3c\mandatory\ManualAsAuto\test314a.scxml --backend c --output generated --name w3c_mand_test314a --explicit-final pass
-
-python converter\escxmlc.py conformance\w3c\mandatory\ManualAsAuto\test313a.scxml --backend c --output generated --name w3c_mand_test313a --explicit-final pass
-
-python converter\escxmlc.py conformance\w3c\mandatory\ManualAsAuto\test307a.scxml --backend c --output generated --name w3c_mand_test307a --explicit-final pass
-
-python converter\escxmlc.py conformance\w3c\mandatory\ManualAsAuto\test230a.scxml --backend c --output generated --name w3c_mand_test230a --explicit-final pass
-
-python converter\escxmlc.py converter\tests\fixtures\tagged_condition_pass_fail.scxml --backend c --output generated --name tagged_condition_pass --explicit-final pass
-
-python converter\escxmlc.py converter\tests\fixtures\event_payload_tagged.scxml --backend c --output generated --name event_payload_tagged_pass --explicit-final pass
-
-python converter\escxmlc.py converter\tests\fixtures\coercion_pass_fail.scxml --backend c --output generated --name paylaod_coercion_pass --explicit-final pass
-
-python converter\escxmlc.py converter\tests\fixtures\explicit_final_cpp17_timer.scxml --backend c --output generated --name explicit_final_timer_test_pass --explicit-final pass
-
-python converter\escxmlc.py converter\tests\fixtures\test230a-child-timer-pass-fail.scxml --backend c --output generated --name test_child_timer_pass --explicit-final pass
-
-python converter\escxmlc.py converter\tests\fixtures\tagged_event_assignment_pass_fail.scxml --backend c --output generated --name tagged_event_assignment_pass --explicit-final pass
-
-python converter\escxmlc.py converter\tests\fixtures\invoke_external_autoforward_pass_fail.scxml --backend c --output generated --name invoke_external_autoforward_pass --explicit-final pass
-
-python converter\escxmlc.py converter\tests\fixtures\worker_harness_pass_fail.scxml --backend c --output generated --name worker_harness_pass --explicit-final pass
-
-python converter\escxmlc.py converter\tests\fixtures\log_pass_fail.scxml --backend c --output generated --name log_tag_pass --explicit-final pass
 
 
 python converter\escxmlc.py converter\tests\numeric_coercion_pass_fail.scxml --backend c --output generated --name numeric_coercion_fix_pass --explicit-final pass
