@@ -288,7 +288,7 @@ def actions_cpp(actions):
             if 'delayexpr' in attrs:
                 try: delay=literal_string_expression(attrs['delayexpr'])
                 except NotImplementedError: raise NotImplementedError('cpp send delayexpr: '+attrs['delayexpr'])
-            if event and re.fullmatch(r'#_scxml_[A-Za-z_0-9]+', attrs.get('target','')):
+            if event and attrs.get('target','') != '#_scxml_session' and re.fullmatch(r'#_scxml_[A-Za-z_0-9]+', attrs.get('target','')):
                 parts.append('m.raise("error.communication");')
                 continue
             if event and re.fullmatch(IDENT, attrs.get('targetexpr','')) and not any(k in attrs for k in ('eventexpr','typeexpr','namelist','target')):

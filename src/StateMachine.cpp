@@ -915,7 +915,8 @@ Status StateMachine::process() {
             for(auto& inv:invocations_) if(inv.child && !inv.completed && inv.autoforward && active_[inv.owner]) {
                 if(inv.child->dispatchWithMetadata(event,current_event_data_,current_event_metadata_)!=Status::processed) return Status::invalid_definition;
             }
-            completeInvocations();
+            // The parent must handle this external event before the child's
+            // completion notification becomes selectable from the internal FIFO.
         }
         transition(event);stabilize();startInvocations();
         if(exhausted_) return Status::step_limit;
