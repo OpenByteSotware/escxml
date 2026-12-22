@@ -75,7 +75,8 @@ bool StateMachine::enter(int index,bool descend) {
             for(int child: history_[index]) {
                 std::vector<int> path;
                 for(int i=child;i>=0 && i!=s.parent;i=states_[i].parent) path.push_back(i);
-                for(auto it=path.rbegin();it!=path.rend();++it) if(!enter(*it,false)) return false;
+                for(auto it=path.rbegin();it!=path.rend();++it)
+                    if(!enter(*it, s.kind==Kind::shallow_history && it+1==path.rend())) return false;
             }
             return true;
         }
