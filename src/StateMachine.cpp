@@ -65,7 +65,17 @@ void StateMachine::exit(int index) {
     if (!active_[index]) return;
     if(states_[index].onexit) states_[index].onexit(*this);
     active_[index]=false;
-    for(auto& inv:invocations_) if(inv.owner==index) { inv.child.reset(); inv.completed=false; }
+    for(auto& inv:invocations_) if(inv.owner==index) {
+        // Preserve completion of a child that already finished and sent events
+        // to its parent. Its notification must follow those external events.
+        if(inv.child && !inv.completed && inv.child->isFinished()) {
+            inv.completed=true;
+            const std::string event="done.invoke."+inv.id;
+            pending_done_data_[event]=inv.child->finalData();
+            internal_.push_back(event);
+        }
+        inv.child.reset();
+    }
 }
 bool StateMachine::enter(int index,bool descend) {
     if(index<0 || index>=static_cast<int>(states_.size())) return false;
