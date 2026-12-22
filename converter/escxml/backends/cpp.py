@@ -249,7 +249,9 @@ def actions_cpp(actions):
             if attrs.get('idlocation') and (attrs.get('id') or not re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*',attrs['idlocation'])):
                 raise NotImplementedError('cpp send idlocation must name a simple variable without id')
             if attrs.get('target')=='#_internal':
-                if millis: raise NotImplementedError('delayed internal send')
+                if millis:
+                    parts.append('m.raise("error.execution"); return;')
+                    continue
                 parts.append('m.raise(%s);' % quoted(event))
             else:
                 if attrs.get('idlocation'):
