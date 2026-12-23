@@ -322,7 +322,10 @@ Value StateMachine::serializeCurrentEvent(const std::string& fields,const std::s
 
 void StateMachine::sendToInvokedChild(const std::string& id,const std::string& event) {
     for(auto& inv:invocations_) if(inv.id==id && inv.child && !inv.completed && active_[inv.owner]) {
-        inv.child->dispatch(event);
+        EventMetadata meta;
+        meta.origin=std::string("#_scxml_")+session_id_;
+        meta.origintype="http://www.w3.org/TR/scxml/#SCXMLEventProcessor";
+        inv.child->dispatchWithMetadata(event,Value::undefinedValue(),meta);
         return;
     }
     raise("error.communication");

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" name="ElevatorDoor" initial="init">
+  <!-- Events: system.ready, door.open.request, door.close.request,
+       door.opened, door.closed, door.obstruction -->
+  <state id="init">
+    <transition event="system.ready" target="closed"/>
+  </state>
+  <state id="closed">
+    <transition event="door.open.request" target="opening"/>
+  </state>
+  <state id="opening">
+    <transition event="door.opened" target="open"/>
+    <transition event="door.close.request" target="closing"/>
+  </state>
+  <state id="open">
+    <transition event="door.close.request" target="closing"/>
+  </state>
+  <state id="closing">
+    <transition event="door.closed" target="closed"/>
+    <transition event="door.open.request" target="opening"/>
+    <transition event="door.obstruction" target="opening"/>
+  </state>
+</scxml>

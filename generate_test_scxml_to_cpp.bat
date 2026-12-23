@@ -692,6 +692,40 @@ python converter\escxmlc.py conformance\w3c\mandatory\Auto\test276.scxml --backe
 python converter\escxmlc.py conformance\w3c\mandatory\Auto\test253.scxml --backend cpp --output generated --name w3c_test253_pass --explicit-final pass
 
 
+python converter\escxmlc.py conformance\w3c\mandatory\Auto\test252.scxml --backend cpp --output generated --name w3c_test252_pass --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\mandatory\Auto\test247.scxml --backend cpp --output generated --name w3c_test247_pass --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\mandatory\Auto\test245.scxml --backend cpp --output generated --name w3c_test245_pass --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\mandatory\Auto\test244.scxml --backend cpp --output generated --name w3c_test244_pass --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\mandatory\Auto\test243.scxml --backend cpp --output generated --name w3c_test243_pass --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\mandatory\Auto\test242.scxml --backend cpp --output generated --name w3c_test242_pass --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\mandatory\Auto\test241.scxml --backend cpp --output generated --name w3c_test241_pass --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\mandatory\Auto\test240.scxml --backend cpp --output generated --name w3c_test240_pass --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\mandatory\Auto\test239.scxml --backend cpp --output generated --name w3c_test239_pass --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\mandatory\Auto\test237.scxml --backend cpp --output generated --name w3c_test237_pass --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\mandatory\Auto\test236.scxml --backend cpp --output generated --name w3c_test236_pass --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\mandatory\Auto\test235.scxml --backend cpp --output generated --name w3c_test235_pass --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\mandatory\Auto\test234.scxml --backend cpp --output generated --name w3c_test234_pass --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\mandatory\Auto\test233.scxml --backend cpp --output generated --name w3c_test233_pass --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\mandatory\Auto\test232.scxml --backend cpp --output generated --name w3c_test232_pass --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\mandatory\Auto\test229.scxml --backend cpp --output generated --name w3c_test229_pass --explicit-final pass
+
+python converter\escxmlc.py conformance\w3c\mandatory\Auto\test228.scxml --backend cpp --output generated --name w3c_test228_pass --explicit-final pass
+
 
 exit /b 0
 
@@ -725,40 +759,6 @@ REM python converter\escxmlc.py converter/tests/fixtures/benchmark_256_states.sc
 
 
 
-
-python converter\escxmlc.py conformance\w3c\mandatory\Auto\test252.scxml --backend c --output generated --name w3c_test252_pass --explicit-final pass
-
-python converter\escxmlc.py conformance\w3c\mandatory\Auto\test247.scxml --backend c --output generated --name w3c_test247_pass --explicit-final pass
-
-python converter\escxmlc.py conformance\w3c\mandatory\Auto\test245.scxml --backend c --output generated --name w3c_test245_pass --explicit-final pass
-
-python converter\escxmlc.py conformance\w3c\mandatory\Auto\test244.scxml --backend c --output generated --name w3c_test244_pass --explicit-final pass
-
-python converter\escxmlc.py conformance\w3c\mandatory\Auto\test243.scxml --backend c --output generated --name w3c_test243_pass --explicit-final pass
-
-python converter\escxmlc.py conformance\w3c\mandatory\Auto\test242.scxml --backend c --output generated --name w3c_test242_pass --explicit-final pass
-
-python converter\escxmlc.py conformance\w3c\mandatory\Auto\test241.scxml --backend c --output generated --name w3c_test241_pass --explicit-final pass
-
-python converter\escxmlc.py conformance\w3c\mandatory\Auto\test240.scxml --backend c --output generated --name w3c_test240_pass --explicit-final pass
-
-python converter\escxmlc.py conformance\w3c\mandatory\Auto\test239.scxml --backend c --output generated --name w3c_test239_pass --explicit-final pass
-
-python converter\escxmlc.py conformance\w3c\mandatory\Auto\test237.scxml --backend c --output generated --name w3c_test237_pass --explicit-final pass
-
-python converter\escxmlc.py conformance\w3c\mandatory\Auto\test236.scxml --backend c --output generated --name w3c_test236_pass --explicit-final pass
-
-python converter\escxmlc.py conformance\w3c\mandatory\Auto\test235.scxml --backend c --output generated --name w3c_test235_pass --explicit-final pass
-
-python converter\escxmlc.py conformance\w3c\mandatory\Auto\test234.scxml --backend c --output generated --name w3c_test234_pass --explicit-final pass
-
-python converter\escxmlc.py conformance\w3c\mandatory\Auto\test233.scxml --backend c --output generated --name w3c_test233_pass --explicit-final pass
-
-python converter\escxmlc.py conformance\w3c\mandatory\Auto\test232.scxml --backend c --output generated --name w3c_test232_pass --explicit-final pass
-
-python converter\escxmlc.py conformance\w3c\mandatory\Auto\test229.scxml --backend c --output generated --name w3c_test229_pass --explicit-final pass
-
-python converter\escxmlc.py conformance\w3c\mandatory\Auto\test228.scxml --backend c --output generated --name w3c_test228_pass --explicit-final pass
 
 
 python converter\escxmlc.py conformance\w3c\mandatory\Auto\test226.scxml --backend c --output generated --name w3c_test226_pass --explicit-final pass
