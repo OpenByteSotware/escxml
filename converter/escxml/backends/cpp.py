@@ -41,6 +41,8 @@ def tagged_literal(expr):
     expr=(expr or '').strip()
     if re.fullmatch(r"_ioprocessors\s*\[\s*['\"]http://www\.w3\.org/TR/scxml/\#SCXMLEventProcessor['\"]\s*\]\.location", expr):
         return 'escxml::Value::stringValue(std::string("#_scxml_") + m.sessionId())'
+    if expr == '_sessionid': return 'escxml::Value::stringValue(m.sessionId())'
+    if expr == '_ioprocessors': return 'escxml::Value::booleanValue(true)'
     if expr == 'true': return 'escxml::Value::booleanValue(true)'
     if expr == 'false': return 'escxml::Value::booleanValue(false)'
     if expr == 'null': return 'escxml::Value::nullValue()'
@@ -289,6 +291,9 @@ def actions_cpp(actions):
             if 'delayexpr' in attrs:
                 try: delay=literal_string_expression(attrs['delayexpr'])
                 except NotImplementedError: raise NotImplementedError('cpp send delayexpr: '+attrs['delayexpr'])
+            if not event and re.fullmatch(IDENT,attrs.get('eventexpr','')) and not any(k in attrs for k in ('targetexpr','typeexpr','namelist')):
+                parts.append('m.send(m.getString(%s), std::chrono::milliseconds(0));' % quoted(attrs['eventexpr']))
+                continue
             if event and attrs.get('target','') != '#_scxml_session' and re.fullmatch(r'#_scxml_[A-Za-z_0-9]+', attrs.get('target','')):
                 parts.append('m.raise("error.communication");')
                 continue
@@ -513,6 +518,16 @@ def guard_cpp(condition):
     # not a conversion error or a false Boolean expression.
     if re.fullmatch(r"\s*typeof\s+_event\.data\s*={2,3}\s*['\"]undefined['\"]\s*", condition):
         return '[](const escxml::StateMachine& m) { return m.currentEventData().type == escxml::Value::Type::undefined; }'
+    # Every SCXML event descriptor has these properties, even when their
+    # values are Undefined. A missing optional field is not a missing property.
+    fields=('name','type','sendid','origin','origintype','invokeid','data')
+    membership=r"(?:['\"](?:"+'|'.join(fields)+r")['\"]\s+in\s+_event)"
+    if re.fullmatch(r'\s*'+membership+r'(?:\s*&&\s*'+membership+r')*\s*',condition):
+        return '[](const escxml::StateMachine& m) { (void)m; return true; }'
+    match=re.fullmatch(r"\s*typeof\s+_event\.(sendid|origin|origintype|invokeid)\s*={2,3}\s*['\"]undefined['\"]\s*",condition)
+    if match:
+        field=match.group(1)
+        return '[](const escxml::StateMachine& m) { return (%s).type == escxml::Value::Type::undefined; }' % ("escxml::Value::undefinedValue()" if field!='origintype' else '(m.currentEventType()=="platform" ? escxml::Value::stringValue("platform") : escxml::Value::undefinedValue())')
     if re.fullmatch(r'\s*unknown_function\s*\(\s*[^()]*\s*\)\s*', condition):
         return '[](const escxml::StateMachine& m) -> bool { (void)m; throw std::runtime_error("SCXML condition: unknown function"); }'
     try:
