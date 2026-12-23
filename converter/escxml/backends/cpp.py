@@ -294,6 +294,9 @@ def actions_cpp(actions):
             if not event and re.fullmatch(IDENT,attrs.get('eventexpr','')) and not any(k in attrs for k in ('targetexpr','typeexpr','namelist')):
                 parts.append('m.send(m.getString(%s), std::chrono::milliseconds(0));' % quoted(attrs['eventexpr']))
                 continue
+            if event and attrs.get('targetexpr')=='_event.origin' and attrs.get('typeexpr')=='_event.origintype' and not any(k in attrs for k in ('eventexpr','namelist','target','type')):
+                parts.append('m.sendToCurrentEventOrigin(%s);' % quoted(event))
+                continue
             if event and attrs.get('target','') != '#_scxml_session' and re.fullmatch(r'#_scxml_[A-Za-z_0-9]+', attrs.get('target','')):
                 parts.append('m.raise("error.communication");')
                 continue

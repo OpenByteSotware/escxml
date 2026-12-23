@@ -339,8 +339,24 @@ std::chrono::milliseconds StateMachine::timeUntilNextTimer() const {
 }
 void StateMachine::raise(const std::string& event) {internal_.push_back(event);}
 void StateMachine::send(const std::string& event, std::chrono::milliseconds delay, const std::string& sendid) {
-    if(delay.count()<=0) { external_.push_back(event); external_payloads_.emplace_back(); external_metadata_.emplace_back(); }
+    if(delay.count()<=0) {
+        external_.push_back(event); external_payloads_.emplace_back();
+        EventMetadata meta; meta.origin=std::string("#_scxml_")+session_id_;
+        meta.origintype="http://www.w3.org/TR/scxml/#SCXMLEventProcessor";
+        meta.sendid=sendid;
+        external_metadata_.push_back(std::move(meta));
+    }
     else scheduled_.push_back({event,std::chrono::steady_clock::now()+delay,sendid});
+}
+void StateMachine::sendToCurrentEventOrigin(const std::string& event) {
+    const std::string& origin=current_event_metadata_.origin;
+    const std::string& type=current_event_metadata_.origintype;
+    if(origin!=std::string("#_scxml_")+session_id_ ||
+       (type!="http://www.w3.org/TR/scxml/#SCXMLEventProcessor" && type!="http://www.w3.org/TR/scxml")) {
+        raise("error.communication");
+        return;
+    }
+    send(event,std::chrono::milliseconds(0));
 }
 void StateMachine::sendArray(const std::string& event, const std::vector<Value>& data) {
     external_.push_back(event); external_payloads_.push_back(data); external_metadata_.emplace_back();
