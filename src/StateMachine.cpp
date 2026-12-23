@@ -58,9 +58,12 @@ void StateMachine::exit(int index) {
                (states_[h].kind==Kind::deep_history ? descendant(static_cast<int>(i),index) : states_[i].parent==index))
                 history_[h].push_back(static_cast<int>(i));
     }
-    for(std::size_t i=0;i<states_.size();++i) {
-        if (states_[i].parent!=index || !active_[i]) continue;
-        exit(static_cast<int>(i));
+    // SCXML exits active siblings in reverse document order. The outer
+    // microstep orders exit roots; recursive child exits must do the same.
+    for(std::size_t i=states_.size();i>0;--i) {
+        const std::size_t child=i-1;
+        if (states_[child].parent!=index || !active_[child]) continue;
+        exit(static_cast<int>(child));
     }
     if (!active_[index]) return;
     if(states_[index].onexit) states_[index].onexit(*this);
