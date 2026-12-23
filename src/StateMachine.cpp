@@ -918,6 +918,7 @@ Value StateMachine::stringEvaluate(const Value& source,const std::string& method
 }
 void StateMachine::initializeData(const std::string& name, const Value& value) { setValue(name,value); }
 void StateMachine::setValue(const std::string& name, const Value& value) {values_[name]=value;}
+bool StateMachine::hasValue(const std::string& name) const { return values_.find(name)!=values_.end(); }
 Value StateMachine::getValue(const std::string& name) const {
     const auto it=values_.find(name);
     return it==values_.end() ? Value::undefinedValue() : it->second;
@@ -985,6 +986,11 @@ Status StateMachine::process() {
             // The parent must handle this external event before the child's
             // completion notification becomes selectable from the internal FIFO.
         }
+        if(current_event_type_=="external" && !current_event_metadata_.invokeid.empty() && event.rfind("done.invoke.",0)!=0) {
+            for(auto& inv:invocations_) if(inv.id==current_event_metadata_.invokeid && inv.finalize && active_[inv.owner]) {
+                inv.finalize(*this,current_event_data_); break;
+            }
+        }
         transition(event);stabilize();startInvocations();
         if(exhausted_) return Status::step_limit;
     }
@@ -1014,8 +1020,8 @@ bool StateMachine::isActive(const std::string& id) const {
 
 
 namespace escxml {
-void StateMachine::addInvocation(int owner,const std::string& id,std::function<StateMachine(const StateMachine&)> factory,bool autoforward,const std::string& idlocation) {
-    invocations_.push_back({owner,id,std::move(factory),autoforward,idlocation,nullptr,false});
+void StateMachine::addInvocation(int owner,const std::string& id,std::function<StateMachine(const StateMachine&)> factory,bool autoforward,const std::string& idlocation,std::function<void(StateMachine&,const Value&)> finalize) {
+    invocations_.push_back({owner,id,std::move(factory),autoforward,idlocation,std::move(finalize),nullptr,false});
 }
 void StateMachine::completeInvocations() {
     if(!external_.empty()) return;

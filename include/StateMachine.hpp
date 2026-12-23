@@ -71,7 +71,7 @@ public:
     Status initialize();
     Status dispatch(const std::string& event);
     Status process();
-    void addInvocation(int owner, const std::string& id, std::function<StateMachine(const StateMachine&)> factory, bool autoforward, const std::string& idlocation = {});
+    void addInvocation(int owner, const std::string& id, std::function<StateMachine(const StateMachine&)> factory, bool autoforward, const std::string& idlocation = {}, std::function<void(StateMachine&, const Value&)> finalize = {});
     Value finalData() const { return final_data_; }
     bool hasPendingTimers() const noexcept;
     std::chrono::milliseconds timeUntilNextTimer() const;
@@ -134,6 +134,7 @@ public:
     void setValue(const std::string& name, const Value& value);
     void initializeData(const std::string& name, const Value& value);
     Value getValue(const std::string& name) const;
+    bool hasValue(const std::string& name) const;
     void copyValue(const std::string& destination, const std::string& source);
     void setString(const std::string& name, const std::string& value);
     std::string getString(const std::string& name) const;
@@ -173,7 +174,7 @@ private:
     std::map<std::string, std::vector<Value>> arrays_;
     std::size_t next_send_id_ = 0;
     std::string final_;
-    struct Invocation { int owner; std::string id; std::function<StateMachine(const StateMachine&)> factory; bool autoforward; std::string idlocation; std::unique_ptr<StateMachine> child; bool completed=false; };
+    struct Invocation { int owner; std::string id; std::function<StateMachine(const StateMachine&)> factory; bool autoforward; std::string idlocation; std::function<void(StateMachine&, const Value&)> finalize; std::unique_ptr<StateMachine> child; bool completed=false; };
     std::vector<Invocation> invocations_;
     std::function<void(const std::string&, const Value&, const EventMetadata&)> parent_event_callback_;
     std::vector<Scheduled> parent_scheduled_;

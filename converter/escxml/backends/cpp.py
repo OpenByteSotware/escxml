@@ -313,6 +313,19 @@ def actions_cpp(actions):
             if event and re.fullmatch(r'#_[A-Za-z_][A-Za-z_0-9]*', attrs.get('target','')) and attrs['target'] not in ('#_parent','#_internal','#_scxml_session') and attrs.get('type','') in ('','http://www.w3.org/TR/scxml/#SCXMLEventProcessor','http://www.w3.org/TR/scxml') and not any(k in attrs for k in ('eventexpr','targetexpr','typeexpr','namelist')):
                 parts.append('m.sendToInvokedChild(%s, %s);' % (quoted(attrs['target'][2:]),quoted(event)))
                 continue
+            # Child-to-parent named payloads retain the object and invocation metadata.
+            if event and attrs.get('target')=='#_parent' and delay=='0ms' and action.children and all(c.kind=='param' for c in action.children):
+                fields=[]
+                for child in action.children:
+                    name=child.attributes.get('name','')
+                    expr=child.attributes.get('expr','')
+                    if not re.fullmatch(IDENT,name): raise NotImplementedError('cpp parent send param name')
+                    value=('m.getValue(%s)' % quoted(expr.strip())) if re.fullmatch(IDENT,expr.strip()) else tagged_literal(expr)
+                    fields.append((name,value))
+                if len(fields)>16: raise NotImplementedError('cpp parent send exceeds 16 fields')
+                pairs=', '.join('{%s, %s}'%(quoted(k),v) for k,v in fields)
+                parts.append('{ escxml::Value payload; payload.type=escxml::Value::Type::object; payload.properties = {%s}; m.sendValueToParent(%s, payload); }' % (pairs,quoted(event)))
+                continue
             # Bounded structured local event payload: namelist + param, or scalar content.
             if event and attrs.get('namelist') and not any(k in attrs for k in ('eventexpr','targetexpr','typeexpr')) and attrs.get('target','') in ('','#_scxml_session') and attrs.get('type','') in ('','http://www.w3.org/TR/scxml/#SCXMLEventProcessor','http://www.w3.org/TR/scxml') and delay=='0ms':
                 fields=[]
@@ -764,7 +777,7 @@ class CppBackend(Backend):
                     raise NotImplementedError('cpp invoke idlocation requires simple location without id')
                 if inv.idlocation:
                     inv.id='invoke_%d_%d' % (flat.index(owner),len(invoke_specs))
-                if not inv.id or not inv.src or inv.namelist or inv.finalize:
+                if not inv.id or not inv.src:
                     raise NotImplementedError('cpp invoke requires literal id and local src without inline content or parameters')
                 if inv.params and any(not re.fullmatch(IDENT, param[0]) or (param[1] is None and not param[2]) for param in inv.params):
                     raise NotImplementedError('cpp invoke param requires a named value expression or location')
@@ -836,13 +849,22 @@ class CppBackend(Backend):
         child_headers=''.join('#include "../%s/%s.hpp"\n' % (child,child) for _,_,child in invoke_specs)
         def invocation_code(owner,inv,child):
             assignments=[]
+            for var in inv.namelist.split():
+                assignments.append(' if(child.hasValue(%s)) child.setValue(%s, parent.getValue(%s));' % (quoted(var),quoted(var),quoted(var)))
             for param_name,expr,location in inv.params:
                 if expr is not None:
                     value=tagged_literal(expr) if not re.fullmatch(IDENT,expr.strip()) else 'parent.getValue(%s)' % quoted(expr.strip())
                 else:
                     value='parent.getValue(%s)' % quoted(location)
                 assignments.append(' child.setValue(%s, %s);' % (quoted(param_name),value))
-            return '    m.addInvocation(%d, %s, [](const escxml::StateMachine& parent) { auto child=generated::make_%s();%s return child; }, %s, %s);\n' % (index[owner.id],quoted(inv.id),child,''.join(assignments),'true' if inv.autoforward else 'false',quoted(inv.idlocation))
+            finalizers=[]
+            for location,expr in inv.finalize:
+                match=re.fullmatch(r'_event\.data\.([A-Za-z_][A-Za-z_0-9]*)',expr.strip())
+                if not re.fullmatch(IDENT,location) or not match:
+                    raise NotImplementedError('cpp invoke finalize requires simple event data assignment')
+                finalizers.append(' parent.setValue(%s, data.properties.count(%s) ? data.properties.at(%s) : escxml::Value::undefinedValue());' % (quoted(location),quoted(match.group(1)),quoted(match.group(1))))
+            callback='[](escxml::StateMachine& parent, const escxml::Value& data) {'+''.join(finalizers)+'}' if finalizers else '{}'
+            return '    m.addInvocation(%d, %s, [](const escxml::StateMachine& parent) { auto child=generated::make_%s();%s return child; }, %s, %s, %s);\n' % (index[owner.id],quoted(inv.id),child,''.join(assignments),'true' if inv.autoforward else 'false',quoted(inv.idlocation),callback)
         invoke_register=''.join(invocation_code(owner,inv,child) for owner,inv,child in invoke_specs)
         source = '#include "%s.hpp"\n#include <stdexcept>\nnamespace generated {\nescxml::StateMachine make_%s() {\n    escxml::StateMachine m(\n      {\n%s\n      },\n      {\n%s\n      },\n      {%s});\n    m.setMachineName(%s);\n%s    return m;\n}\n}\n' % (
             name, name, ',\n'.join(state_lines), ',\n'.join(transitions), ', '.join(str(index[x]) for x in initial), quoted(machine.name or name), ''.join(('    m.setArray(%s, %s);\n' % (quoted(item.id),array_literal(item.expression)) if item.expression and item.expression.strip().startswith('[') else '    m.setValue(%s, %s);\n%s' % (quoted(item.id),tagged_literal(item.expression) if item.expression and item.expression.strip() not in ('return','throw','break','continue') else 'escxml::Value::undefinedValue()', '    m.markInitializationError();\n' if item.expression and item.expression.strip() in ('return','throw','break','continue') else '')) for item in machine.data if not item.owner_state and item.id not in _function_data))
