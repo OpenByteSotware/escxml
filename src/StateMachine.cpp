@@ -109,7 +109,15 @@ bool StateMachine::enter(int index,bool descend) {
                 if(states_[i].parent==index && states_[i].kind!=Kind::shallow_history && states_[i].kind!=Kind::deep_history)
                     if(!enter(static_cast<int>(i))) return false;
         } else {
-            for(int child:s.initial) if(!enter(child)) return false;
+            for(int child:s.initial) {
+                // Initial targets may be descendants rather than direct children.
+                // Enter their ancestor path without taking intermediate defaults.
+                std::vector<int> path;
+                for(int p=child;p>=0 && p!=index;p=states_[p].parent) path.push_back(p);
+                if(path.empty() || states_[path.back()].parent!=index) return false;
+                for(auto it=path.rbegin();it!=path.rend();++it)
+                    if(!enter(*it, it+1==path.rend())) return false;
+            }
         }
     }
     return true;

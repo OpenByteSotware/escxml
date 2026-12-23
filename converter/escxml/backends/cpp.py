@@ -296,6 +296,9 @@ def actions_cpp(actions):
                 name=attrs['targetexpr']
                 parts.append('if (m.getString(%s) == std::string("#_scxml_") + m.sessionId()) m.send(%s, std::chrono::milliseconds(0)); else m.raise("error.communication");' % (quoted(name),quoted(event)))
                 continue
+            if event and attrs.get('target') and not attrs['target'].startswith('#') and not any(k in attrs for k in ('eventexpr','targetexpr','typeexpr','namelist')):
+                parts.append('m.raise("error.communication");')
+                continue
             if not event or any(k in attrs for k in ('eventexpr','targetexpr','typeexpr','namelist')) or attrs.get('target','') not in ('','#_internal','#_scxml_session','#_parent') or attrs.get('type','') not in ('','http://www.w3.org/TR/scxml/#SCXMLEventProcessor','http://www.w3.org/TR/scxml'):
                 raise NotImplementedError('cpp send supports only literal local events')
             m=re.fullmatch(r'([0-9]+(?:\.[0-9]+)?)(ms|s)',delay)
@@ -690,7 +693,7 @@ class CppBackend(Backend):
         for node in flat:
             if node.initial_transition is not None:
                 t=node.initial_transition.transition
-                if t.events or t.condition or len(t.targets)!=1 or t.targets[0] not in [c.id for c in node.states]:
+                if t.events or t.condition or not t.targets or any(target not in {n.id for n in flat} or target == node.id for target in t.targets):
                     raise NotImplementedError('cpp initial transition requires one direct child target without event or condition')
         # Bounded local SCXML invoke composition. Reject dynamic/remote forms.
         invoke_specs=[]
@@ -726,9 +729,6 @@ class CppBackend(Backend):
         initial = machine.initial or ([machine.states[0].id] if machine.states else [])
         if not initial:
             raise ValueError('machine requires initial states')
-        for node in flat:
-            if node.kind == 'state' and node.states and len(node.initial or [node.states[0].id]) != 1:
-                raise NotImplementedError('cpp stage 1 supports one initial child per compound state')
         state_lines = []
         def data_expression(expr):
             if not expr: return 'escxml::Value::undefinedValue()'
