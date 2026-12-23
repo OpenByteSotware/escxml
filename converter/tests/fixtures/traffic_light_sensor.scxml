@@ -1,0 +1,49 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" datamodel="ecmascript" initial="green">
+  <!-- Single-approach teaching example. The host supplies sensor.detected
+       and sensor.cleared events from an in-pavement vehicle detector.
+       Delayed internal events represent simulated or real timer expirations.
+       Green: minimum 5s, maximum 9s while occupied; yellow: 2s; red: 4s.
+       A real controller must coordinate conflicting approaches and safety. -->
+  <datamodel>
+    <data id="vehiclePresent" expr="false"/>
+  </datamodel>
+
+  <!-- Track sensor occupancy regardless of the active light. -->
+  <state id="green" initial="green_min">
+    <onentry><log label="LIGHT" expr="'GREEN'"/></onentry>
+    <state id="green_min">
+      <onentry><send id="greenMinTimer" event="timer.green.min" delay="5s"/></onentry>
+      <onexit><cancel sendid="greenMinTimer"/></onexit>
+      <transition event="timer.green.min" cond="vehiclePresent" target="green_extended"/>
+      <transition event="timer.green.min" target="yellow"/>
+    </state>
+    <state id="green_extended">
+      <!-- Four additional seconds gives a nine-second total green maximum. -->
+      <onentry><send id="greenMaxTimer" event="timer.green.max" delay="4s"/></onentry>
+      <onexit><cancel sendid="greenMaxTimer"/></onexit>
+      <transition event="sensor.cleared" target="yellow">
+        <assign location="vehiclePresent" expr="false"/>
+      </transition>
+      <transition event="timer.green.max" target="yellow"/>
+    </state>
+  <transition event="sensor.detected"><assign location="vehiclePresent" expr="true"/></transition><transition event="sensor.cleared"><assign location="vehiclePresent" expr="false"/></transition></state>
+
+  <state id="yellow">
+    <onentry>
+      <log label="LIGHT" expr="'YELLOW'"/>
+      <send id="yellowTimer" event="timer.yellow" delay="2s"/>
+    </onentry>
+    <onexit><cancel sendid="yellowTimer"/></onexit>
+    <transition event="timer.yellow" target="red"/>
+  <transition event="sensor.detected"><assign location="vehiclePresent" expr="true"/></transition><transition event="sensor.cleared"><assign location="vehiclePresent" expr="false"/></transition></state>
+
+  <state id="red">
+    <onentry>
+      <log label="LIGHT" expr="'RED'"/>
+      <send id="redTimer" event="timer.red" delay="4s"/>
+    </onentry>
+    <onexit><cancel sendid="redTimer"/></onexit>
+    <transition event="timer.red" target="green"/>
+  <transition event="sensor.detected"><assign location="vehiclePresent" expr="true"/></transition><transition event="sensor.cleared"><assign location="vehiclePresent" expr="false"/></transition></state>
+</scxml>

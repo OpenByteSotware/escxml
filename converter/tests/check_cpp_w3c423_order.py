@@ -1,6 +1,6 @@
 from pathlib import Path
 import subprocess,sys
-root=Path(__file__).resolve().parents[3] if 'converter/tests' in str(Path(__file__).resolve()) else Path('/mnt/data/work108')
+root=Path(__file__).resolve().parents[2] if 'converter/tests' in str(Path(__file__).resolve()) else Path('/mnt/data/work108')
 cases=[('w3c_fix_test_adapt_423_parent','converter/tests/fixtures/stage148_test423_parent.scxml','stage148_test423_child','converter/tests/fixtures/stage148_test423_child.scxml'),('w3c_test423_parent','conformance/w3c/official/ecmascript/c423_parent.scxml','c423_child','conformance/w3c/official/ecmascript/c423_child.scxml'),('w3c_test422_parent','conformance/w3c/official/ecmascript/c422_parent.scxml','c422_child','conformance/w3c/official/ecmascript/c422_child.scxml'),('w3c521','conformance/w3c/mandatory/Auto/test521.scxml',None,None),('w3c500','conformance/w3c/mandatory/Auto/test500.scxml',None,None),('w3c501','conformance/w3c/mandatory/Auto/test501.scxml',None,None)]
 for name,fixture,child,childpath in cases:
  if child and not (root/childpath).exists():print(name,'missing child',childpath);sys.exit(1)
