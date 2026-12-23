@@ -81,6 +81,7 @@ public:
     const std::string& machineName() const noexcept { return machine_name_; }
     void setMachineName(const std::string& name) { machine_name_=name; }
     Value currentEventInvokeId() const;
+    Value currentEventMetadataValue(const std::string& field) const;
     const std::string& currentEventType() const noexcept { return current_event_type_; }
     void send(const std::string& event, std::chrono::milliseconds delay, const std::string& sendid = {});
     void sendToCurrentEventOrigin(const std::string& event);

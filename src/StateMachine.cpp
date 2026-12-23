@@ -987,6 +987,14 @@ Status StateMachine::process() {
     current_event_.clear(); current_event_type_.clear(); current_event_data_=Value::undefinedValue();
     return valid_ ? Status::processed : Status::invalid_definition;
 }
+Value StateMachine::currentEventMetadataValue(const std::string& field) const {
+    const std::string* value=nullptr;
+    if(field=="origin") value=&current_event_metadata_.origin;
+    else if(field=="origintype") value=&current_event_metadata_.origintype;
+    else if(field=="sendid") value=&current_event_metadata_.sendid;
+    else if(field=="invokeid") value=&current_event_metadata_.invokeid;
+    return value && !value->empty() ? Value::stringValue(*value) : Value::undefinedValue();
+}
 Value StateMachine::currentEventInvokeId() const {
     return current_event_metadata_.invokeid.empty() ? Value::undefinedValue() : Value::stringValue(current_event_metadata_.invokeid);
 }

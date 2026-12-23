@@ -169,9 +169,9 @@ def expression_tree_cpp(expression):
         if isinstance(n,ast.Attribute) and isinstance(n.value,ast.Name) and n.value.id=='_event':
             if n.attr=='name': return 'escxml::Value::stringValue(m.currentEventName())'
             if n.attr=='type': return 'escxml::Value::stringValue(m.currentEventType())'
-            if n.attr=='origintype': return 'm.currentEventType()=="platform" ? escxml::Value::stringValue("platform") : escxml::Value::undefinedValue()'
+            if n.attr=='origintype': return 'm.currentEventMetadataValue("origintype")'
             if n.attr=='invokeid': return 'm.currentEventInvokeId()'
-            if n.attr in ('sendid','origin'): return 'escxml::Value::undefinedValue()'
+            if n.attr in ('sendid','origin'): return 'm.currentEventMetadataValue(%s)' % quoted(n.attr)
         if isinstance(n,ast.UnaryOp) and isinstance(n.op,ast.Not) and isinstance(n.operand,ast.Name) and n.operand.id in ('_sessionid','_name'):
             return 'escxml::Value::stringValue("string")'
         if isinstance(n,ast.Call) and isinstance(n.func,ast.Name) and (n.func.id.startswith('ESCX_EXTV_') or n.func.id.startswith('ESCX_EXT_')):
@@ -540,6 +540,8 @@ def _logical_guard(expr):
 
 def guard_cpp(condition):
     if not condition: return '{}'
+    if condition.strip() in ('return', 'throw', 'break', 'continue'):
+        return '[](const escxml::StateMachine& m) -> bool { (void)m; throw std::runtime_error("invalid SCXML condition syntax"); }'
     # A call to an unbound ECMAScript function is a runtime condition error,
     # not a conversion error or a false Boolean expression.
     if re.fullmatch(r"\s*typeof\s+_event\.data\s*={2,3}\s*['\"]undefined['\"]\s*", condition):
@@ -553,7 +555,7 @@ def guard_cpp(condition):
     match=re.fullmatch(r"\s*typeof\s+_event\.(sendid|origin|origintype|invokeid)\s*={2,3}\s*['\"]undefined['\"]\s*",condition)
     if match:
         field=match.group(1)
-        return '[](const escxml::StateMachine& m) { return (%s).type == escxml::Value::Type::undefined; }' % ("escxml::Value::undefinedValue()" if field!='origintype' else '(m.currentEventType()=="platform" ? escxml::Value::stringValue("platform") : escxml::Value::undefinedValue())')
+        return '[](const escxml::StateMachine& m) { return (%s).type == escxml::Value::Type::undefined; }' % ('m.currentEventMetadataValue(%s)' % quoted(field))
     if re.fullmatch(r'\s*unknown_function\s*\(\s*[^()]*\s*\)\s*', condition):
         return '[](const escxml::StateMachine& m) -> bool { (void)m; throw std::runtime_error("SCXML condition: unknown function"); }'
     try:
