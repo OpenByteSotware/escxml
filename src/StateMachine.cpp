@@ -374,6 +374,11 @@ void StateMachine::sendToCurrentEventOrigin(const std::string& event) {
     }
     send(event,std::chrono::milliseconds(0));
 }
+void StateMachine::sendPayloadDelayed(const std::string& event, const Value& payload, std::chrono::milliseconds delay) {
+    if(delay.count()<=0) { sendPayload(event,payload); return; }
+    Scheduled item; item.event=event; item.due=std::chrono::steady_clock::now()+delay;
+    item.payload=payload; scheduled_.push_back(std::move(item));
+}
 void StateMachine::sendPayload(const std::string& event, const Value& payload) {
     external_.push_back(event); external_payloads_.push_back({payload});
     EventMetadata meta; meta.origin=std::string("#_scxml_")+session_id_;
@@ -969,7 +974,7 @@ Status StateMachine::process() {
         }
         completeInvocations();
         for(auto it=scheduled_.begin();it!=scheduled_.end();) {
-            if(it->due<=now) {external_.push_back(it->event);external_payloads_.emplace_back();external_metadata_.emplace_back();it=scheduled_.erase(it);}
+            if(it->due<=now) {external_.push_back(it->event);external_payloads_.push_back(it->payload.type==Value::Type::undefined ? std::vector<Value>{} : std::vector<Value>{it->payload}); EventMetadata meta; meta.origin=std::string("#_scxml_")+session_id_; meta.origintype="http://www.w3.org/TR/scxml/#SCXMLEventProcessor"; meta.sendid=it->sendid; external_metadata_.push_back(std::move(meta));it=scheduled_.erase(it);}
             else ++it;
         }
         if(internal_.empty() && external_.empty()) break;

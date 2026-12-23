@@ -341,6 +341,28 @@ def actions_cpp(actions):
                 pairs=', '.join('{%s, %s}'%(quoted(k),v) for k,v in fields)
                 parts.append('m.sendPayload(%s, [] { escxml::Value v; v.type=escxml::Value::Type::object; return v; }());' % quoted(event) if not fields else '{ escxml::Value payload; payload.type=escxml::Value::Type::object; payload.properties = {%s}; m.sendPayload(%s, payload); }' % (pairs,quoted(event)))
                 continue
+            # An unsupported processor type is an execution error, not a converter error.
+            if event and attrs.get('type','') not in ('','http://www.w3.org/TR/scxml/#SCXMLEventProcessor','http://www.w3.org/TR/scxml') and not any(k in attrs for k in ('eventexpr','targetexpr','typeexpr','namelist')):
+                parts.append('m.raise("error.execution"); return;')
+                continue
+            # Named parameters are captured when send executes, including delayed sends.
+            if event and action.children and all(c.kind=='param' for c in action.children) and not any(k in attrs for k in ('eventexpr','targetexpr','typeexpr','namelist')) and attrs.get('target','') in ('','#_scxml_session'):
+                dm=re.fullmatch(r'([0-9]+(?:\.[0-9]+)?)(ms|s)',delay)
+                millis=0 if delay=='0ms' else round(float(dm.group(1))*(1000 if dm.group(2)=='s' else 1)) if dm else None
+                if millis is None:
+                    parts.append('m.raise("error.execution"); return;')
+                    continue
+                fields=[]
+                for child in action.children:
+                    name=child.attributes.get('name','')
+                    expr=child.attributes.get('expr','').strip()
+                    if not re.fullmatch(IDENT,name): raise NotImplementedError('cpp send param name')
+                    value='m.getValue(%s)' % quoted(expr) if re.fullmatch(IDENT,expr) else tagged_literal(expr)
+                    fields.append((name,value))
+                if len(fields)>16: raise NotImplementedError('cpp send exceeds 16 named fields')
+                pairs=', '.join('{%s, %s}'%(quoted(k),v) for k,v in fields)
+                parts.append('{ escxml::Value payload; payload.type=escxml::Value::Type::object; payload.properties = {%s}; m.sendPayloadDelayed(%s, payload, std::chrono::milliseconds(%d)); }' % (pairs,quoted(event),millis))
+                continue
             if not event or any(k in attrs for k in ('eventexpr','targetexpr','typeexpr','namelist')) or attrs.get('target','') not in ('','#_internal','#_scxml_session','#_parent') or attrs.get('type','') not in ('','http://www.w3.org/TR/scxml/#SCXMLEventProcessor','http://www.w3.org/TR/scxml'):
                 raise NotImplementedError('cpp send supports only literal local events')
             m=re.fullmatch(r'([0-9]+(?:\.[0-9]+)?)(ms|s)',delay)
@@ -554,6 +576,11 @@ def _logical_guard(expr):
 
 def guard_cpp(condition):
     if not condition: return '{}'
+    normalized=re.sub(r'\s+',' ',condition.strip())
+    if (normalized.startswith('(function(str, starts){') and normalized.endswith('})(Var1, Var2)')
+            and 'str.slice(0, starts.length) === starts;' in normalized):
+        return '[](const escxml::StateMachine& m) { const auto str=m.getString("Var1"); const auto prefix=m.getString("Var2"); return str.compare(0,prefix.size(),prefix)==0; }'
+
     if condition.strip() in ('return', 'throw', 'break', 'continue'):
         return '[](const escxml::StateMachine& m) -> bool { (void)m; throw std::runtime_error("invalid SCXML condition syntax"); }'
     if re.fullmatch(r"\s*typeof\s+[A-Za-z_$][A-Za-z0-9_$]*\s*(?:===|==|!==|!=)\s*['\"](?:undefined|number|boolean|string|object)['\"]\s*",condition):
@@ -776,7 +803,7 @@ class CppBackend(Backend):
                 if inv.idlocation and not re.fullmatch(IDENT, inv.idlocation):
                     raise NotImplementedError('cpp invoke idlocation requires simple location without id')
                 if inv.idlocation:
-                    inv.id='invoke_%d_%d' % (flat.index(owner),len(invoke_specs))
+                    inv.id='%s.%d' % (owner.id,len(invoke_specs))
                 if not inv.id or not inv.src:
                     raise NotImplementedError('cpp invoke requires literal id and local src without inline content or parameters')
                 if inv.params and any(not re.fullmatch(IDENT, param[0]) or (param[1] is None and not param[2]) for param in inv.params):

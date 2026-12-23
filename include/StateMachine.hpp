@@ -92,6 +92,7 @@ public:
     Value serializeCurrentEvent(const std::string& fields, const std::string& separator) const;
     Status dispatchWithMetadata(const std::string& event, const Value& payload, const EventMetadata& meta);
     void sendPayload(const std::string& event, const Value& payload);
+    void sendPayloadDelayed(const std::string& event, const Value& payload, std::chrono::milliseconds delay);
     Value currentEventDataProperty(const std::string& key) const;
     void sendArray(const std::string& event, const std::vector<Value>& data);
     void cancel(const std::string& sendid);
@@ -168,7 +169,7 @@ private:
     std::deque<EventMetadata> external_metadata_;
     EventMetadata current_event_metadata_;
     std::vector<Value> current_event_payload_;
-    struct Scheduled { std::string event; std::chrono::steady_clock::time_point due; std::string sendid; };
+    struct Scheduled { std::string event; std::chrono::steady_clock::time_point due; std::string sendid; Value payload; };
     std::vector<Scheduled> scheduled_;
     std::map<std::string, Value> values_;
     std::map<std::string, std::vector<Value>> arrays_;
