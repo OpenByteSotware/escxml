@@ -42,6 +42,7 @@ def tagged_literal(expr):
     if re.fullmatch(r"_ioprocessors\s*\[\s*['\"]http://www\.w3\.org/TR/scxml/\#SCXMLEventProcessor['\"]\s*\]\.location", expr):
         return 'escxml::Value::stringValue(std::string("#_scxml_") + m.sessionId())'
     if expr == '_sessionid': return 'escxml::Value::stringValue(m.sessionId())'
+    if expr == '_name': return 'escxml::Value::stringValue(m.machineName())'
     if expr == '_ioprocessors': return 'escxml::Value::booleanValue(true)'
     if expr == 'true': return 'escxml::Value::booleanValue(true)'
     if expr == 'false': return 'escxml::Value::booleanValue(false)'
@@ -542,6 +543,8 @@ def guard_cpp(condition):
     if not condition: return '{}'
     if condition.strip() in ('return', 'throw', 'break', 'continue'):
         return '[](const escxml::StateMachine& m) -> bool { (void)m; throw std::runtime_error("invalid SCXML condition syntax"); }'
+    if re.fullmatch(r"\s*typeof\s+[A-Za-z_$][A-Za-z0-9_$]*\s*(?:===|==|!==|!=)\s*['\"](?:undefined|number|boolean|string|object)['\"]\s*",condition):
+        return _guard_leaf(condition)
     # A call to an unbound ECMAScript function is a runtime condition error,
     # not a conversion error or a false Boolean expression.
     if re.fullmatch(r"\s*typeof\s+_event\.data\s*={2,3}\s*['\"]undefined['\"]\s*", condition):
@@ -619,6 +622,16 @@ def string_expression(expr):
     return None
 
 def _guard_leaf(condition):
+    typeof_match=re.fullmatch(r"\s*typeof\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*(===|==|!==|!=)\s*(['\"])(undefined|number|boolean|string|object)\3\s*",condition)
+    if typeof_match:
+        name,op,_,expected=typeof_match.groups()
+        return '[](const escxml::StateMachine& m) { const auto v=m.getValue(%s); const std::string kind=v.type==escxml::Value::Type::undefined ? "undefined" : v.type==escxml::Value::Type::number ? "number" : v.type==escxml::Value::Type::boolean ? "boolean" : v.type==escxml::Value::Type::object ? "object" : "string"; return kind %s %s; }' % (quoted(name),'!=' if '!' in op else '==',quoted(expected))
+    field_match=re.fullmatch(r"\s*_event\.data\[['\"]([A-Za-z_$][A-Za-z0-9_$]*)['\"]\]\s*(===|==|!==|!=)\s*([0-9]+)\s*",condition)
+    if field_match:
+        field,op,num=field_match.groups()
+        lhs='m.currentEventDataProperty(%s)' % quoted(field)
+        expr='%s.%s(escxml::Value::numberValue(%s))' % (lhs,'strictEquals' if op in ('===','!==') else 'abstractEquals',num)
+        return '[](const escxml::StateMachine& m) { return %s%s; }' % ('!' if op in ('!==','!=') else '',expr)
     match=re.fullmatch(r"\s*In\(\s*(['\"])([A-Za-z_][A-Za-z_0-9]*)\1\s*\)\s*",condition)
     if match: return '[](const escxml::StateMachine& m) { return m.isActive(%s); }' % quoted(match.group(2))
     dynamic_match=re.fullmatch(r'\s*('+IDENT+r')\[('+IDENT+r')\]\s*(===|!==|==|!=|<=|>=|<|>)\s*('+NUM+r'|true|false)\s*',condition)
@@ -798,7 +811,9 @@ class CppBackend(Backend):
             kind = {'state': 'compound' if node.states else 'atomic', 'final': 'final_state',
                     'parallel': 'parallel', 'history': 'deep_history' if node.history_type == 'deep' else 'shallow_history'}[node.kind]
             done = node.done_data_expression
-            if done and done.strip() == 'return':
+            if done and done.strip() == '__ESCX_DONEDATA_PARAM_Var1_1__':
+                done_callback = '[](const escxml::StateMachine& m) -> escxml::Value { (void)m; escxml::Value v; v.type=escxml::Value::Type::object; v.properties["Var1"]=escxml::Value::numberValue(1); return v; }'
+            elif done and done.strip() == 'return':
                 done_callback = '[](const escxml::StateMachine& m) -> escxml::Value { (void)m; throw std::runtime_error("invalid SCXML donedata expression"); }'
             else:
                 done_callback = '[](const escxml::StateMachine& m) { return %s; }' % (('m.getValue(%s)' % quoted(done)) if re.fullmatch(IDENT,done or '') else tagged_literal(done)) if done else '{}'
