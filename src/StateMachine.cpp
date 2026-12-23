@@ -262,6 +262,7 @@ Status StateMachine::initialize() {
     for(auto& inv:invocations_) { inv.child.reset(); inv.completed=false; }
     final_data_=Value::undefinedValue();
     internal_.clear();external_.clear();external_payloads_.clear();external_metadata_.clear();current_event_payload_.clear();scheduled_.clear();parent_scheduled_.clear();next_send_id_=0;final_.clear();current_event_.clear();finished_=false;exhausted_=false;
+    if(initialization_error_) raise("error.execution");
     for(int i:initial_) {
         // Root initial targets may name nested descendants. Enter each ancestor
         // before the leaf, without taking an intermediate default transition.
@@ -1010,7 +1011,7 @@ bool StateMachine::isActive(const std::string& id) const {
 
 
 namespace escxml {
-void StateMachine::addInvocation(int owner,const std::string& id,std::function<StateMachine()> factory,bool autoforward,const std::string& idlocation) {
+void StateMachine::addInvocation(int owner,const std::string& id,std::function<StateMachine(const StateMachine&)> factory,bool autoforward,const std::string& idlocation) {
     invocations_.push_back({owner,id,std::move(factory),autoforward,idlocation,nullptr,false});
 }
 void StateMachine::completeInvocations() {
@@ -1026,7 +1027,7 @@ void StateMachine::startInvocations() {
     if(finished_) return;
     for(auto& inv:invocations_) if(active_[inv.owner] && !inv.child && !inv.completed) {
         if(!inv.idlocation.empty()) setString(inv.idlocation,inv.id);
-        inv.child=std::make_unique<StateMachine>(inv.factory());
+        inv.child=std::make_unique<StateMachine>(inv.factory(*this));
         inv.child->parent_event_callback_=[this,&inv](const std::string& event,const Value& data,const EventMetadata& supplied) {
             EventMetadata meta=supplied;
             if(meta.origin.empty()) meta.origin=inv.child->sessionId();

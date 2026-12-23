@@ -744,7 +744,7 @@ class CppBackend(Backend):
         for item in machine.data:
             if not re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*',item.id):
                 raise NotImplementedError('cpp supports only top-level simple string variables')
-            if item.expression is not None and not item.owner_state:
+            if item.expression is not None and not item.owner_state and item.expression.strip() not in ('return','throw','break','continue'):
                 array_literal(item.expression) if item.expression.strip().startswith("[") else (None if item.id in _function_data else tagged_literal(item.expression))
         for node in flat:
             if node.initial_transition is not None:
@@ -764,8 +764,10 @@ class CppBackend(Backend):
                     raise NotImplementedError('cpp invoke idlocation requires simple location without id')
                 if inv.idlocation:
                     inv.id='invoke_%d_%d' % (flat.index(owner),len(invoke_specs))
-                if not inv.id or not inv.src or inv.namelist or inv.params or inv.finalize:
+                if not inv.id or not inv.src or inv.namelist or inv.finalize:
                     raise NotImplementedError('cpp invoke requires literal id and local src without inline content or parameters')
+                if inv.params and any(not re.fullmatch(IDENT, param[0]) or (param[1] is None and not param[2]) for param in inv.params):
+                    raise NotImplementedError('cpp invoke param requires a named value expression or location')
                 if '://' in inv.src or inv.src.startswith('#'):
                     raise NotImplementedError('cpp invoke supports local SCXML files only')
                 if inv.inline_xml:
@@ -832,9 +834,18 @@ class CppBackend(Backend):
         output.mkdir(parents=True, exist_ok=True)
         header = '#pragma once\n#include "StateMachine.hpp"\nnamespace generated {\nescxml::StateMachine make_%s();\n}\n' % name
         child_headers=''.join('#include "../%s/%s.hpp"\n' % (child,child) for _,_,child in invoke_specs)
-        invoke_register=''.join('    m.addInvocation(%d, %s, []() { return generated::make_%s(); }, %s, %s);\n' % (index[owner.id],quoted(inv.id),child,'true' if inv.autoforward else 'false',quoted(inv.idlocation)) for owner,inv,child in invoke_specs)
+        def invocation_code(owner,inv,child):
+            assignments=[]
+            for param_name,expr,location in inv.params:
+                if expr is not None:
+                    value=tagged_literal(expr) if not re.fullmatch(IDENT,expr.strip()) else 'parent.getValue(%s)' % quoted(expr.strip())
+                else:
+                    value='parent.getValue(%s)' % quoted(location)
+                assignments.append(' child.setValue(%s, %s);' % (quoted(param_name),value))
+            return '    m.addInvocation(%d, %s, [](const escxml::StateMachine& parent) { auto child=generated::make_%s();%s return child; }, %s, %s);\n' % (index[owner.id],quoted(inv.id),child,''.join(assignments),'true' if inv.autoforward else 'false',quoted(inv.idlocation))
+        invoke_register=''.join(invocation_code(owner,inv,child) for owner,inv,child in invoke_specs)
         source = '#include "%s.hpp"\n#include <stdexcept>\nnamespace generated {\nescxml::StateMachine make_%s() {\n    escxml::StateMachine m(\n      {\n%s\n      },\n      {\n%s\n      },\n      {%s});\n    m.setMachineName(%s);\n%s    return m;\n}\n}\n' % (
-            name, name, ',\n'.join(state_lines), ',\n'.join(transitions), ', '.join(str(index[x]) for x in initial), quoted(machine.name or name), ''.join(('    m.setArray(%s, %s);\n' % (quoted(item.id),array_literal(item.expression)) if item.expression and item.expression.strip().startswith('[') else '    m.setValue(%s, %s);\n' % (quoted(item.id),tagged_literal(item.expression) if item.expression else 'escxml::Value::undefinedValue()')) for item in machine.data if not item.owner_state and item.id not in _function_data))
+            name, name, ',\n'.join(state_lines), ',\n'.join(transitions), ', '.join(str(index[x]) for x in initial), quoted(machine.name or name), ''.join(('    m.setArray(%s, %s);\n' % (quoted(item.id),array_literal(item.expression)) if item.expression and item.expression.strip().startswith('[') else '    m.setValue(%s, %s);\n%s' % (quoted(item.id),tagged_literal(item.expression) if item.expression and item.expression.strip() not in ('return','throw','break','continue') else 'escxml::Value::undefinedValue()', '    m.markInitializationError();\n' if item.expression and item.expression.strip() in ('return','throw','break','continue') else '')) for item in machine.data if not item.owner_state and item.id not in _function_data))
         if binding == 'early':
             early_init = ''.join(('    m.setArray(%s, %s); m.initializeData(%s, escxml::Value::booleanValue(true));\n' % (quoted(item.id),array_literal(item.expression),quoted(item.id))) if item.expression and item.expression.strip().startswith('[') else '    m.initializeData(%s, %s);\n' % (quoted(item.id), data_expression(item.expression)) for item in machine.data if item.owner_state)
             source = source.replace('    return m;\n', early_init + '    return m;\n')

@@ -67,10 +67,11 @@ public:
     Value callExternal(const std::string& name, const std::vector<Value>& args) const;
     StateMachine(std::vector<State> states, std::vector<Transition> transitions,
                  std::vector<int> initial);
+    void markInitializationError() { initialization_error_=true; }
     Status initialize();
     Status dispatch(const std::string& event);
     Status process();
-    void addInvocation(int owner, const std::string& id, std::function<StateMachine()> factory, bool autoforward, const std::string& idlocation = {});
+    void addInvocation(int owner, const std::string& id, std::function<StateMachine(const StateMachine&)> factory, bool autoforward, const std::string& idlocation = {});
     Value finalData() const { return final_data_; }
     bool hasPendingTimers() const noexcept;
     std::chrono::milliseconds timeUntilNextTimer() const;
@@ -172,7 +173,7 @@ private:
     std::map<std::string, std::vector<Value>> arrays_;
     std::size_t next_send_id_ = 0;
     std::string final_;
-    struct Invocation { int owner; std::string id; std::function<StateMachine()> factory; bool autoforward; std::string idlocation; std::unique_ptr<StateMachine> child; bool completed=false; };
+    struct Invocation { int owner; std::string id; std::function<StateMachine(const StateMachine&)> factory; bool autoforward; std::string idlocation; std::unique_ptr<StateMachine> child; bool completed=false; };
     std::vector<Invocation> invocations_;
     std::function<void(const std::string&, const Value&, const EventMetadata&)> parent_event_callback_;
     std::vector<Scheduled> parent_scheduled_;
@@ -185,6 +186,7 @@ private:
     std::map<std::string, Value> pending_done_data_;
     std::vector<bool> completion_sent_;
     std::vector<bool> data_initialized_;
+    bool initialization_error_ = false;
     bool finished_ = false;
     bool valid_ = true;
     bool exhausted_ = false;
