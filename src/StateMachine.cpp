@@ -976,6 +976,16 @@ Status StateMachine::process() {
         if(event=="error.execution" || event=="error.communication") current_event_type_="platform";
         current_event_=event;
         auto payload=pending_done_data_.find(event);
+        // Completion events carry the identity of the invocation that finished.
+        // Unlike an ordinary raised internal event, done.invoke metadata must
+        // retain _event.invokeid even when the completion is queued internally.
+        if(current_event_type_=="internal" && event.rfind("done.invoke.",0)==0) {
+            const std::string id=event.substr(sizeof("done.invoke.")-1);
+            for(const auto& inv:invocations_) if(inv.id==id && inv.completed) {
+                current_event_metadata_.invokeid=id;
+                break;
+            }
+        }
         current_event_data_=payload==pending_done_data_.end()?Value::undefinedValue():payload->second;
         if(payload==pending_done_data_.end() && current_event_payload_.size()==1) current_event_data_=current_event_payload_[0];
         if(payload!=pending_done_data_.end()) pending_done_data_.erase(payload);
