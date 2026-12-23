@@ -68,7 +68,7 @@ public:
     Status initialize();
     Status dispatch(const std::string& event);
     Status process();
-    void addInvocation(int owner, const std::string& id, std::function<StateMachine()> factory, bool autoforward);
+    void addInvocation(int owner, const std::string& id, std::function<StateMachine()> factory, bool autoforward, const std::string& idlocation = {});
     Value finalData() const { return final_data_; }
     bool hasPendingTimers() const noexcept;
     std::chrono::milliseconds timeUntilNextTimer() const;
@@ -78,6 +78,7 @@ public:
     const std::string& sessionId() const noexcept { return session_id_; }
     const std::string& machineName() const noexcept { return machine_name_; }
     void setMachineName(const std::string& name) { machine_name_=name; }
+    Value currentEventInvokeId() const;
     const std::string& currentEventType() const noexcept { return current_event_type_; }
     void send(const std::string& event, std::chrono::milliseconds delay, const std::string& sendid = {});
     void sendToCurrentEventOrigin(const std::string& event);
@@ -166,7 +167,7 @@ private:
     std::map<std::string, std::vector<Value>> arrays_;
     std::size_t next_send_id_ = 0;
     std::string final_;
-    struct Invocation { int owner; std::string id; std::function<StateMachine()> factory; bool autoforward; std::unique_ptr<StateMachine> child; bool completed=false; };
+    struct Invocation { int owner; std::string id; std::function<StateMachine()> factory; bool autoforward; std::string idlocation; std::unique_ptr<StateMachine> child; bool completed=false; };
     std::vector<Invocation> invocations_;
     std::function<void(const std::string&, const Value&, const EventMetadata&)> parent_event_callback_;
     std::vector<Scheduled> parent_scheduled_;

@@ -169,7 +169,8 @@ def expression_tree_cpp(expression):
             if n.attr=='name': return 'escxml::Value::stringValue(m.currentEventName())'
             if n.attr=='type': return 'escxml::Value::stringValue(m.currentEventType())'
             if n.attr=='origintype': return 'm.currentEventType()=="platform" ? escxml::Value::stringValue("platform") : escxml::Value::undefinedValue()'
-            if n.attr in ('sendid','origin','invokeid'): return 'escxml::Value::undefinedValue()'
+            if n.attr=='invokeid': return 'm.currentEventInvokeId()'
+            if n.attr in ('sendid','origin'): return 'escxml::Value::undefinedValue()'
         if isinstance(n,ast.UnaryOp) and isinstance(n.op,ast.Not) and isinstance(n.operand,ast.Name) and n.operand.id in ('_sessionid','_name'):
             return 'escxml::Value::stringValue("string")'
         if isinstance(n,ast.Call) and isinstance(n.func,ast.Name) and (n.func.id.startswith('ESCX_EXTV_') or n.func.id.startswith('ESCX_EXT_')):
@@ -725,7 +726,11 @@ class CppBackend(Backend):
             for inv in owner.invokes:
                 if inv.namelist and not re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*(?:\s+[A-Za-z_][A-Za-z_0-9]*)*',inv.namelist):
                     continue  # Invalid namelist: invocation is not started.
-                if not inv.id or not inv.src or inv.idlocation or inv.namelist or inv.params or inv.finalize:
+                if inv.idlocation and not re.fullmatch(IDENT, inv.idlocation):
+                    raise NotImplementedError('cpp invoke idlocation requires simple location without id')
+                if inv.idlocation:
+                    inv.id='invoke_%d_%d' % (flat.index(owner),len(invoke_specs))
+                if not inv.id or not inv.src or inv.namelist or inv.params or inv.finalize:
                     raise NotImplementedError('cpp invoke requires literal id and local src without inline content or parameters')
                 if '://' in inv.src or inv.src.startswith('#'):
                     raise NotImplementedError('cpp invoke supports local SCXML files only')
@@ -791,7 +796,7 @@ class CppBackend(Backend):
         output.mkdir(parents=True, exist_ok=True)
         header = '#pragma once\n#include "StateMachine.hpp"\nnamespace generated {\nescxml::StateMachine make_%s();\n}\n' % name
         child_headers=''.join('#include "../%s/%s.hpp"\n' % (child,child) for _,_,child in invoke_specs)
-        invoke_register=''.join('    m.addInvocation(%d, %s, []() { return generated::make_%s(); }, %s);\n' % (index[owner.id],quoted(inv.id),child,'true' if inv.autoforward else 'false') for owner,inv,child in invoke_specs)
+        invoke_register=''.join('    m.addInvocation(%d, %s, []() { return generated::make_%s(); }, %s, %s);\n' % (index[owner.id],quoted(inv.id),child,'true' if inv.autoforward else 'false',quoted(inv.idlocation)) for owner,inv,child in invoke_specs)
         source = '#include "%s.hpp"\n#include <stdexcept>\nnamespace generated {\nescxml::StateMachine make_%s() {\n    escxml::StateMachine m(\n      {\n%s\n      },\n      {\n%s\n      },\n      {%s});\n    m.setMachineName(%s);\n%s    return m;\n}\n}\n' % (
             name, name, ',\n'.join(state_lines), ',\n'.join(transitions), ', '.join(str(index[x]) for x in initial), quoted(machine.name or name), ''.join(('    m.setArray(%s, %s);\n' % (quoted(item.id),array_literal(item.expression)) if item.expression and item.expression.strip().startswith('[') else '    m.setValue(%s, %s);\n' % (quoted(item.id),tagged_literal(item.expression) if item.expression else 'escxml::Value::undefinedValue()')) for item in machine.data if not item.owner_state and item.id not in _function_data))
         if binding == 'early':

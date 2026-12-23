@@ -976,6 +976,9 @@ Status StateMachine::process() {
     current_event_.clear(); current_event_type_.clear(); current_event_data_=Value::undefinedValue();
     return valid_ ? Status::processed : Status::invalid_definition;
 }
+Value StateMachine::currentEventInvokeId() const {
+    return current_event_metadata_.invokeid.empty() ? Value::undefinedValue() : Value::stringValue(current_event_metadata_.invokeid);
+}
 Value StateMachine::currentEventData() const { return current_event_data_; }
 Value StateMachine::currentEventDataAt(std::size_t index) const {
     return index<current_event_payload_.size()?current_event_payload_[index]:Value::undefinedValue();
@@ -988,8 +991,8 @@ bool StateMachine::isActive(const std::string& id) const {
 
 
 namespace escxml {
-void StateMachine::addInvocation(int owner,const std::string& id,std::function<StateMachine()> factory,bool autoforward) {
-    invocations_.push_back({owner,id,std::move(factory),autoforward,nullptr,false});
+void StateMachine::addInvocation(int owner,const std::string& id,std::function<StateMachine()> factory,bool autoforward,const std::string& idlocation) {
+    invocations_.push_back({owner,id,std::move(factory),autoforward,idlocation,nullptr,false});
 }
 void StateMachine::completeInvocations() {
     if(!external_.empty()) return;
@@ -1003,6 +1006,7 @@ void StateMachine::completeInvocations() {
 void StateMachine::startInvocations() {
     if(finished_) return;
     for(auto& inv:invocations_) if(active_[inv.owner] && !inv.child && !inv.completed) {
+        if(!inv.idlocation.empty()) setString(inv.idlocation,inv.id);
         inv.child=std::make_unique<StateMachine>(inv.factory());
         inv.child->parent_event_callback_=[this,&inv](const std::string& event,const Value& data,const EventMetadata& supplied) {
             EventMetadata meta=supplied;
