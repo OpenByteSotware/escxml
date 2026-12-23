@@ -262,7 +262,15 @@ Status StateMachine::initialize() {
     for(auto& inv:invocations_) { inv.child.reset(); inv.completed=false; }
     final_data_=Value::undefinedValue();
     internal_.clear();external_.clear();external_payloads_.clear();external_metadata_.clear();current_event_payload_.clear();scheduled_.clear();parent_scheduled_.clear();next_send_id_=0;final_.clear();current_event_.clear();finished_=false;exhausted_=false;
-    for(int i:initial_) if(!enter(i)) return Status::invalid_definition;
+    for(int i:initial_) {
+        // Root initial targets may name nested descendants. Enter each ancestor
+        // before the leaf, without taking an intermediate default transition.
+        if(i<0 || i>=static_cast<int>(states_.size())) return Status::invalid_definition;
+        std::vector<int> path;
+        for(int p=i;p>=0;p=states_[p].parent) path.push_back(p);
+        for(auto it=path.rbegin();it!=path.rend();++it)
+            if(!enter(*it,it+1==path.rend())) return Status::invalid_definition;
+    }
     checkCompletion();stabilize();startInvocations();
     if(!internal_.empty() || !external_.empty()) return process();
     return exhausted_ ? Status::step_limit : Status::processed;
