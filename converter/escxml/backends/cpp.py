@@ -307,6 +307,9 @@ def actions_cpp(actions):
             if event and attrs.get('target') and not attrs['target'].startswith('#') and not any(k in attrs for k in ('eventexpr','targetexpr','typeexpr','namelist')):
                 parts.append('m.raise("error.communication");')
                 continue
+            if event and re.fullmatch(r'#_[A-Za-z_][A-Za-z_0-9]*', attrs.get('target','')) and attrs['target'] not in ('#_parent','#_internal') and attrs.get('type','') in ('','http://www.w3.org/TR/scxml/#SCXMLEventProcessor','http://www.w3.org/TR/scxml') and not any(k in attrs for k in ('eventexpr','targetexpr','typeexpr','namelist')):
+                parts.append('m.sendToInvokedChild(%s, %s);' % (quoted(attrs['target'][2:]),quoted(event)))
+                continue
             if not event or any(k in attrs for k in ('eventexpr','targetexpr','typeexpr','namelist')) or attrs.get('target','') not in ('','#_internal','#_scxml_session','#_parent') or attrs.get('type','') not in ('','http://www.w3.org/TR/scxml/#SCXMLEventProcessor','http://www.w3.org/TR/scxml'):
                 raise NotImplementedError('cpp send supports only literal local events')
             m=re.fullmatch(r'([0-9]+(?:\.[0-9]+)?)(ms|s)',delay)

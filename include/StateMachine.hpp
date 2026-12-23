@@ -81,6 +81,7 @@ public:
     const std::string& currentEventType() const noexcept { return current_event_type_; }
     void send(const std::string& event, std::chrono::milliseconds delay, const std::string& sendid = {});
     void sendToCurrentEventOrigin(const std::string& event);
+    void sendToInvokedChild(const std::string& id, const std::string& event);
     void sendToParent(const std::string& event, std::chrono::milliseconds delay);
     void sendValueToParent(const std::string& event, const Value& payload);
     Value serializeCurrentEvent(const std::string& fields, const std::string& separator) const;

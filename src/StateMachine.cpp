@@ -319,6 +319,13 @@ Value StateMachine::serializeCurrentEvent(const std::string& fields,const std::s
     return Value::stringValue(result);
 }
 
+void StateMachine::sendToInvokedChild(const std::string& id,const std::string& event) {
+    for(auto& inv:invocations_) if(inv.id==id && inv.child && !inv.completed && active_[inv.owner]) {
+        inv.child->dispatch(event);
+        return;
+    }
+    raise("error.communication");
+}
 void StateMachine::sendToParent(const std::string& event,std::chrono::milliseconds delay) {
     if(!parent_event_callback_) throw std::runtime_error("#_parent requires invoked child");
     if(delay.count()<=0) parent_event_callback_(event,Value::undefinedValue(),{});
