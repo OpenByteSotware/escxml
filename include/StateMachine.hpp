@@ -8,18 +8,20 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <map>
 #include <vector>
 namespace escxml {
 enum class Status { processed, invalid_definition, step_limit };
 enum class Kind { atomic, compound, parallel, final_state, shallow_history, deep_history };
 class StateMachine;
 struct Value {
-    enum class Type { undefined, null_value, boolean, number, string };
+    enum class Type { undefined, null_value, boolean, number, string, object };
     Type type = Type::undefined;
     bool boolean = false;
     double number = 0.0;
     std::string text;
     std::u16string utf16;
+    std::map<std::string, Value> properties;
     static Value undefinedValue() { return {}; }
     static Value nullValue() { Value v; v.type=Type::null_value; return v; }
     static Value booleanValue(bool x) { Value v; v.type=Type::boolean; v.boolean=x; return v; }
@@ -87,6 +89,8 @@ public:
     void sendValueToParent(const std::string& event, const Value& payload);
     Value serializeCurrentEvent(const std::string& fields, const std::string& separator) const;
     Status dispatchWithMetadata(const std::string& event, const Value& payload, const EventMetadata& meta);
+    void sendPayload(const std::string& event, const Value& payload);
+    Value currentEventDataProperty(const std::string& key) const;
     void sendArray(const std::string& event, const std::vector<Value>& data);
     void cancel(const std::string& sendid);
     void setArray(const std::string& name, const std::vector<Value>& elements);

@@ -365,6 +365,17 @@ void StateMachine::sendToCurrentEventOrigin(const std::string& event) {
     }
     send(event,std::chrono::milliseconds(0));
 }
+void StateMachine::sendPayload(const std::string& event, const Value& payload) {
+    external_.push_back(event); external_payloads_.push_back({payload});
+    EventMetadata meta; meta.origin=std::string("#_scxml_")+session_id_;
+    meta.origintype="http://www.w3.org/TR/scxml/#SCXMLEventProcessor";
+    external_metadata_.push_back(std::move(meta));
+}
+Value StateMachine::currentEventDataProperty(const std::string& key) const {
+    if(current_event_data_.type!=Value::Type::object) return Value::undefinedValue();
+    auto it=current_event_data_.properties.find(key);
+    return it==current_event_data_.properties.end()?Value::undefinedValue():it->second;
+}
 void StateMachine::sendArray(const std::string& event, const std::vector<Value>& data) {
     external_.push_back(event); external_payloads_.push_back(data); external_metadata_.emplace_back();
 }

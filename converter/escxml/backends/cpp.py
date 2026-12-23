@@ -158,6 +158,7 @@ def expression_tree_cpp(expression):
         if isinstance(n,ast.Subscript) and isinstance(n.value,ast.Attribute) and isinstance(n.value.value,ast.Name) and n.value.value.id=='_event' and n.value.attr=='data':
             if not isinstance(n.slice,ast.Constant) or type(n.slice.value) is not int or n.slice.value<0: raise NotImplementedError('cpp event data index')
             return 'm.currentEventDataAt(%d)' % n.slice.value
+        if isinstance(n,ast.Attribute) and isinstance(n.value,ast.Attribute) and isinstance(n.value.value,ast.Name) and n.value.value.id=='_event' and n.value.attr=='data': return 'm.currentEventDataProperty(%s)' % quoted(n.attr)
         if isinstance(n,ast.Attribute) and isinstance(n.value,ast.Name) and n.value.id=='_event' and n.attr=='data': return 'm.currentEventData()'
         if isinstance(n,ast.Name) and n.id in ('_sessionid','_name'):
             return 'escxml::Value::stringValue(m.%s())' % ('sessionId' if n.id=='_sessionid' else 'machineName')
@@ -311,6 +312,21 @@ def actions_cpp(actions):
             if event and re.fullmatch(r'#_[A-Za-z_][A-Za-z_0-9]*', attrs.get('target','')) and attrs['target'] not in ('#_parent','#_internal') and attrs.get('type','') in ('','http://www.w3.org/TR/scxml/#SCXMLEventProcessor','http://www.w3.org/TR/scxml') and not any(k in attrs for k in ('eventexpr','targetexpr','typeexpr','namelist')):
                 parts.append('m.sendToInvokedChild(%s, %s);' % (quoted(attrs['target'][2:]),quoted(event)))
                 continue
+            # Bounded structured local event payload: namelist + param, or scalar content.
+            if event and attrs.get('namelist') and not any(k in attrs for k in ('eventexpr','targetexpr','typeexpr')) and attrs.get('target','') in ('','#_scxml_session') and attrs.get('type','') in ('','http://www.w3.org/TR/scxml/#SCXMLEventProcessor','http://www.w3.org/TR/scxml') and delay=='0ms':
+                fields=[]
+                for name in attrs['namelist'].split():
+                    if not re.fullmatch(IDENT,name): raise NotImplementedError('cpp send namelist identifier')
+                    fields.append((name,'m.getValue(%s)' % quoted(name)))
+                for child in action.children:
+                    if child.kind!='param': raise NotImplementedError('cpp send mixed payload')
+                    name=child.attributes.get('name','')
+                    if not name: raise NotImplementedError('cpp param name')
+                    fields.append((name,tagged_literal(child.attributes.get('expr',''))))
+                if len(fields)>16: raise NotImplementedError('cpp send object exceeds 16 fields')
+                pairs=', '.join('{%s, %s}'%(quoted(k),v) for k,v in fields)
+                parts.append('m.sendPayload(%s, [] { escxml::Value v; v.type=escxml::Value::Type::object; return v; }());' % quoted(event) if not fields else '{ escxml::Value payload; payload.type=escxml::Value::Type::object; payload.properties = {%s}; m.sendPayload(%s, payload); }' % (pairs,quoted(event)))
+                continue
             if not event or any(k in attrs for k in ('eventexpr','targetexpr','typeexpr','namelist')) or attrs.get('target','') not in ('','#_internal','#_scxml_session','#_parent') or attrs.get('type','') not in ('','http://www.w3.org/TR/scxml/#SCXMLEventProcessor','http://www.w3.org/TR/scxml'):
                 raise NotImplementedError('cpp send supports only literal local events')
             m=re.fullmatch(r'([0-9]+(?:\.[0-9]+)?)(ms|s)',delay)
@@ -323,6 +339,9 @@ def actions_cpp(actions):
                 if len(action.children)!=1 or action.children[0].kind!='content':
                     raise NotImplementedError('cpp send content requires one array expression')
                 content=action.children[0].attributes.get('expr','').strip()
+                if not content and action.children[0].text and millis==0 and attrs.get('target')!='#_internal':
+                    parts.append('m.sendPayload(%s, escxml::Value::stringValue(%s));' % (quoted(event),quoted(action.children[0].text.strip())))
+                    continue
                 if content.startswith('[') and millis==0 and attrs.get('target')!='#_internal':
                     parts.append('m.sendArray(%s, %s);' % (quoted(event),array_literal(content)))
                 elif attrs.get('target')=='#_parent' and millis==0 and serializer_expression(content):
