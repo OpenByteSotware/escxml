@@ -308,7 +308,7 @@ def actions_cpp(actions):
                 parts.append('if (m.getString(%s) == std::string("#_scxml_") + m.sessionId()) m.send(%s, std::chrono::milliseconds(0)); else m.raise("error.communication");' % (quoted(name),quoted(event)))
                 continue
             if event and attrs.get('target') and not attrs['target'].startswith('#') and not any(k in attrs for k in ('eventexpr','targetexpr','typeexpr','namelist')):
-                parts.append('m.raise("error.communication");')
+                parts.append('m.raise("error.execution");')
                 continue
             if event and re.fullmatch(r'#_[A-Za-z_][A-Za-z_0-9]*', attrs.get('target','')) and attrs['target'] not in ('#_parent','#_internal','#_scxml_session') and attrs.get('type','') in ('','http://www.w3.org/TR/scxml/#SCXMLEventProcessor','http://www.w3.org/TR/scxml') and not any(k in attrs for k in ('eventexpr','targetexpr','typeexpr','namelist')):
                 parts.append('m.sendToInvokedChild(%s, %s);' % (quoted(attrs['target'][2:]),quoted(event)))
