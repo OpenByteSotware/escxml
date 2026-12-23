@@ -272,6 +272,11 @@ Status StateMachine::initialize() {
         for(auto it=path.rbegin();it!=path.rend();++it)
             if(!enter(*it,it+1==path.rend())) return Status::invalid_definition;
     }
+    if(finished_) {
+        // Termination exits the final state before notifying its invoker.
+        for(std::size_t i=states_.size();i>0;--i)
+            if(active_[i-1]) exit(static_cast<int>(i-1));
+    }
     checkCompletion();stabilize();startInvocations();
     if(!internal_.empty() || !external_.empty()) return process();
     return exhausted_ ? Status::step_limit : Status::processed;
@@ -1001,7 +1006,12 @@ Status StateMachine::process() {
                 inv.finalize(*this,current_event_data_); break;
             }
         }
-        transition(event);stabilize();startInvocations();
+        transition(event);
+        if(finished_) {
+            for(std::size_t i=states_.size();i>0;--i)
+                if(active_[i-1]) exit(static_cast<int>(i-1));
+        }
+        stabilize();startInvocations();
         if(exhausted_) return Status::step_limit;
     }
     current_event_.clear(); current_event_type_.clear(); current_event_data_=Value::undefinedValue();
