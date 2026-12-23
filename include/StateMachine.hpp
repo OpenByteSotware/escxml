@@ -99,6 +99,7 @@ public:
     void setArray(const std::string& name, const std::vector<Value>& elements);
     Value arrayAt(const std::string& name, std::size_t index) const;
     void arraySet(const std::string& name, std::size_t index, const Value& value);
+    bool hasArray(const std::string& name) const;
     std::size_t arrayLength(const std::string& name) const;
     std::size_t stringLength(const std::string& name) const;
     Value stringEvaluate(const Value& source, const std::string& method, const std::vector<Value>& arguments) const;
@@ -139,6 +140,7 @@ public:
     void copyValue(const std::string& destination, const std::string& source);
     void setString(const std::string& name, const std::string& value);
     std::string getString(const std::string& name) const;
+    static std::chrono::milliseconds parseDelayMilliseconds(const std::string& text);
     void setNumber(const std::string& name, double value);
     double getNumber(const std::string& name) const;
     std::string sendWithIdLocation(const std::string& event, std::chrono::milliseconds delay, const std::string& location);

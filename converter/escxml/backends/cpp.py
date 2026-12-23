@@ -276,7 +276,9 @@ def actions_cpp(actions):
             item=attrs.get('item','').strip()
             index=attrs.get('index','').strip()
             if not re.fullmatch(IDENT,array) or not re.fullmatch(IDENT,item) or (index and not re.fullmatch(IDENT,index)) or len({x for x in (array,item,index) if x}) != (3 if index else 2):
-                raise NotImplementedError('cpp foreach requires distinct simple array/item/index identifiers')
+                parts.append('m.raise("error.execution"); return;')
+                continue
+            parts.append('if (!m.hasArray(%s)) { m.raise("error.execution"); return; }' % quoted(array))
             # Each C++ for initializer owns its own variables, so nested loops are independent.
             body=('m.setValue(%s, m.arrayAt(%s, escx_i)); ' % (quoted(item),quoted(array)))
             if index: body+='m.setNumber(%s, static_cast<double>(escx_i)); ' % quoted(index)
@@ -291,9 +293,19 @@ def actions_cpp(actions):
             if attrs.get('namelist') and not re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*(?:\s+[A-Za-z_][A-Za-z_0-9]*)*',attrs['namelist']):
                 parts.append('m.raise("error.execution"); return;')
                 continue
+            dynamic_delay=None
             if 'delayexpr' in attrs:
-                try: delay=literal_string_expression(attrs['delayexpr'])
-                except NotImplementedError: raise NotImplementedError('cpp send delayexpr: '+attrs['delayexpr'])
+                expression=attrs['delayexpr'].strip()
+                if re.fullmatch(IDENT,expression): dynamic_delay=expression
+                else:
+                    try: delay=literal_string_expression(expression)
+                    except NotImplementedError: raise NotImplementedError('cpp send delayexpr: '+expression)
+            if event and re.fullmatch(IDENT,attrs.get('typeexpr','')) and not any(k in attrs for k in ('eventexpr','targetexpr','namelist','type','target')):
+                parts.append('if (m.getString(%s) == "http://www.w3.org/TR/scxml/#SCXMLEventProcessor" || m.getString(%s) == "http://www.w3.org/TR/scxml") m.send(%s, std::chrono::milliseconds(0)); else { m.raise("error.execution"); return; }' % (quoted(attrs['typeexpr']),quoted(attrs['typeexpr']),quoted(event)))
+                continue
+            if dynamic_delay and event and not action.children and not any(k in attrs for k in ('eventexpr','targetexpr','typeexpr','namelist','target','type','idlocation')):
+                parts.append('{ auto delay_ms=m.parseDelayMilliseconds(m.getString(%s)); if (delay_ms.count()<0) { m.raise("error.execution"); return; } m.send(%s, delay_ms, %s); }' % (quoted(dynamic_delay),quoted(event),quoted(attrs.get('id',''))))
+                continue
             if not event and re.fullmatch(IDENT,attrs.get('eventexpr','')) and not any(k in attrs for k in ('targetexpr','typeexpr','namelist')):
                 parts.append('m.send(m.getString(%s), std::chrono::milliseconds(0));' % quoted(attrs['eventexpr']))
                 continue
@@ -347,7 +359,7 @@ def actions_cpp(actions):
                 continue
             # Named parameters are captured when send executes, including delayed sends.
             if event and action.children and all(c.kind=='param' for c in action.children) and not any(k in attrs for k in ('eventexpr','targetexpr','typeexpr','namelist')) and attrs.get('target','') in ('','#_scxml_session'):
-                dm=re.fullmatch(r'([0-9]+(?:\.[0-9]+)?)(ms|s)',delay)
+                dm=re.fullmatch(r'((?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+))(ms|s)',delay)
                 millis=0 if delay=='0ms' else round(float(dm.group(1))*(1000 if dm.group(2)=='s' else 1)) if dm else None
                 if millis is None:
                     parts.append('m.raise("error.execution"); return;')
@@ -365,7 +377,7 @@ def actions_cpp(actions):
                 continue
             if not event or any(k in attrs for k in ('eventexpr','targetexpr','typeexpr','namelist')) or attrs.get('target','') not in ('','#_internal','#_scxml_session','#_parent') or attrs.get('type','') not in ('','http://www.w3.org/TR/scxml/#SCXMLEventProcessor','http://www.w3.org/TR/scxml'):
                 raise NotImplementedError('cpp send supports only literal local events')
-            m=re.fullmatch(r'([0-9]+(?:\.[0-9]+)?)(ms|s)',delay)
+            m=re.fullmatch(r'((?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+))(ms|s)',delay)
             if delay=='0ms': millis=0
             elif not m:
                 parts.append('m.raise("error.execution"); return;')

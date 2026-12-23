@@ -354,6 +354,16 @@ std::chrono::milliseconds StateMachine::timeUntilNextTimer() const {
     return std::chrono::duration_cast<std::chrono::milliseconds>(next-now)+std::chrono::milliseconds(1);
 }
 void StateMachine::raise(const std::string& event) {internal_.push_back(event);}
+std::chrono::milliseconds StateMachine::parseDelayMilliseconds(const std::string& text) {
+    std::size_t used=0;
+    try {
+        const double number=std::stod(text,&used);
+        const std::string unit=text.substr(used);
+        if((unit!="s" && unit!="ms") || !std::isfinite(number) || number<0 || number>1e9)
+            return std::chrono::milliseconds(-1);
+        return std::chrono::milliseconds(static_cast<long long>(std::llround(number*(unit=="s"?1000.0:1.0))));
+    } catch(const std::exception&) { return std::chrono::milliseconds(-1); }
+}
 void StateMachine::send(const std::string& event, std::chrono::milliseconds delay, const std::string& sendid) {
     if(delay.count()<=0) {
         external_.push_back(event); external_payloads_.emplace_back();
@@ -524,6 +534,7 @@ void StateMachine::arraySet(const std::string& name, std::size_t index, const Va
     if(index>=it->second.size()) it->second.resize(index+1U, Value::undefinedValue());
     it->second[index]=value;
 }
+bool StateMachine::hasArray(const std::string& name) const { return arrays_.find(name)!=arrays_.end(); }
 std::size_t StateMachine::arrayLength(const std::string& name) const {
     const auto it=arrays_.find(name);
     return it==arrays_.end() ? 0 : it->second.size();
