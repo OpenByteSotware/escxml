@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" datamodel="ecmascript" name="machine_b" initial="waiting">
+  <state id="waiting">
+    <transition event="request" target="await_ack"><send event="response" target="#_scxml_machine_a"/></transition>
+    <transition event="acknowledge" target="fail"/>
+  </state>
+  <state id="await_ack">
+    <transition event="acknowledge" target="pass"/>
+    <transition event="request" target="fail"/>
+  </state>
+  <final id="pass"/><final id="fail"/>
+</scxml>

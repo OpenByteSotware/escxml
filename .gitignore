@@ -428,3 +428,4 @@ FodyWeavers.xsd
 /build-vs
 /generated
 /generated_cpp
+/converter/tests/.generated_multimachine

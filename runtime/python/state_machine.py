@@ -54,12 +54,18 @@ class StateMachine:
         self.final_state=None
         self.steps=0
         self.completed=set()
+        self.initialized=False
+        self.send_callback=None
 
     def actions(self,items):
         for a in items:
             attr=a['attrs']
             if a['kind']=='assign': self.values[attr['location']]=expression(attr['expr'],self.values)
             elif a['kind']=='raise': self.queue.append(attr['event'])
+            elif a['kind']=='send':
+                if self.send_callback is None:
+                    raise RuntimeError('SCXML send requires a registered session router')
+                self.send_callback(attr['target'],attr['event'])
 
     def children(self, sid):
         return [s['id'] for s in self.spec['states'] if s['parent']==sid]
@@ -192,9 +198,11 @@ class StateMachine:
         self.queue.append(event)
 
     def run(self,max_steps=10000):
-        for d in self.spec['data']: self.values[d['id']]=expression(d['expr'],self.values)
-        roots=self.spec['initial'] or [s['id'] for s in self.spec['states'] if s['parent'] is None][:1]
-        for r in roots: self.enter(r)
+        if not self.initialized:
+            self.initialized=True
+            for d in self.spec['data']: self.values[d['id']]=expression(d['expr'],self.values)
+            roots=self.spec['initial'] or [s['id'] for s in self.spec['states'] if s['parent'] is None][:1]
+            for r in roots: self.enter(r)
         while self.final_state is None:
             self.steps+=1
             if self.steps>max_steps: raise RuntimeError('SCXML stabilization step limit')

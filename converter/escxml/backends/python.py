@@ -23,10 +23,14 @@ class PythonBackend(Backend):
                         if a.kind in ('__scxml_block', '__script_group'):
                             result.extend(actions(a.children))
                             continue
-                        if a.kind not in ('assign','raise') or a.children:
+                        if a.kind not in ('assign','raise','send') or a.children:
                             raise NotImplementedError('python stage 1 action: '+a.kind)
                         if a.kind=='assign' and (not IDENT.fullmatch(a.attributes.get('location','')) or not a.attributes.get('expr')):
                             raise NotImplementedError('python stage 1 assignment')
+                        if a.kind=='send':
+                            attrs=a.attributes
+                            if not attrs.get('event') or not attrs.get('target','').startswith('#_scxml_') or any(attrs.get(k) for k in ('eventexpr','targetexpr','delay','delayexpr','typeexpr','namelist')):
+                                raise NotImplementedError('python stage 4: only immediate literal SCXML session send')
                         result.append({'kind':a.kind,'attrs':a.attributes})
                     return result
                 transitions=[]

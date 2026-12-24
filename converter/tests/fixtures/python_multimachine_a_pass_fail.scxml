@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" datamodel="ecmascript" name="machine_a" initial="waiting">
+  <state id="waiting">
+    <onentry><send event="request" target="#_scxml_machine_b"/></onentry>
+    <transition event="response" target="pass"><send event="acknowledge" target="#_scxml_machine_b"/></transition>
+    <transition event="error.communication" target="fail"/>
+  </state>
+  <final id="pass"/><final id="fail"/>
+</scxml>
