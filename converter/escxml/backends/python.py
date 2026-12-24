@@ -23,6 +23,25 @@ class PythonBackend(Backend):
                         if a.kind in ('__scxml_block', '__script_group'):
                             result.extend(actions(a.children))
                             continue
+                        if a.kind=='if':
+                            condition=a.attributes.get('cond')
+                            if not condition: raise NotImplementedError('python if requires cond')
+                            branches=[]
+                            body=[]
+                            for child in a.children:
+                                if child.kind in ('elseif','else'):
+                                    branches.append({'cond':condition,'actions':actions(body)})
+                                    condition=child.attributes.get('cond') if child.kind=='elseif' else None
+                                    if child.kind=='elseif' and not condition:
+                                        raise NotImplementedError('python elseif requires cond')
+                                    body=list(child.children)
+                                else:
+                                    body.append(child)
+                            branches.append({'cond':condition,'actions':actions(body)})
+                            if any(branch['cond'] is None for branch in branches[:-1]):
+                                raise NotImplementedError('python else must be last')
+                            result.append({'kind':'if','branches':branches})
+                            continue
                         if a.kind not in ('assign','raise','send') or a.children:
                             raise NotImplementedError('python stage 1 action: '+a.kind)
                         if a.kind=='assign' and (not IDENT.fullmatch(a.attributes.get('location','')) or not a.attributes.get('expr')):

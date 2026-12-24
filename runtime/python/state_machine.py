@@ -6,7 +6,7 @@ import re
 class ExpressionError(ValueError):
     pass
 
-def expression(text, values):
+def expression(text, values, in_state=None):
     if text is None: return None
     s=text.strip()
     s=re.sub(r'\btrue\b','True',s)
@@ -19,6 +19,11 @@ def expression(text, values):
     def ev(n):
         if isinstance(n,ast.Constant) and type(n.value) in (str,int,float,bool,type(None)): return n.value
         if isinstance(n,ast.Name) and n.id in values: return values[n.id]
+        if (isinstance(n,ast.Call) and isinstance(n.func,ast.Name) and
+                n.func.id=='In' and len(n.args)==1 and not n.keywords and
+                isinstance(n.args[0],ast.Constant) and isinstance(n.args[0].value,str)):
+            if in_state is None: raise ExpressionError('In() requires active-state context')
+            return in_state(n.args[0].value)
         if isinstance(n,ast.BinOp) and isinstance(n.op,(ast.Add,ast.Sub,ast.Mult,ast.Div,ast.Mod)):
             a,b=ev(n.left),ev(n.right)
             return {ast.Add:lambda:a+b,ast.Sub:lambda:a-b,ast.Mult:lambda:a*b,ast.Div:lambda:a/b,ast.Mod:lambda:a%b}[type(n.op)]()
@@ -57,11 +62,21 @@ class StateMachine:
         self.initialized=False
         self.send_callback=None
 
+    def in_state(self, state_id):
+        if state_id not in self.states:
+            return False
+        return state_id in self.active
+
     def actions(self,items):
         for a in items:
-            attr=a['attrs']
-            if a['kind']=='assign': self.values[attr['location']]=expression(attr['expr'],self.values)
+            attr=a.get('attrs',{})
+            if a['kind']=='assign': self.values[attr['location']]=expression(attr['expr'],self.values,self.in_state)
             elif a['kind']=='raise': self.queue.append(attr['event'])
+            elif a['kind']=='if':
+                for branch in a['branches']:
+                    if branch['cond'] is None or expression(branch['cond'],self.values,self.in_state):
+                        self.actions(branch['actions'])
+                        break
             elif a['kind']=='send':
                 if self.send_callback is None:
                     raise RuntimeError('SCXML send requires a registered session router')
@@ -129,7 +144,7 @@ class StateMachine:
                     if event is None and t['events']: continue
                     if event is not None and (not t['events'] or not any(
                         event==e or event.startswith(e+'.') or e=='*' for e in t['events'])): continue
-                    if t['condition'] and not expression(t['condition'],self.values): continue
+                    if t['condition'] and not expression(t['condition'],self.values,self.in_state): continue
                     found=t
                     break
                 if found is not None:
