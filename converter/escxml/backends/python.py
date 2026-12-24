@@ -44,27 +44,38 @@ class PythonBackend(Backend):
         spec={'name':machine.name or dest.name,'initial':machine.initial,'states':states,'data':[{'id':d.id,'expr':d.expression} for d in machine.data]}
         (dest/'machine.json').write_text(json.dumps(spec,indent=2)+'\n',encoding='utf-8')
         shutil.copyfile(Path(__file__).resolve().parents[3]/'runtime/python/state_machine.py',dest/'state_machine.py')
-        expected=options.explicit_final
-        (dest/'main.py').write_text('''#!/usr/bin/env python3
+        (dest/'machine.py').write_text('''"""Generated ESCXML machine factory. Safe to load alongside other machines."""
+import importlib.util
 import json
 from pathlib import Path
-from state_machine import StateMachine
+
+HERE = Path(__file__).resolve().parent
+
+def create_machine():
+    runtime_path = HERE / 'state_machine.py'
+    # A private module per generated machine avoids sys.modules collisions.
+    module_spec = importlib.util.spec_from_file_location(
+        '_escxml_runtime_' + str(abs(hash(str(HERE)))), runtime_path)
+    runtime = importlib.util.module_from_spec(module_spec)
+    module_spec.loader.exec_module(runtime)
+    data = json.loads((HERE / 'machine.json').read_text(encoding='utf-8'))
+    return runtime.StateMachine(data)
+''',encoding='utf-8')
+        expected=options.explicit_final
+        (dest/'main.py').write_text('''#!/usr/bin/env python3
+from pathlib import Path
+import importlib.util
+
+HERE = Path(__file__).resolve().parent
+module_spec = importlib.util.spec_from_file_location('escxml_generated_machine', HERE / 'machine.py')
+module = importlib.util.module_from_spec(module_spec)
+module_spec.loader.exec_module(module)
 
 def main():
-    spec=json.loads((Path(__file__).resolve().parent/'machine.json').read_text(encoding='utf-8'))
-    machine=StateMachine(spec)
+    machine = module.create_machine()
     machine.run()
-    return 0 if machine.final_state == %r else 1
+    return 0 if machine.final_state == EXPECTED else 1
 
 if __name__ == '__main__':
     raise SystemExit(main())
-''' % expected if expected else '''#!/usr/bin/env python3
-import json
-from pathlib import Path
-from state_machine import StateMachine
-spec=json.loads((Path(__file__).resolve().parent/'machine.json').read_text(encoding='utf-8'))
-if __name__=='__main__':
-    machine=StateMachine(spec)
-    machine.run()
-    raise SystemExit(1 if machine.final_state=='fail' else 0)
-''',encoding='utf-8')
+'''.replace('EXPECTED',repr(expected) if expected else "'fail'"),encoding='utf-8')

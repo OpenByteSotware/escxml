@@ -2,7 +2,14 @@
 REM python converter\escxmlc.py  --backend cpp --output generated --name --explicit-final pass
 
 python converter\escxmlc.py converter\tests\fixtures\cpp_stage1_pass_fail.scxml --backend python --output generated --name py_stage1 --explicit-final pass
-python converter\escxmlc.py converter\tests\fixtures\cpp_stage2_parallel_pass_fail.scxml --backend python --output generated --name cpp_stage2_parallel_pass --explicit-final pass
+python converter\escxmlc.py converter\tests\fixtures\cpp_stage2_parallel_pass_fail.scxml --backend python --output generated --name stage2_parallel_pass --explicit-final pass
+python converter\escxmlc.py converter\tests\fixtures\cpp_stage11_numeric_pass_fail.scxml --backend python --output generated --name stage11_numeric_pass --explicit-final pass
+python converter\escxmlc.py converter\tests\fixtures\cpp_stage10_assign_pass_fail.scxml --backend python --output generated --name stage10_assign_pass --explicit-final pass
+
+
+
+
+
 
 python converter\build_python.py --output generated
 
@@ -92,13 +99,6 @@ python converter\escxmlc.py converter\tests\fixtures\cpp_stage13_truthiness_pass
 python converter\escxmlc.py converter\tests\fixtures\cpp_stage12_tagged_pass_fail.scxml --backend cpp --output generated --name cpp_stage12_tagged_values_pass --explicit-final pass
 
 
-
-
-
-python converter\escxmlc.py converter\tests\fixtures\cpp_stage11_numeric_pass_fail.scxml --backend cpp --output generated --name cpp_stage11_numeric_pass --explicit-final pass
-
-
-python converter\escxmlc.py converter\tests\fixtures\cpp_stage10_assign_pass_fail.scxml --backend cpp --output generated --name cpp_stage10_assign_pass --explicit-final pass
 
 
 python converter\escxmlc.py converter\tests\fixtures\cpp_stage9_idlocation_pass_fail.scxml --backend cpp --output generated --name stage9_idlocation_pass --explicit-final pass

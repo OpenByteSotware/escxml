@@ -70,7 +70,7 @@ class StateMachine:
             child=self.states[child]['parent']
         return False
 
-    def enter(self,id):
+    def enter(self,id,descend=True):
         s=self.states[id]
         self.active.append(id)
         self.actions(s['onentry'])
@@ -79,6 +79,8 @@ class StateMachine:
                 self.final_state=id
             else:
                 self.check_completion(s['parent'])
+        elif not descend:
+            return
         elif s['kind']=='parallel':
             for c in self.children(id): self.enter(c)
             self.check_completion(id)
@@ -99,30 +101,95 @@ class StateMachine:
             self.queue.append('done.state.'+id)
             self.check_completion(s['parent'])
 
-    def transition(self,t):
-        target=t['targets'][0] if t['targets'] else None
-        if target is None:
+    def ancestors(self, sid):
+        result=[]
+        while sid is not None:
+            result.append(sid)
+            sid=self.states[sid]['parent']
+        return result
+
+    def enabled(self, event):
+        # Atomic leaves first, ancestors after their descendants. Document order
+        # breaks ties, while a descendant transition preempts its ancestor.
+        leaves=[sid for sid in self.active if not any(
+            other != sid and self.is_descendant(other,sid) for other in self.active)]
+        selected=[]
+        claimed=set()
+        for leaf in leaves:
+            for sid in self.ancestors(leaf):
+                if sid in claimed: break
+                found=None
+                for t in self.states[sid]['transitions']:
+                    if event is None and t['events']: continue
+                    if event is not None and (not t['events'] or not any(
+                        event==e or event.startswith(e+'.') or e=='*' for e in t['events'])): continue
+                    if t['condition'] and not expression(t['condition'],self.values): continue
+                    found=t
+                    break
+                if found is not None:
+                    selected.append((sid,found))
+                    claimed.update(self.ancestors(sid))
+                    break
+        # Select nonconflicting transitions, respecting region separation.
+        accepted=[]
+        exited=set()
+        for sid,t in selected:
+            domain=self.domain(sid,t)
+            exits=self.exit_set(domain,sid,t)
+            if exits & exited: continue
+            accepted.append((sid,t,domain,exits))
+            exited.update(exits)
+        return accepted
+
+    def domain(self, source, t):
+        targets=t['targets']
+        if not targets: return None
+        # External transitions exit their source, including self-transitions.
+        for ancestor in self.ancestors(source):
+            if ancestor in self.states and self.states[ancestor]['kind']=='state' and all(
+                self.is_descendant(target,ancestor) and target != ancestor for target in targets):
+                return ancestor
+        for ancestor in self.ancestors(source)[1:]:
+            if all(self.is_descendant(target,ancestor) for target in targets): return ancestor
+        return None
+
+    def exit_set(self,domain,source,t):
+        if not t['targets']: return set()
+        if domain is None: return set(self.active)
+        # Exit descendants of domain; when domain is the source, exit it too
+        # for external transitions to descendants.
+        return {sid for sid in self.active if self.is_descendant(sid,domain)
+                and (sid != domain or domain == source)}
+
+    def take(self, transitions):
+        exits=set().union(*(entry[3] for entry in transitions))
+        for sid in reversed(self.active[:]):
+            if sid in exits:
+                self.actions(self.states[sid]['onexit'])
+                self.active.remove(sid)
+                self.completed.discard(sid)
+        for source,t,domain,_ in transitions:
             self.actions(t['actions'])
-            return
-        # Stage 2: transitions exiting to root states. General LCCA domains
-        # and simultaneous cross-region transitions are a later stage.
-        if self.states[target]['parent'] is not None:
-            raise NotImplementedError('stage 2: nested transition targets pending')
-        for sid in reversed(self.active):
-            self.actions(self.states[sid]['onexit'])
-        self.active.clear()
-        self.completed.clear()
-        self.actions(t['actions'])
-        self.enter(target)
+        for source,t,domain,_ in transitions:
+            for target in t['targets']:
+                chain=[]
+                cur=target
+                while cur is not None and cur != domain and cur not in self.active:
+                    chain.append(cur)
+                    cur=self.states[cur]['parent']
+                for sid in reversed(chain):
+                    self.enter(sid, descend=(sid==target))
 
     def select(self,event):
-        for sid in reversed(self.active):
-            for t in self.states[sid]['transitions']:
-                if event is None and t['events']: continue
-                if event is not None and (not t['events'] or not any(event==e or event.startswith(e+'.') or e=='*' for e in t['events'])): continue
-                if t['condition'] and not expression(t['condition'],self.values): continue
-                return t
-        return None
+        return self.enabled(event)
+
+    def transition(self,t):
+        # Compatibility for callers using a transition dictionary.
+        source=next(sid for sid in self.active if t in self.states[sid]['transitions'])
+        self.take([(source,t,self.domain(source,t),self.exit_set(self.domain(source,t),source,t))])
+
+    def post(self,event):
+        self.queue.append(event)
 
     def run(self,max_steps=10000):
         for d in self.spec['data']: self.values[d['id']]=expression(d['expr'],self.values)
@@ -132,9 +199,9 @@ class StateMachine:
             self.steps+=1
             if self.steps>max_steps: raise RuntimeError('SCXML stabilization step limit')
             t=self.select(None)
-            if t is not None: self.transition(t); continue
+            if t: self.take(t); continue
             if not self.queue: break
             event=self.queue.popleft()
             t=self.select(event)
-            if t is not None: self.transition(t)
+            if t: self.take(t)
         return self.final_state
