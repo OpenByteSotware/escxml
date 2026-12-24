@@ -15,8 +15,8 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.cpp_external_host and args.backend != "cpp":
         parser.error("--cpp-external-host requires --backend cpp")
-    if args.explicit_final is not None and args.backend not in ("c", "cpp"):
-        parser.error("--explicit-final is supported only with --backend c or cpp")
+    if args.explicit_final is not None and args.backend not in ("c", "cpp", "python"):
+        parser.error("--explicit-final is supported only with --backend c, cpp or python")
     try:
         machine = parse_file(args.input)
         get(args.backend).emit(machine, args.output, args)

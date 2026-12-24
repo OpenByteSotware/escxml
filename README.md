@@ -210,13 +210,18 @@ python converter\escxmlc.py converter\tests\fixtures\structural.scxml --backend 
 
 python converter\escxmlc.py converter\tests\fixtures\structural.scxml --backend analysis-json --output structural.analysis.json
 
-## include host call back
+## include host call back for testing callback functions in automated tests and as an example to use, don't use this command line for production output
  --cpp-external-host
 
 ## run the converter for c++
 python converter/escxmlc.py machine.scxml --backend cpp --output generatedcpp --name machine
 python converter/escxmlc.py converter/tests/fixtures/cpp_stage1_pass_fail.scxml --backend cpp -o generated_cpp --name cpp_stage1 --explicit-final pass
 
+## run the converter for Pythonpython converter\escxmlc.py ^
+  conformance\w3c\mandatory\Auto\test404.scxml --backend python --output generated --name w3c_test404_pass --explicit-final pass
+
+## run the generate source
+python generated\w3c_test404_pass\main.py
 
 # generate C code from an SCXML file
 python converter\escxmlc.py converter\tests\fixtures\structural.scxml --backend c --output generated --name structural
