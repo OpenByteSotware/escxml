@@ -249,7 +249,7 @@ def actions_cpp(actions):
     parts = []
     for action in actions:
         if action.kind in ('__scxml_block', '__script_group'):
-            parts.append(actions_cpp(action.children))
+            parts.append('([&]() { %s }());' % actions_cpp(action.children))
         elif action.kind == 'if':
             branches=[]; body=[]; condition=action.attributes.get('cond')
             if not condition: raise NotImplementedError('cpp if requires condition')
@@ -282,7 +282,7 @@ def actions_cpp(actions):
             # Each C++ for initializer owns its own variables, so nested loops are independent.
             body=('m.setValue(%s, m.arrayAt(%s, escx_i)); ' % (quoted(item),quoted(array)))
             if index: body+='m.setNumber(%s, static_cast<double>(escx_i)); ' % quoted(index)
-            body+=actions_cpp(action.children)
+            body+=actions_cpp(action.children).replace('m.raise("error.execution");', 'm.raise("error.execution"); return;')
             parts.append('{ const std::size_t escx_count=m.arrayLength(%s); for(std::size_t escx_i=0; escx_i<escx_count; ++escx_i) { %s } }' % (quoted(array),body))
         elif action.kind == 'raise' and action.attributes.get('event'):
             parts.append('m.raise(%s);' % quoted(action.attributes['event']))
@@ -317,10 +317,10 @@ def actions_cpp(actions):
                 continue
             if event and re.fullmatch(IDENT, attrs.get('targetexpr','')) and not any(k in attrs for k in ('eventexpr','typeexpr','namelist','target')):
                 name=attrs['targetexpr']
-                parts.append('if (m.getString(%s) == std::string("#_scxml_") + m.sessionId()) m.send(%s, std::chrono::milliseconds(0)); else m.raise("error.communication");' % (quoted(name),quoted(event)))
+                parts.append('if (m.getString(%s) == "#_internal") m.raise(%s); else if (m.getString(%s) == std::string("#_scxml_") + m.sessionId()) m.send(%s, std::chrono::milliseconds(0)); else m.raise("error.communication");' % (quoted(name),quoted(event),quoted(name),quoted(event)))
                 continue
             if event and attrs.get('target') and not attrs['target'].startswith('#') and not any(k in attrs for k in ('eventexpr','targetexpr','typeexpr','namelist')):
-                parts.append('m.raise("error.execution");')
+                parts.append('m.raise("error.execution"); return;')
                 continue
             if event and re.fullmatch(r'#_[A-Za-z_][A-Za-z_0-9]*', attrs.get('target','')) and attrs['target'] not in ('#_parent','#_internal','#_scxml_session') and attrs.get('type','') in ('','http://www.w3.org/TR/scxml/#SCXMLEventProcessor','http://www.w3.org/TR/scxml') and not any(k in attrs for k in ('eventexpr','targetexpr','typeexpr','namelist')):
                 parts.append('m.sendToInvokedChild(%s, %s);' % (quoted(attrs['target'][2:]),quoted(event)))
@@ -488,6 +488,9 @@ def actions_cpp(actions):
                 continue
             if expression.strip() in ('true','false','null','undefined'):
                 parts.append('m.setValue(%s, %s);' % (quoted(location),tagged_literal(expression)))
+                continue
+            if expression.strip() in ('return', 'throw', 'break', 'continue'):
+                parts.append('m.raise("error.execution"); return;')
                 continue
             if re.fullmatch(IDENT,expression.strip()):
                 parts.append('m.copyValue(%s, %s);' % (quoted(location),quoted(expression.strip())))

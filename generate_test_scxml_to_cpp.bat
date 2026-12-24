@@ -815,6 +815,29 @@ python converter\escxmlc.py conformance\w3c\mandatory\Auto\test148.scxml --backe
 python converter\escxmlc.py conformance\w3c\mandatory\Auto\test147.scxml --backend cpp --output generated --name w3c_test147_pass --explicit-final pass
 
 
+python converter\escxmlc.py converter\tests\fixtures\invoke_unbound_pass_fail.scxml --backend cpp --output generated --name invoke_unbounded_pass --explicit-final pass
+
+python converter\escxmlc.py converter\tests\fixtures\invalid_assignment_event_type_pass_fail.scxml --backend cpp --output generated --name invalid_assignment_event_type_pass --explicit-final pass
+
+python converter\escxmlc.py converter\tests\fixtures\invalid_send_abandon_pass_fail.scxml --backend cpp --output generated --name invalid_send_abandon_pass --explicit-final pass
+
+
+python converter\escxmlc.py converter\tests\fixtures\separate_onexit_blocks_pass_fail.scxml --backend cpp --output generated --name seperate_onexit_blocks_pass --explicit-final pass
+
+
+python converter\escxmlc.py converter\tests\fixtures\separate_onentry_blocks_pass_fail.scxml --backend cpp --output generated --name seperate_onentry_blocks_pass --explicit-final pass
+
+
+python converter\escxmlc.py converter\tests\fixtures\invalid_return_condition_pass_fail.scxml --backend cpp --output generated --name invalid_return_condition_pass --explicit-final pass
+
+
+python converter\escxmlc.py converter\tests\fixtures\send_namelist_param_pass_fail.scxml --backend cpp --output generated --name send_namelist_param_pass --explicit-final pass
+
+python converter\escxmlc.py converter\tests\fixtures\parallel_cross_region_pass_fail.scxml --backend cpp --output generated --name parallel_cross_region_pass --explicit-final pass
+
+python converter\escxmlc.py converter\tests\fixtures\nonexistent_session_pass_fail.scxml --backend cpp --output generated --name nonexistent_session_pass_fail --explicit-final pass
+
+
 
 exit /b 0
 
@@ -847,28 +870,6 @@ REM python converter\escxmlc.py converter/tests/fixtures/benchmark_256_states.sc
 
 
 
-
-python converter\escxmlc.py converter\tests\fixtures\invoke_unbound_pass_fail.scxml --backend c --output generated --name invoke_unbounded_pass --explicit-final pass
-
-python converter\escxmlc.py converter\tests\fixtures\invalid_assignment_event_type_pass_fail.scxml --backend c --output generated --name invalid_assignment_event_type_pass --explicit-final pass
-
-python converter\escxmlc.py converter\tests\fixtures\invalid_send_abandon_pass_fail.scxml --backend c --output generated --name invalid_send_abandon_pass --explicit-final pass
-
-
-python converter\escxmlc.py converter\tests\fixtures\separate_onexit_blocks_pass_fail.scxml --backend c --output generated --name seperate_onexit_blocks_pass --explicit-final pass
-
-
-python converter\escxmlc.py converter\tests\fixtures\separate_onentry_blocks_pass_fail.scxml --backend c --output generated --name seperate_onentry_blocks_pass --explicit-final pass
-
-
-python converter\escxmlc.py converter\tests\fixtures\invalid_return_condition_pass_fail.scxml --backend c --output generated --name invalid_return_condition_pass --explicit-final pass
-
-
-python converter\escxmlc.py converter\tests\fixtures\send_namelist_param_pass_fail.scxml --backend c --output generated --name send_namelist_param_pass --explicit-final pass
-
-python converter\escxmlc.py converter\tests\fixtures\parallel_cross_region_pass_fail.scxml --backend c --output generated --name parallel_cross_region_pass --explicit-final pass
-
-python converter\escxmlc.py converter\tests\fixtures\nonexistent_session_pass_fail.scxml --backend c --output generated --name nonexistent_session_pass_fail --explicit-final pass
 
 
 
