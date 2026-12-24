@@ -3,6 +3,8 @@ import ast
 import collections
 import re
 
+UNDEFINED = object()
+
 class ExpressionError(ValueError):
     pass
 
@@ -12,13 +14,17 @@ def expression(text, values, in_state=None):
     s=re.sub(r'\btrue\b','True',s)
     s=re.sub(r'\bfalse\b','False',s)
     s=re.sub(r'\bnull\b','None',s)
+    s=re.sub(r'\bundefined\b','__undefined__',s)
     s=s.replace('===','==').replace('!==','!=').replace('&&',' and ').replace('||',' or ')
     s=re.sub(r'(?<![=!<>])!(?!=)',' not ',s).strip()
     try: node=ast.parse(s,mode='eval').body
     except SyntaxError as e: raise ExpressionError(str(e)) from e
     def ev(n):
         if isinstance(n,ast.Constant) and type(n.value) in (str,int,float,bool,type(None)): return n.value
+        if isinstance(n,ast.Name) and n.id == '__undefined__': return UNDEFINED
         if isinstance(n,ast.Name) and n.id in values: return values[n.id]
+        if isinstance(n,ast.Attribute) and isinstance(n.value,ast.Name) and n.value.id == '_event' and n.attr in ('name','data','type','origin','origintype','sendid','invokeid'):
+            return values.get('_event', {}).get(n.attr, UNDEFINED)
         if (isinstance(n,ast.Call) and isinstance(n.func,ast.Name) and
                 n.func.id=='In' and len(n.args)==1 and not n.keywords and
                 isinstance(n.args[0],ast.Constant) and isinstance(n.args[0].value,str)):
@@ -61,20 +67,24 @@ class StateMachine:
         self.completed=set()
         self.initialized=False
         self.send_callback=None
+        self.current_event={}
 
     def in_state(self, state_id):
         if state_id not in self.states:
             return False
         return state_id in self.active
 
+    def evaluate(self,text):
+        return expression(text,{**self.values,'_event':self.current_event},self.in_state)
+
     def actions(self,items):
         for a in items:
             attr=a.get('attrs',{})
-            if a['kind']=='assign': self.values[attr['location']]=expression(attr['expr'],self.values,self.in_state)
+            if a['kind']=='assign': self.values[attr['location']]=self.evaluate(attr['expr'])
             elif a['kind']=='raise': self.queue.append(attr['event'])
             elif a['kind']=='if':
                 for branch in a['branches']:
-                    if branch['cond'] is None or expression(branch['cond'],self.values,self.in_state):
+                    if branch['cond'] is None or self.evaluate(branch['cond']):
                         self.actions(branch['actions'])
                         break
             elif a['kind']=='send':
@@ -119,7 +129,9 @@ class StateMachine:
             done=any(self.states[c]['kind']=='final' and c in self.active for c in children)
         if done:
             self.completed.add(id)
-            self.queue.append('done.state.'+id)
+            final_child=next((c for c in children if self.states[c]['kind']=='final' and c in self.active),None)
+            payload=self.evaluate(self.states[final_child]['done_data']) if final_child and self.states[final_child].get('done_data') is not None else UNDEFINED
+            self.queue.append(('done.state.'+id,payload))
             self.check_completion(s['parent'])
 
     def ancestors(self, sid):
@@ -144,7 +156,7 @@ class StateMachine:
                     if event is None and t['events']: continue
                     if event is not None and (not t['events'] or not any(
                         event==e or event.startswith(e+'.') or e=='*' for e in t['events'])): continue
-                    if t['condition'] and not expression(t['condition'],self.values,self.in_state): continue
+                    if t['condition'] and not self.evaluate(t['condition']): continue
                     found=t
                     break
                 if found is not None:
@@ -234,7 +246,9 @@ class StateMachine:
             t=self.select(None)
             if t: self.take(t); continue
             if not self.queue: break
-            event=self.queue.popleft()
+            queued=self.queue.popleft()
+            event,payload=queued if isinstance(queued,tuple) else (queued,UNDEFINED)
+            self.current_event={'name':event,'data':payload,'type':'internal'}
             t=self.select(event)
             if t: self.take(t)
         return self.final_state

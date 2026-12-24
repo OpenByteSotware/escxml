@@ -57,7 +57,7 @@ class PythonBackend(Backend):
                     if len(t.targets)>1 or t.transition_type not in ('external','internal'):
                         raise NotImplementedError('python stage 1 transition targets/type')
                     transitions.append({'events':t.events,'condition':t.condition,'targets':t.targets,'type':t.transition_type,'actions':actions(t.executable)})
-                states.append({'id':s.id,'kind':s.kind,'parent':s.parent,'initial':s.initial,'onentry':actions(s.onentry),'onexit':actions(s.onexit),'transitions':transitions})
+                states.append({'id':s.id,'kind':s.kind,'parent':s.parent,'initial':s.initial,'onentry':actions(s.onentry),'onexit':actions(s.onexit),'transitions':transitions,'done_data':s.done_data_expression})
                 walk(s.states)
         walk(machine.states)
         for d in machine.data:
