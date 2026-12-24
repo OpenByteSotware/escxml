@@ -14,8 +14,8 @@ class PythonBackend(Backend):
         states = []
         def walk(nodes):
             for s in nodes:
-                if s.kind not in ('state', 'final') or s.invokes or s.history_type or s.initial_transition:
-                    raise NotImplementedError('python stage 1: state/final only; parallel, history and invoke are pending')
+                if s.kind not in ('state', 'final', 'parallel') or s.invokes or s.history_type or s.initial_transition:
+                    raise NotImplementedError('python stage 2: state/final/parallel only; history and invoke are pending')
                 if len(s.initial)>1: raise NotImplementedError('python stage 1: multiple initial targets')
                 def actions(items):
                     result=[]

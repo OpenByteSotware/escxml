@@ -222,6 +222,7 @@ python converter/escxmlc.py converter/tests/fixtures/cpp_stage1_pass_fail.scxml 
 
 ## run the generate source
 python generated\w3c_test404_pass\main.py
+run_python_tests.bat generated
 
 # generate C code from an SCXML file
 python converter\escxmlc.py converter\tests\fixtures\structural.scxml --backend c --output generated --name structural

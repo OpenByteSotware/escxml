@@ -53,6 +53,7 @@ class StateMachine:
         self.active=[]
         self.final_state=None
         self.steps=0
+        self.completed=set()
 
     def actions(self,items):
         for a in items:
@@ -60,33 +61,59 @@ class StateMachine:
             if a['kind']=='assign': self.values[attr['location']]=expression(attr['expr'],self.values)
             elif a['kind']=='raise': self.queue.append(attr['event'])
 
+    def children(self, sid):
+        return [s['id'] for s in self.spec['states'] if s['parent']==sid]
+
+    def is_descendant(self, child, parent):
+        while child is not None:
+            if child==parent: return True
+            child=self.states[child]['parent']
+        return False
+
     def enter(self,id):
         s=self.states[id]
         self.active.append(id)
         self.actions(s['onentry'])
         if s['kind']=='final':
-            if s['parent'] is None: self.final_state=id
-            else: raise NotImplementedError('stage 1 compound completion events')
+            if s['parent'] is None:
+                self.final_state=id
+            else:
+                self.check_completion(s['parent'])
+        elif s['kind']=='parallel':
+            for c in self.children(id): self.enter(c)
+            self.check_completion(id)
         else:
-            child=s['initial'] or [x['id'] for x in self.spec['states'] if x['parent']==id][:1]
+            child=s['initial'] or self.children(id)[:1]
             for c in child: self.enter(c)
+
+    def check_completion(self,id):
+        if id is None or id not in self.active or id in self.completed: return
+        s=self.states[id]
+        children=self.children(id)
+        if s['kind']=='parallel':
+            done=bool(children) and all(c in self.completed for c in children)
+        else:
+            done=any(self.states[c]['kind']=='final' and c in self.active for c in children)
+        if done:
+            self.completed.add(id)
+            self.queue.append('done.state.'+id)
+            self.check_completion(s['parent'])
 
     def transition(self,t):
         target=t['targets'][0] if t['targets'] else None
-        if target is not None:
-            # Stage 1 handles root-level transitions and nested entry paths.
-            while self.active:
-                sid=self.active.pop()
-                self.actions(self.states[sid]['onexit'])
+        if target is None:
             self.actions(t['actions'])
-            path=[]; sid=target
-            while sid is not None:
-                path.append(sid); sid=self.states[sid]['parent']
-            for p in reversed(path[:-1]):
-                self.active.append(p)
-                self.actions(self.states[p]['onentry'])
-            self.enter(target)
-        else: self.actions(t['actions'])
+            return
+        # Stage 2: transitions exiting to root states. General LCCA domains
+        # and simultaneous cross-region transitions are a later stage.
+        if self.states[target]['parent'] is not None:
+            raise NotImplementedError('stage 2: nested transition targets pending')
+        for sid in reversed(self.active):
+            self.actions(self.states[sid]['onexit'])
+        self.active.clear()
+        self.completed.clear()
+        self.actions(t['actions'])
+        self.enter(target)
 
     def select(self,event):
         for sid in reversed(self.active):

@@ -17,10 +17,11 @@ class PythonStage1Tests(unittest.TestCase):
                     subprocess.run(command,check=True,cwd=ROOT)
                     result=subprocess.run([sys.executable,str(Path(tmp)/name/'main.py')],cwd=ROOT,check=False)
                     self.assertEqual(result.returncode,0)
-    def test_parallel_fails_closed(self):
+    def test_parallel_stage2(self):
         with tempfile.TemporaryDirectory() as tmp:
-            result=subprocess.run([sys.executable,str(ROOT/'converter/escxmlc.py'),str(ROOT/'converter/tests/fixtures/cpp_stage2_parallel_pass_fail.scxml'),'--backend','python','--output',tmp],capture_output=True,text=True,cwd=ROOT)
-            self.assertNotEqual(result.returncode,0)
-            self.assertIn('parallel',result.stderr)
+            name='cpp_stage2_parallel_pass_fail'
+            subprocess.run([sys.executable,str(ROOT/'converter/escxmlc.py'),str(ROOT/'converter/tests/fixtures'/(name+'.scxml')),'--backend','python','--output',tmp,'--name',name,'--explicit-final','pass'],check=True,cwd=ROOT)
+            result=subprocess.run([sys.executable,str(Path(tmp)/name/'main.py')],check=False,cwd=ROOT)
+            self.assertEqual(result.returncode,0)
 
 if __name__=='__main__': unittest.main()
