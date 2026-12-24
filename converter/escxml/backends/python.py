@@ -35,9 +35,9 @@ class PythonBackend(Backend):
                     return result
                 transitions=[]
                 for t in s.transitions:
-                    if len(t.targets)>1 or t.transition_type!='external':
+                    if len(t.targets)>1 or t.transition_type not in ('external','internal'):
                         raise NotImplementedError('python stage 1 transition targets/type')
-                    transitions.append({'events':t.events,'condition':t.condition,'targets':t.targets,'actions':actions(t.executable)})
+                    transitions.append({'events':t.events,'condition':t.condition,'targets':t.targets,'type':t.transition_type,'actions':actions(t.executable)})
                 states.append({'id':s.id,'kind':s.kind,'parent':s.parent,'initial':s.initial,'onentry':actions(s.onentry),'onexit':actions(s.onexit),'transitions':transitions})
                 walk(s.states)
         walk(machine.states)

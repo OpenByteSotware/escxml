@@ -150,6 +150,12 @@ class StateMachine:
     def domain(self, source, t):
         targets=t['targets']
         if not targets: return None
+        # Legal internal transitions from a compound source to proper descendants
+        # preserve the source state. Invalid internal transitions are external.
+        if (t.get('type') == 'internal' and self.states[source]['kind'] == 'state'
+                and self.children(source) and all(target != source and
+                self.is_descendant(target, source) for target in targets)):
+            return source
         # External transitions exit their source, including self-transitions.
         for ancestor in self.ancestors(source):
             if ancestor in self.states and self.states[ancestor]['kind']=='state' and all(
@@ -164,8 +170,12 @@ class StateMachine:
         if domain is None: return set(self.active)
         # Exit descendants of domain; when domain is the source, exit it too
         # for external transitions to descendants.
+        internal = (t.get('type') == 'internal' and domain == source
+                    and self.states[source]['kind'] == 'state'
+                    and self.children(source) and all(target != source and
+                    self.is_descendant(target, source) for target in t['targets']))
         return {sid for sid in self.active if self.is_descendant(sid,domain)
-                and (sid != domain or domain == source)}
+                and (sid != domain or (domain == source and not internal))}
 
     def take(self, transitions):
         exits=set().union(*(entry[3] for entry in transitions))
